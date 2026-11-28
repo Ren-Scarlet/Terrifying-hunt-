@@ -4,6 +4,7 @@
  * 能力数值全部来自 modifiers.ts；这里只负责判定能不能用、以及用出去发生什么。
  */
 import { KILLER_MAP } from '../killers';
+import { randomOf } from '../random';
 import { BLOOD, awardBlood } from '../bloodpoints';
 import { effectsOf, effectTotal, hasEffect } from '../accessoryEffects';
 import { applyFearEvent } from '../npc/ai/model';
