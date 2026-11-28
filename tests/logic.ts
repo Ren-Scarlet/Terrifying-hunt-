@@ -2249,7 +2249,8 @@ function caseNewPerkSystem(): void {
   const hex = createGame(['hex_huntress'], undefined, '迈克尔·迈尔斯');
   hex.hand = [{ uid: 'test-hex', defId: 'hex_huntress' }];
   hex.energy = 6;
-  playCard(hex, 'test-hex');
+  const hexPlayed = playCard(hex, 'test-hex');
+  const hexPrimed = hex.bonusDamage === 1;
   const hexVictim = hex.people.find((person) => person.role !== 'police')!;
   hexVictim.room = hex.playerRoom;
   hexVictim.hp = 1;
@@ -2257,8 +2258,8 @@ function caseNewPerkSystem(): void {
   hex.energy = 6;
   hex.attackReady = true;
   const hexHit = attack(hex, hexVictim.id);
-  check('猎杀戾气：下一次攻击命中幸存者后触发',
-    hexHit && hex.hexHuntressUsed);
+  check('猎杀戾气：0费启用、下一击伤害 +1，命中后触发血点奖励',
+    hexPlayed && hexPrimed && hexHit && hex.hexHuntressUsed);
 
   const noed = createGame(['hex_noed'], undefined, '迈克尔·迈尔斯');
   noed.people.forEach((person) => { person.room = 'bedroom'; person.alert = 0; });
@@ -2293,11 +2294,13 @@ function caseNewPerkSystem(): void {
   bitter.hand = [{ uid: 'test-bitter', defId: 'bitter_murmur' }];
   bitter.energy = 6;
   const otherHumans = bitter.people.filter((person) => person.role !== 'police' && person.id !== bitterTarget.id && person.hp > 0);
-  playCard(bitter, 'test-bitter');
+  if (otherHumans[0]) otherHumans[0].alert = 70;
+  const bitterPlayed = playCard(bitter, 'test-bitter');
+  const bitterTracksTarget = otherHumans.some((person) => person.trackedTurns > 0);
   bitter.energy = 6;
   const bitterExecuted = executeDownedPerson(bitter, bitterTarget.id);
-  check('苦涩低语：下一次击杀后，其他存活人类气场显现',
-    bitterExecuted && !bitter.bitterMurmurReady && otherHumans.length > 0 &&
+  check('苦涩低语：不推进幸存者行动、立即追踪高警觉目标，击杀后显露其他人',
+    bitterPlayed && bitterTracksTarget && bitterExecuted && !bitter.bitterMurmurReady && otherHumans.length > 0 &&
     otherHumans.every((person) => (person.revealedActions ?? 0) >= 3));
 
   const reveal = createGame(['hell'], undefined, '迈克尔·迈尔斯');
@@ -2318,8 +2321,8 @@ function caseNewPerkSystem(): void {
   shrine.hand = [{ uid: 'test-shrine', defId: 'scourge_shrine' }];
   shrine.energy = 6;
   const shrinePlayed = playCard(shrine, 'test-shrine');
-  check('鬼魔神龛：当前房间有人时立即触发恐惧与气场效果',
-    shrinePlayed && shrineTarget.fear >= 35 && (shrineTarget.revealedActions ?? 0) >= 3 && shrine.scourgeShrineRoom === null);
+  check('鬼魔神龛：0费布置，当前房间有人时触发并侦查相邻房间',
+    shrinePlayed && shrineTarget.fear >= 35 && (shrineTarget.revealedActions ?? 0) >= 3 && shrine.scourgeShrineRoom === null && Object.keys(shrine.scouted).length > 0);
 
   const fear = createGame(['distressing'], undefined, '迈克尔·迈尔斯');
   const adjacentRoom = ROOM_MAP[fear.playerRoom].neighbors[0];
@@ -2329,8 +2332,8 @@ function caseNewPerkSystem(): void {
   fear.hand = [{ uid: 'test-distressing', defId: 'distressing' }];
   fear.energy = 6;
   const fearPlayed = playCard(fear, 'test-distressing');
-  check('恐惧释放：相邻房间人类恐惧 +25 且显露气场',
-    fearPlayed && fearTarget.fear === 25 && (fearTarget.revealedActions ?? 0) > 0);
+  check('恐惧释放：0费施加恐惧、显形并追踪尚未察觉的目标',
+    fearPlayed && fearTarget.fear === 25 && (fearTarget.revealedActions ?? 0) > 0 && fearTarget.trackedTurns > 0);
 
   const sloppy = createGame(['sloppy_butcher'], undefined, '迈克尔·迈尔斯');
   const sloppyTarget = sloppy.people.find((person) => person.role !== 'police')!;
@@ -2341,6 +2344,13 @@ function caseNewPerkSystem(): void {
   const sloppyPlayed = playCard(sloppy, 'test-sloppy');
   check('辣手屠夫：打牌本身发动一次攻击，命中附带流血',
     sloppyPlayed && sloppyTarget.hp < 4 && sloppyTarget.bleed === 2 && !sloppy.attackReady);
+
+  const deer = createGame(['deerstalker'], undefined, '迈克尔·迈尔斯');
+  deer.hand = [{ uid: 'test-deerstalker', defId: 'deerstalker' }];
+  deer.energy = 6;
+  const deerPlayed = playCard(deer, 'test-deerstalker');
+  check('猎鹿者：侦查脚印与相邻房间，且不推进幸存者行动',
+    deerPlayed && deer.energy === 5 && Object.keys(deer.scouted).length > 0);
 
   const stealth = createGame(['insidious'], undefined, '迈克尔·迈尔斯');
   stealth.hand = [{ uid: 'test-stealth', defId: 'insidious' }];
