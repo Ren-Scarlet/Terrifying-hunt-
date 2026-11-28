@@ -1388,6 +1388,13 @@ export function resolveGhostfaceNightfall(state: GameState, targetId: string, su
   const dark = !isRoomLit(state, state.playerRoom);
   const gain = 35 + (dark ? 15 : 0);
   target.watchValue = Math.min(100, (target.watchValue ?? 0) + gain);
+
+  // 幸存者不会直接看穿夜幕，但反复被盯梢会逐渐察觉异常。
+  // 不削减鬼面的标记速度或满标记处决效果；警觉积累让目标在杀手进屋时有机会逃跑。
+  target.alert = clamp(target.alert + 15, 0, 100);
+  target.activity = '隐约感觉有人在暗处持续观察自己';
+  target.dialogue = randomOf(['刚才是不是有人在看我？', '我总觉得附近还有另一个人……', '不对劲，不能继续待在这里。']);
+
   log(state, `夜幕：你记下了${target.name}的习惯（标记 ${target.watchValue}/100${dark ? '，黑暗加成' : ''}）。`);
   if (target.watchValue >= 100) {
     target.watched = true;
