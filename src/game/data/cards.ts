@@ -250,7 +250,6 @@ export const CARDS: CardDef[] = [
     name: '血腥回响',
     cost: 0,
     type: 'skill',
-    noAction: true,
     exhaust: true,
     desc: '本回合至少击杀一名幸存者后才能打出。抽 1 张牌、获得 1 点行动点，并使下一次攻击伤害 +1。此牌消耗。',
     flavor: '第一具尸体倒下，下一场猎杀便开始。',
