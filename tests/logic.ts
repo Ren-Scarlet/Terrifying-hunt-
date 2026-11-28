@@ -1979,7 +1979,10 @@ function caseChaseAndGhostface(): void {
     ghostId === ghostTarget.id && ghost.energy === 3 && ghost.nightfallActive,
     `id=${ghostId} energy=${ghost.energy}`);
   resolveGhostfaceNightfall(ghost, ghostTarget.id, true);
-  check('鬼面：QTE 成功会累积标记', ghostTarget.watchValue >= 35, `mark=${ghostTarget.watchValue}`);
+  check('鬼面：QTE 成功会累积标记且幸存者逐渐察觉被监视',
+    ghostTarget.watchValue >= 35 && ghostTarget.alert >= 15 &&
+    ghostTarget.activity.includes('观察') && !!ghostTarget.dialogue,
+    `mark=${ghostTarget.watchValue} alert=${ghostTarget.alert}`);
   ghostTarget.watchValue = 90;
   ghost.nightfallActive = true;
   resolveGhostfaceNightfall(ghost, ghostTarget.id, true);
