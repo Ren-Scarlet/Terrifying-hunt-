@@ -2801,7 +2801,19 @@ function caseHexPhonesAndAlarm(): void {
   addAlarm(alarm, 999);
   check('警报：上限 100、进入最终危机并开放两个逃生点', alarm.alarm === 100 && alarm.emergencyActive && alarm.escapeRooms.length === 2, `alarm=${alarm.alarm}`);
   addAlarm(alarm, -999);
-  check('警报：不会降到 0 以下', alarm.alarm === 0, `alarm=${alarm.alarm}`);
+  check('警报：卡牌等效果仍可降低全局警报', alarm.alarm === 0, `alarm=${alarm.alarm}`);
+
+  // 全局警报按末日计时推进：每个完整回合 +1，安静回合也不自然下降。
+  const doomClock = createGame(STARTING_DECK, undefined, '贞子');
+  doomClock.alarm = 40;
+  doomClock.people = [];
+  doomClock.heatTurn = -1;
+  endTurn(doomClock);
+  check('全局警报：结束一个回合固定增加 1', doomClock.alarm === 41, `alarm=${doomClock.alarm}`);
+  endTurn(doomClock);
+  check('全局警报：连续安静回合仍然继续增加且不衰减', doomClock.alarm === 42, `alarm=${doomClock.alarm}`);
+  addAlarm(doomClock, -7);
+  check('全局警报：明确的负向效果仍能降低警报', doomClock.alarm === 35, `alarm=${doomClock.alarm}`);
 
   // 处决：屋里没别人时只涨一点点警报
   const quiet = createGame(STARTING_DECK, undefined, '设陷者');
