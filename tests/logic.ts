@@ -2381,7 +2381,7 @@ function caseNewPerkSystem(): void {
   markedCombo.attackReady = true;
   const strikePlayed = playCard(markedCombo, 'test-marked-strike');
   check('卡牌联动：猎物标记 → 追猎处刑，指定目标并兑现 +1 伤害',
-    markPlayed && markPrimed && strikePlayed && markedTarget.hp === 1 &&
+    markPlayed && markPrimed && strikePlayed && markedTarget.hp === 2 &&
     markedTarget.bleed >= 1 && (markedTarget.statusEffects?.deepWound ?? 0) > 0,
     `hp=${markedTarget.hp} tracked=${markedTarget.trackedTurns} bleed=${markedTarget.bleed}`);
 
@@ -2402,9 +2402,9 @@ function caseNewPerkSystem(): void {
   echo.energy = 1;
   echo.killsThisTurn = 1;
   const echoPlayed = playCard(echo, 'test-blood-echo');
-  check('卡牌联动：本回合击杀后血腥回响返还行动点、抽牌并强化下一击',
+  check('卡牌联动：本回合击杀后血腥回响返还行动点、抽牌、强化下一击并推进幸存者行动',
     echoPlayed && echo.energy === 2 && echo.hand.some((card) => card.defId === 'hell') &&
-    echo.bonusDamage === 1 && echo.exhaustPile.some((card) => card.defId === 'blood_echo'));
+    echo.bonusDamage === 1 && echo.attackReady && echo.exhaustPile.some((card) => card.defId === 'blood_echo'));
 
   const feast = createGame(['fear_feast'], undefined, '设陷者');
   const feastTarget = feast.people.find((person) => person.role !== 'police')!;
