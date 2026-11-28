@@ -2005,7 +2005,7 @@ function caseChaseAndGhostface(): void {
     `id=${ghostId} energy=${ghost.energy}`);
   resolveGhostfaceNightfall(ghost, ghostTarget.id, true);
   check('鬼面：QTE 成功会累积标记且幸存者逐渐察觉被监视',
-    ghostTarget.watchValue >= 35 && ghostTarget.alert >= 15 &&
+    ghostTarget.watchValue >= 35 && ghostTarget.alert >= 20 &&
     ghostTarget.activity.includes('观察') && !!ghostTarget.dialogue,
     `mark=${ghostTarget.watchValue} alert=${ghostTarget.alert}`);
   ghostTarget.watchValue = 90;
