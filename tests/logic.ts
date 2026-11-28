@@ -29,7 +29,6 @@ import {
   sabotageSiteItem,
   breakPhone,
   breakDoor,
-  addAlarm,
   workingPhones,
   phoneWorks,
   togglePowerCircuit,
