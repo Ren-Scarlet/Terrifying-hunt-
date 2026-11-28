@@ -28,15 +28,14 @@ function clamp(value: number, min: number, max: number): number {
  * 否则当场警觉并开始逃；看不见时只因为动静起疑。
  */
 export function sameRoomKillerReact(host: NpcHost, state: GameState, armed: boolean): void {
-  if (!armed) return;
+  if (!armed || playerIsHidden(state)) return;
   for (const person of npcs(state)) {
     if (state.result) break;
     if (person.hp <= 0 || person.role === 'police' || person.room !== state.playerRoom) continue;
     const effects = person.statusEffects ?? {};
-    // 站在脸上时潜行/尾随不再算「看不见」：只有障目、浑然不觉或黑暗能让他们没反应。
-    const killerHidden = false;
+    // 杀手自身是否不可侦测已在函数入口统一判断；这里仅处理幸存者自身的感知障碍。
     const survivorBlind = (effects.blind ?? 0) > 0 || (effects.oblivious ?? 0) > 0 || !isRoomLit(state, person.room);
-    if (!killerHidden && !survivorBlind) {
+    if (!survivorBlind) {
       person.alert = clamp(Math.max(person.alert, 70), 0, 100);
       if ((person.startleTurns ?? 0) > 0) { person.activity = '被门口的动静惊到，愣在原地'; continue; }
       person.activity = '被你堵在屋里，正拼命往外跑';
