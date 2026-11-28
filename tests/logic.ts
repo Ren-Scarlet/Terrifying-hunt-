@@ -111,6 +111,7 @@ import { advanceRogue, applyRogueFloor, rollRogueAccessories, rollRogueDeck, rol
 import { bloodwebCostAtLevel } from '../src/game/progress';
 import { EXECUTION_METHODS, executionTextEntries, resolveExecutionText } from '../src/game/execution';
 import { alertBand } from '../src/game/npc/ai/model';
+import { playerIsHidden, effectiveFearRadius } from '../src/game/npc/ai/predicates';
 import { myersStalkGain } from '../src/game/npc/awareness';
 
 let pass = 0;
@@ -1997,15 +1998,16 @@ function caseChaseAndGhostface(): void {
   ghostTarget.hidden = false;
   ghostTarget.hp = 4;
   ghostTarget.watchValue = 0;
+  ghostTarget.alert = 0;
   ghost.energy = 4;
   const ghostId = beginGhostfaceNightfall(ghost);
   check('鬼面：夜幕消耗 1 AP 并进入无法侦测',
     ghostId === ghostTarget.id && ghost.energy === 3 && ghost.nightfallActive,
     `id=${ghostId} energy=${ghost.energy}`);
   resolveGhostfaceNightfall(ghost, ghostTarget.id, true);
-  check('鬼面：QTE 成功会累积标记且幸存者逐渐察觉被监视',
-    ghostTarget.watchValue >= 35 && ghostTarget.alert >= 20 &&
-    ghostTarget.activity.includes('观察') && !!ghostTarget.dialogue,
+  check('鬼面：夜幕 QTE 只累积专属标记，不增加幸存者警戒',
+    ghostTarget.watchValue >= 35 && ghostTarget.alert === 0 &&
+    ghostTarget.activity.includes('未察觉'),
     `mark=${ghostTarget.watchValue} alert=${ghostTarget.alert}`);
   ghostTarget.watchValue = 90;
   ghost.nightfallActive = true;
@@ -2356,8 +2358,67 @@ function caseNewPerkSystem(): void {
   stealth.hand = [{ uid: 'test-stealth', defId: 'insidious' }];
   stealth.energy = 6;
   const stealthPlayed = playCard(stealth, 'test-stealth');
+  const stealthTarget = stealth.people.find((person) => person.role !== 'police')!;
+  stealthTarget.room = stealth.playerRoom;
+  stealthTarget.alert = 0;
   check('静止隐身：出牌后仍保留两次完整的无法侦测行动',
-    stealthPlayed && stealth.stealthActions === 2);
+    stealthPlayed && stealth.stealthActions === 2 && playerIsHidden(stealth) && effectiveFearRadius(stealth) === 0);
+  endTurn(stealth);
+  check('静止隐身：杀手与幸存者同房时也不会增加警戒',
+    stealthTarget.alert === 0, `alert=${stealthTarget.alert}`);
+
+  const markedCombo = createGame(['prey_mark', 'marked_strike'], undefined, '设陷者');
+  const markedTarget = markedCombo.people.find((person) => person.role !== 'police')!;
+  markedTarget.room = markedCombo.playerRoom;
+  markedTarget.alert = 0;
+  markedTarget.hp = 4;
+  markedCombo.hand = [{ uid: 'test-prey-mark', defId: 'prey_mark' }];
+  markedCombo.energy = 4;
+  const markPlayed = playCard(markedCombo, 'test-prey-mark');
+  const markPrimed = markedTarget.trackedTurns >= 2 && markedCombo.bonusDamage === 1;
+  markedCombo.hand = [{ uid: 'test-marked-strike', defId: 'marked_strike' }];
+  markedCombo.energy = 4;
+  markedCombo.attackReady = true;
+  const strikePlayed = playCard(markedCombo, 'test-marked-strike');
+  check('卡牌联动：猎物标记 → 追猎处刑，指定目标并兑现 +1 伤害',
+    markPlayed && markPrimed && strikePlayed && markedTarget.hp === 1 &&
+    markedTarget.bleed >= 1 && (markedTarget.statusEffects?.deepWound ?? 0) > 0,
+    `hp=${markedTarget.hp} tracked=${markedTarget.trackedTurns} bleed=${markedTarget.bleed}`);
+
+  const scent = createGame(['blood_scent'], undefined, '设陷者');
+  const scentTarget = scent.people.find((person) => person.role !== 'police')!;
+  scentTarget.room = scent.playerRoom;
+  scentTarget.hp = 2;
+  scentTarget.trackedTurns = 0;
+  scent.hand = [{ uid: 'test-blood-scent', defId: 'blood_scent' }];
+  scent.energy = 3;
+  const scentPlayed = playCard(scent, 'test-blood-scent');
+  check('卡牌联动：血迹嗅觉追踪伤者并准备强化攻击',
+    scentPlayed && scentTarget.trackedTurns >= 2 && scent.bonusDamage === 1);
+
+  const echo = createGame(['blood_echo'], undefined, '设陷者');
+  echo.hand = [{ uid: 'test-blood-echo', defId: 'blood_echo' }];
+  echo.drawPile = [{ uid: 'test-echo-draw', defId: 'hell' }];
+  echo.energy = 1;
+  echo.killsThisTurn = 1;
+  const echoPlayed = playCard(echo, 'test-blood-echo');
+  check('卡牌联动：本回合击杀后血腥回响返还行动点、抽牌并强化下一击',
+    echoPlayed && echo.energy === 2 && echo.hand.some((card) => card.defId === 'hell') &&
+    echo.bonusDamage === 1 && echo.exhaustPile.some((card) => card.defId === 'blood_echo'));
+
+  const feast = createGame(['fear_feast'], undefined, '设陷者');
+  const feastTarget = feast.people.find((person) => person.role !== 'police')!;
+  feastTarget.room = feast.playerRoom;
+  feastTarget.hp = 2;
+  feastTarget.fear = 0;
+  feast.hand = [{ uid: 'test-fear-feast', defId: 'fear_feast' }];
+  feast.drawPile = [{ uid: 'test-feast-draw', defId: 'hell' }];
+  feast.energy = 2;
+  feast.killsThisTurn = 1;
+  const feastPlayed = playCard(feast, 'test-fear-feast');
+  check('卡牌联动：伤亡扩大恐惧，击杀后额外抽牌并返还行动点',
+    feastPlayed && feastTarget.fear >= 5 && feast.energy === 2 &&
+    feast.hand.some((card) => card.defId === 'hell'));
 
 }
 const lookTest = newGame();
