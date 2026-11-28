@@ -44,20 +44,20 @@ export const CARDS: CardDef[] = [
     sourceText: '本作效果：免费收刀并补充手牌。',
     unlocked: true,
     pool: 'initial',
-    ops: [{ op: 'draw', amount: 1 }],
+    ops: [{ op: 'draw', amount: 2 }],
   },
 
   {
     id: 'hex_huntress',
     name: '厄咒：猎杀戾气',
-    cost: 1,
+    cost: 0,
     type: 'setup',
     desc: '启用猎杀戾气：下一次攻击命中幸存者时，额外获得血点奖励。',
     flavor: '第一滴血，唤醒了诅咒。',
     sourceSkill: 'Hex: Thrill of the Hunt',
     unlocked: true,
     pool: 'initial',
-    ops: [{ op: 'flag', key: 'hexHuntress' }],
+    ops: [{ op: 'bonusDamage', amount: 1 }, { op: 'flag', key: 'hexHuntress' }],
   },
 
   {
@@ -76,27 +76,27 @@ export const CARDS: CardDef[] = [
   {
     id: 'scourge_shrine',
     name: '天灾钩子：鬼魔神龛',
-    cost: 1,
+    cost: 0,
     type: 'setup',
     desc: '在当前房间安置鬼魔神龛。若房间里已有幸存者会立即触发；否则第一个进入这里的人会恐惧 +35、警觉 +12，并显露气场 3 次后续行动。',
     flavor: '神龛从不接受免费的供奉。',
     sourceSkill: 'Scourge Hook: Monstrous Shrine',
     unlocked: true,
     pool: 'initial',
-    ops: [{ op: 'flag', key: 'scourgeShrine' }],
+    ops: [{ op: 'flag', key: 'scourgeShrine' }, { op: 'scout', adj: true, turns: 2 }],
   },
 
   {
     id: 'distressing',
     name: '恐惧释放',
-    cost: 1,
+    cost: 0,
     type: 'skill',
     desc: '相邻房间内的所有人类恐惧值增加 25，并显露气场 2 次后续行动；不会直接提高警戒。',
     flavor: '恐惧会吞掉他们的时间。',
     sourceSkill: 'Distressing',
     unlocked: true,
     pool: 'initial',
-    ops: [{ op: 'flag', key: 'distressing' }],
+    ops: [{ op: 'flag', key: 'distressing' }, { op: 'track', who: 'unawareNearby', turns: 2 }],
   },
 
   {
@@ -131,13 +131,14 @@ export const CARDS: CardDef[] = [
     id: 'deerstalker',
     name: '猎鹿者',
     cost: 1,
+    noAction: true,
     type: 'skill',
     desc: '地图上所有尚未消失的脚印路线同时浮现，持续 2 次后续行动；最新的脚印会标出前进方向。',
     flavor: '猎物留下的每一步，都会成为路标。',
     sourceSkill: 'Deerstalker',
     unlocked: true,
     pool: 'initial',
-    ops: [{ op: 'flag', key: 'revealNearestTrail', value: 2 }],
+    ops: [{ op: 'flag', key: 'revealNearestTrail', value: 2 }, { op: 'scout', adj: true, turns: 2 }],
   },
 
   {
@@ -157,13 +158,14 @@ export const CARDS: CardDef[] = [
     id: 'bitter_murmur',
     name: '苦涩低语',
     cost: 1,
+    noAction: true,
     type: 'skill',
     desc: '埋下一段不祥的回声：下一次有人死亡时，余下所有人类的气场都会显现 3 次后续行动。',
     flavor: '每一次努力，都在黑暗中留下回声。',
     sourceSkill: 'Bitter Murmur',
     unlocked: true,
     pool: 'initial',
-    ops: [{ op: 'flag', key: 'bitterMurmur' }],
+    ops: [{ op: 'track', who: 'highestAlert', turns: 2 }, { op: 'flag', key: 'bitterMurmur' }],
   },
 
   {
@@ -183,13 +185,14 @@ export const CARDS: CardDef[] = [
     id: 'insidious',
     name: '静止隐身',
     cost: 1,
+    noAction: true,
     type: 'skill',
     desc: '进入无法侦测状态：接下来 2 次玩家行动中，人类即使与你面对面也无法发现你；攻击和破坏仍会产生正常动静。',
     flavor: '不动的时候，连恐惧也找不到你。',
     sourceSkill: 'Insidious',
     unlocked: true,
     pool: 'initial',
-    ops: [{ op: 'flag', key: 'stealthNext', value: 3 }],
+    ops: [{ op: 'flag', key: 'stealthNext', value: 2 }],
   },
 
   /* ------------------------------------------------------------------ */
