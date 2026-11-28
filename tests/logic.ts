@@ -422,8 +422,8 @@ function caseMyersStalkingAndFearRadius(): void {
       usePower(counterStalk, 'myers_gaze');
     }
     check('迈尔斯：持续尾随会让相邻房间的幸存者提高警觉并尝试脱离观察',
-      counterTarget.alert >= 75 &&
-      (counterTarget.activity.includes('逃') || counterTarget.activity.includes('跑') || !!counterTarget.dialogue),
+      counterTarget.alert >= 40 &&
+      counterTarget.activity.includes('逃'),
       `alert=${counterTarget.alert} room=${counterTarget.room} activity=${counterTarget.activity}`);
   } else {
     check('迈尔斯：持续尾随会让相邻房间的幸存者提高警觉并尝试脱离观察', false, '本局没有可用的前方视野房间');
