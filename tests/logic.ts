@@ -405,6 +405,31 @@ function caseMyersStalkingAndFearRadius(): void {
     usePower(groupStalk, 'myers_gaze') && groupStalk.stalkMeter === Math.min(100, expectedGroupGain),
     `visible=${visibleGroup.length} stalk=${groupStalk.stalkMeter}`);
 
+  const counterStalk = createGame(STARTING_DECK, undefined, '迈克尔·迈尔斯');
+  const counterTarget = counterStalk.people.find((person) => person.role !== 'police')!;
+  const forwardVisibleRoom = ROOM_MAP[counterStalk.playerRoom].neighbors.find((room) => isRoomVisible(counterStalk, room));
+  if (forwardVisibleRoom) {
+    counterStalk.people.forEach((person) => {
+      if (person.role !== 'police' && person.id !== counterTarget.id) {
+        person.room = 'attic';
+        person.hidden = true;
+      }
+    });
+    counterTarget.room = forwardVisibleRoom;
+    counterTarget.hidden = false;
+    counterTarget.alert = 0;
+    counterStalk.energy = 5;
+    for (let i = 0; i < 5 && counterTarget.alert < 75; i += 1) {
+      usePower(counterStalk, 'myers_gaze');
+    }
+    check('迈尔斯：持续尾随会让相邻房间的幸存者提高警觉并尝试脱离观察',
+      counterTarget.alert >= 75 &&
+      (counterTarget.activity.includes('逃') || counterTarget.activity.includes('跑') || !!counterTarget.dialogue),
+      `alert=${counterTarget.alert} room=${counterTarget.room} activity=${counterTarget.activity}`);
+  } else {
+    check('迈尔斯：持续尾随会让相邻房间的幸存者提高警觉并尝试脱离观察', false, '本局没有可用的前方视野房间');
+  }
+
   const fleeingVisible = createGame(STARTING_DECK, undefined, '迈克尔·迈尔斯');
   const fleeingTarget = player(fleeingVisible);
   const fleeingFarRoom = (Object.keys(ROOM_MAP) as RoomId[]).find((room) =>
