@@ -4,6 +4,7 @@
  * 能力数值全部来自 modifiers.ts；这里只负责判定能不能用、以及用出去发生什么。
  */
 import { KILLER_MAP } from '../killers';
+import { randomOf } from '../random';
 import { BLOOD, awardBlood } from '../bloodpoints';
 import { effectsOf, effectTotal, hasEffect } from '../accessoryEffects';
 import { applyFearEvent } from '../npc/ai/model';
@@ -326,6 +327,13 @@ export function usePower(host: NpcHost, state: GameState, powerId: string): bool
       // 配件的「尾随获取」按百分比放大，四舍五入保证 HUD 与结算看到同一个整数。
       const gain = Math.max(0, Math.round(baseGain * (1 + modifierValue(state, 'stalkGain') / 100)) + stalkBonus);
       totalGain += gain;
+
+      // 尾随本身不被削弱：本次照常结算收益；但幸存者会逐渐察觉被盯梢，
+      // 警觉升高后既会减少后续可获得的尾随值，也更容易主动逃离。
+      person.alert = Math.min(100, person.alert + 15);
+      person.activity = '感觉有人在远处持续盯着自己';
+      person.dialogue = randomOf(['我总觉得有人在看着我……', '那边是不是有个人影？', '不能一直待在这里，我得换个地方。']);
+
       names.push(`${person.name} +${gain}${isolated ? '（落单）' : ''}`);
     }
     state.stalkMeter = Math.min(100 + effectTotal(state, 'passive', 'maxStalk'), state.stalkMeter + totalGain);

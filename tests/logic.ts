@@ -29,7 +29,6 @@ import {
   sabotageSiteItem,
   breakPhone,
   breakDoor,
-  addAlarm,
   workingPhones,
   phoneWorks,
   togglePowerCircuit,
@@ -404,6 +403,31 @@ function caseMyersStalkingAndFearRadius(): void {
   check('迈尔斯：视野内每名幸存者都会贡献尾随值',
     usePower(groupStalk, 'myers_gaze') && groupStalk.stalkMeter === Math.min(100, expectedGroupGain),
     `visible=${visibleGroup.length} stalk=${groupStalk.stalkMeter}`);
+
+  const counterStalk = createGame(STARTING_DECK, undefined, '迈克尔·迈尔斯');
+  const counterTarget = counterStalk.people.find((person) => person.role !== 'police')!;
+  const forwardVisibleRoom = ROOM_MAP[counterStalk.playerRoom].neighbors.find((room) => isRoomVisible(counterStalk, room));
+  if (forwardVisibleRoom) {
+    counterStalk.people.forEach((person) => {
+      if (person.role !== 'police' && person.id !== counterTarget.id) {
+        person.room = 'attic';
+        person.hidden = true;
+      }
+    });
+    counterTarget.room = forwardVisibleRoom;
+    counterTarget.hidden = false;
+    counterTarget.alert = 0;
+    counterStalk.energy = 5;
+    for (let i = 0; i < 5 && counterTarget.alert < 75; i += 1) {
+      usePower(counterStalk, 'myers_gaze');
+    }
+    check('迈尔斯：持续尾随会让相邻房间的幸存者提高警觉并尝试脱离观察',
+      counterTarget.alert >= 75 &&
+      (counterTarget.activity.includes('逃') || counterTarget.activity.includes('跑') || !!counterTarget.dialogue),
+      `alert=${counterTarget.alert} room=${counterTarget.room} activity=${counterTarget.activity}`);
+  } else {
+    check('迈尔斯：持续尾随会让相邻房间的幸存者提高警觉并尝试脱离观察', false, '本局没有可用的前方视野房间');
+  }
 
   const fleeingVisible = createGame(STARTING_DECK, undefined, '迈克尔·迈尔斯');
   const fleeingTarget = player(fleeingVisible);
@@ -1979,7 +2003,10 @@ function caseChaseAndGhostface(): void {
     ghostId === ghostTarget.id && ghost.energy === 3 && ghost.nightfallActive,
     `id=${ghostId} energy=${ghost.energy}`);
   resolveGhostfaceNightfall(ghost, ghostTarget.id, true);
-  check('鬼面：QTE 成功会累积标记', ghostTarget.watchValue >= 35, `mark=${ghostTarget.watchValue}`);
+  check('鬼面：QTE 成功会累积标记且幸存者逐渐察觉被监视',
+    ghostTarget.watchValue >= 35 && ghostTarget.alert >= 20 &&
+    ghostTarget.activity.includes('观察') && !!ghostTarget.dialogue,
+    `mark=${ghostTarget.watchValue} alert=${ghostTarget.alert}`);
   ghostTarget.watchValue = 90;
   ghost.nightfallActive = true;
   resolveGhostfaceNightfall(ghost, ghostTarget.id, true);
@@ -2801,7 +2828,19 @@ function caseHexPhonesAndAlarm(): void {
   addAlarm(alarm, 999);
   check('警报：上限 100、进入最终危机并开放两个逃生点', alarm.alarm === 100 && alarm.emergencyActive && alarm.escapeRooms.length === 2, `alarm=${alarm.alarm}`);
   addAlarm(alarm, -999);
-  check('警报：不会降到 0 以下', alarm.alarm === 0, `alarm=${alarm.alarm}`);
+  check('警报：卡牌等效果仍可降低全局警报', alarm.alarm === 0, `alarm=${alarm.alarm}`);
+
+  // 全局警报按末日计时推进：每个完整回合 +1，安静回合也不自然下降。
+  const doomClock = createGame(STARTING_DECK, undefined, '贞子');
+  doomClock.alarm = 40;
+  doomClock.people = [];
+  doomClock.heatTurn = -1;
+  endTurn(doomClock);
+  check('全局警报：结束一个回合固定增加 1', doomClock.alarm === 41, `alarm=${doomClock.alarm}`);
+  endTurn(doomClock);
+  check('全局警报：连续安静回合仍然继续增加且不衰减', doomClock.alarm === 42, `alarm=${doomClock.alarm}`);
+  addAlarm(doomClock, -7);
+  check('全局警报：明确的负向效果仍能降低警报', doomClock.alarm === 35, `alarm=${doomClock.alarm}`);
 
   // 处决：屋里没别人时只涨一点点警报
   const quiet = createGame(STARTING_DECK, undefined, '设陷者');

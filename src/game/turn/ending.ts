@@ -2,7 +2,7 @@
  * 回合总循环：从"玩家结束回合"到"下一回合开始"的全部结算。
  *
  * 顺序是固定的：主目标检查 → 夜幕 → 图腾余响 → 幸存者行动 → 电话 → 逃生 →
- * 警察 → 目击 → 警报降温 → 回合收尾 → 超时判定 → 天亮/环境/补牌。
+ * 警察 → 目击 → 全局警报增长 → 回合收尾 → 超时判定 → 天亮/环境/补牌。
  * 只通过 NpcHost 调引擎写服务。
  */
 import { FRENZY_AP_BONUS, FRENZY_THRESHOLD, HAND_LIMIT, REACT_MOVE_CAP, WATCH_GAIN } from '../constants';
@@ -64,16 +64,11 @@ export function endTurn(host: NpcHost, state: GameState): void {
   host.checkImmediateWin(state);
   if (state.result) return;
 
-  // 警报值可随猎场平静而下降；最终危机开始后不会撤销。
-  if (!state.emergencyActive) state.alarm = Math.max(0, state.alarm - 6);
-  host.syncWanted(state);
-  if (!state.emergencyActive && state.heatTurn !== state.turn) {
-    // 这一回合没有新的动静（没人报警、没人看见你、也没动手），注意力就散一点。
-    // 这是「潜行 / 潜伏」玩法能成立的前提。
-    state.alarm = Math.max(0, state.alarm - 4);
-    host.syncWanted(state);
-    host.log(state, `这一夜没人再提起你，暴露度降到 ${state.alarm}。`);
-  }
+  // 全局警报采用「末日计时」规则：每回合固定 +1，不因猎场平静而自然下降。
+  // 复用 addAlarm 以保留上限、wanted 同步和满值危机触发；恢复 heatTurn，避免把被动增长记作玩家制造的动静。
+  const previousHeatTurn = state.heatTurn;
+  host.addAlarm(state, 1);
+  state.heatTurn = previousHeatTurn;
 
   /* ---------- 回合收尾 ---------- */
   host.refreshVision(state);
