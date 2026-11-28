@@ -99,7 +99,9 @@ export type Who =
   | 'bloodSacrifice'
   | 'randomAny'
   /** 相邻房间里还没察觉到你的人（藏起来的除外） */
-  | 'unawareNearby';
+  | 'unawareNearby'
+  /** 当前房间内被追踪的站立幸存者 */
+  | 'trackedHere';
 
 export type Dest = 'here' | 'adjacent' | 'far' | 'exit' | 'garden' | RoomId;
 
@@ -142,6 +144,8 @@ export type Cond =
   | { c: 'downedHere' }
   /** 当前房间有没有受伤的人：治疗类卡牌的前提 */
   | { c: 'injuredHere' }
+  /** 当前房间内是否有被追踪的站立幸存者 */
+  | { c: 'trackedHere' }
   /** 场上有没有不在你房间里的目标 */
   | { c: 'targetAway' }
   | { c: 'energy'; gte: number }
