@@ -57,7 +57,9 @@ export function playerIsHidden(state: GameState): boolean {
 
 /** 玩家当前的被察觉半径（0 潜行 / 1 同屋 / 2 隔一格） */
 export function effectiveFearRadius(state: GameState): number {
-  if (state.sadakoHidden || state.nightfallActive || (state.possessed && hasEffect(state, 'possessEnter', 'undetectable'))) return 0;
+  // 所有「无法侦测」来源统一走同一判定：鬼面夜幕、贞子录像带、迈尔斯附身、
+  // 静止隐身卡，以及明确的静默状态都不能让幸存者仅凭距离积累警戒。
+  if (playerIsHidden(state)) return 0;
   return perceptionRadius(state);
 }
 
