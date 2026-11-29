@@ -41,7 +41,7 @@ kbd{background:#202a35;border:1px solid #465362;border-bottom-width:2px;padding:
 </style>
 </head>
 <body>
-<header><div><h1>暗夜杀机 / 房间内自由移动测试</h1><small>独立原型 · 不修改正式游戏</small></div><span class="pill">测试版 02 · 门口触发扩大</span></header>
+<header><div><h1>暗夜杀机 / 房间内自由移动测试</h1><small>独立原型 · 不修改正式游戏</small></div><span class="pill">测试版 03 · 门槛判定修正</span></header>
 <main>
 <section class="panel stage">
  <div class="topline"><div><div class="roomname" id="roomName">大厅</div><div class="sub" id="roomDesc">房间内可自由移动；通过门进入相邻房间。</div></div><div class="sub" id="roomCount">地图：10 个房间</div></div>
@@ -75,9 +75,9 @@ const rooms={
 };
 const order=["hall","corridor","kitchen","study","bedroom","bathroom","dining","garden","garage","foyer"];
 const roomEl=document.getElementById("room"), doorsEl=document.getElementById("doors"), entitiesEl=document.getElementById("entities");
-let state,keys=new Set(),last=0,raf=0,logSeq=0;
+let state,keys=new Set(),last=0,raf=0,logSeq=0,blockedDoorNotice="";
 const rand=(a,b)=>a+Math.random()*(b-a);
-function fresh(){state={room:"hall",x:48,y:52,ap:4,doorMoves:0,turn:1,npcs:[
+function fresh(){blockedDoorNotice="";state={room:"hall",x:48,y:52,ap:4,doorMoves:0,turn:1,npcs:[
 {id:"n1",name:"幸存者·林",room:"kitchen",x:47,y:55,dx:0.5,dy:-0.3,alert:0},
 {id:"n2",name:"幸存者·周",room:"bedroom",x:55,y:45,dx:-0.3,dy:0.4,alert:0},
 {id:"n3",name:"幸存者·陈",room:"garden",x:48,y:55,dx:0.2,dy:0.4,alert:0}
@@ -85,10 +85,10 @@ function fresh(){state={room:"hall",x:48,y:52,ap:4,doorMoves:0,turn:1,npcs:[
 function log(s){const el=document.getElementById("log"),p=document.createElement("p");p.innerHTML='<time>'+String(++logSeq).padStart(2,"0")+'</time>'+s;el.prepend(p);while(el.children.length>30)el.lastChild.remove();}
 const opposite={n:"s",s:"n",e:"w",w:"e"};
 function doorPoint(side,pos){if(side==="n")return{x:pos,y:0};if(side==="s")return{x:pos,y:100};if(side==="w")return{x:0,y:pos};return{x:100,y:pos};}
-function enterDoor(side,door){if(state.ap<1){log("AP 不足：需要 1 AP 才能穿门。");state.x=side==="w"?3:side==="e"?97:state.x;state.y=side==="n"?3:side==="s"?97:state.y;return;}
-const old=state.room,from=doorPoint(side,door.pos),toSide=opposite[side],dest=rooms[door.to],back=dest.doors[toSide],entry=doorPoint(toSide,back?.pos??50);
-state.ap--;state.doorMoves++;state.room=door.to;state.x=entry.x+(toSide==="w"?5:toSide==="e"?-5:0);state.y=entry.y+(toSide==="n"?5:toSide==="s"?-5:0);
-log("离开「"+rooms[old].name+"」→ 进入「"+dest.name+"」：AP -1。");render();}
+function enterDoor(side,door){if(state.ap<1){if(blockedDoorNotice!==side){log("AP 不足：需要 1 AP 才能穿门。");blockedDoorNotice=side;}return false;}
+const old=state.room,toSide=opposite[side],dest=rooms[door.to],back=dest.doors[toSide],entry=doorPoint(toSide,back?.pos??50);
+state.ap--;state.doorMoves++;state.room=door.to;state.x=entry.x+(toSide==="w"?5:toSide==="e"?-5:0);state.y=entry.y+(toSide==="n"?5:toSide==="s"?-5:0);blockedDoorNotice="";
+log("离开「"+rooms[old].name+"」→ 进入「"+dest.name+"」：AP -1。");render();return true;}
 function render(){
 document.getElementById("roomName").textContent=rooms[state.room].name;
 document.getElementById("roomDesc").textContent=rooms[state.room].desc;
@@ -104,15 +104,49 @@ const map=document.getElementById("map");map.innerHTML="";
 order.forEach(id=>{const b=document.createElement("button");b.textContent=rooms[id].name+(id===state.room?" · 当前":"");b.className=id===state.room?"current":"";b.disabled=true;b.title="连接："+Object.values(rooms[id].doors).map(d=>rooms[d.to].name).join("、");map.append(b);});
 }
 function blocked(x,y){return x<3||x>97||y<3||y>97;}
-function move(dt){let dx=0,dy=0;if(keys.has("w")||keys.has("arrowup"))dy--;if(keys.has("s")||keys.has("arrowdown"))dy++;if(keys.has("a")||keys.has("arrowleft"))dx--;if(keys.has("d")||keys.has("arrowright"))dx++;if(!dx&&!dy)return;const len=Math.hypot(dx,dy);dx/=len;dy/=len;const speed=27*dt,nx=state.x+dx*speed,ny=state.y+dy*speed;
-const near=(side)=>{const d=rooms[state.room].doors[side];if(!d)return false;const p=doorPoint(side,d.pos);return side==="n"?dy<0&&ny<=20&&Math.abs(nx-p.x)<20:side==="s"?dy>0&&ny>=80&&Math.abs(nx-p.x)<20:side==="w"?dx<0&&nx<=20&&Math.abs(ny-p.y)<20:dx>0&&nx>=80&&Math.abs(ny-p.y)<20;};
-if(near("n")){enterDoor("n",rooms[state.room].doors.n);return;}if(near("s")){enterDoor("s",rooms[state.room].doors.s);return;}if(near("w")){enterDoor("w",rooms[state.room].doors.w);return;}if(near("e")){enterDoor("e",rooms[state.room].doors.e);return;}
-let tx=nx,ty=ny;
-if(tx<3||tx>97)tx=state.x;if(ty<3||ty>97)ty=state.y;
-// 非门洞位置是墙，不能直接穿越边界
-if((nx<3&&!rooms[state.room].doors.w)||(nx>97&&!rooms[state.room].doors.e))tx=state.x;
-if((ny<3&&!rooms[state.room].doors.n)||(ny>97&&!rooms[state.room].doors.s))ty=state.y;
-state.x=tx;state.y=ty;render();}
+function move(dt){
+ let dx=0,dy=0;
+ if(keys.has("w")||keys.has("arrowup"))dy--;
+ if(keys.has("s")||keys.has("arrowdown"))dy++;
+ if(keys.has("a")||keys.has("arrowleft"))dx--;
+ if(keys.has("d")||keys.has("arrowright"))dx++;
+ if(!dx&&!dy){blockedDoorNotice="";return;}
+ const len=Math.hypot(dx,dy);dx/=len;dy/=len;
+ const speed=27*dt,nx=state.x+dx*speed,ny=state.y+dy*speed;
+ // 只有真正走到墙边（97%）并对准门洞（±7%）才允许穿门。
+ // 不能在房间中部吸附/传送，也不能因每帧检测而重复扣 AP 或刷屏。
+ const edge=97,alignTolerance=7;
+ const crossings=[
+  ["n",dy<0&&ny<=100-edge&&state.y>100-edge],
+  ["s",dy>0&&ny>=edge&&state.y<edge],
+  ["w",dx<0&&nx<=100-edge&&state.x>100-edge],
+  ["e",dx>0&&nx>=edge&&state.x<edge]
+ ];
+ for(const [side,crossing] of crossings){
+  if(!crossing)continue;
+  const door=rooms[state.room].doors[side];
+  const axis=(side==="n"||side==="s")?nx:ny;
+  if(door&&Math.abs(axis-door.pos)<=alignTolerance){
+   const entered=enterDoor(side,door);
+   if(!entered){
+    // AP 不足时停在门内侧，保持位置，不会被吸回或反复尝试。
+    if(side==="n")state.y=4;
+    if(side==="s")state.y=96;
+    if(side==="w")state.x=4;
+    if(side==="e")state.x=96;
+    render();
+   }
+   return;
+  }
+ }
+ // 墙面不可穿越；门洞之外同样是实墙。
+ let tx=nx,ty=ny;
+ if(tx<3||tx>97)tx=state.x;
+ if(ty<3||ty>97)ty=state.y;
+ state.x=tx;state.y=ty;
+ if(state.x>12&&state.x<88&&state.y>12&&state.y<88)blockedDoorNotice="";
+ render();
+}
 function npcTick(dt){for(const n of state.npcs){if(n.room===state.room&&Math.hypot(n.x-state.x,n.y-state.y)<17){n.alert=Math.min(100,n.alert+dt*18);const dx=n.x-state.x,dy=n.y-state.y,l=Math.hypot(dx,dy)||1;n.dx=dx/l;n.dy=dy/l;}else if(Math.random()<dt*.35){n.dx=rand(-1,1);n.dy=rand(-1,1);}
 const l=Math.hypot(n.dx,n.dy)||1;n.x+=n.dx/l*9*dt;n.y+=n.dy/l*9*dt;if(n.x<12||n.x>88)n.dx*=-1;if(n.y<12||n.y>88)n.dy*=-1;n.x=Math.max(10,Math.min(90,n.x));n.y=Math.max(10,Math.min(90,n.y));}}
 function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;move(dt);npcTick(dt);render();raf=requestAnimationFrame(frame);}
