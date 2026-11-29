@@ -1,6 +1,6 @@
 import { random } from './random';
 import type { Room, RoomId } from './types';
-import { LAYOUT_TEMPLATES, type LayoutStyle, type LayoutGround } from './layoutTemplates';
+import { LAYOUT_TEMPLATES, type LayoutStyle, type LayoutGround, type LayoutTemplate } from './layoutTemplates';
 
 /**
  * 房间没有固定的位置。
@@ -263,7 +263,7 @@ export type { LayoutStyle, LayoutGround } from './layoutTemplates';
 
 export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround = 'lampkin'): string {
   // 地图主题不仅改房间名称，也改变画布比例和门网密度。
-  const template = LAYOUT_TEMPLATES[ground];
+  const template: LayoutTemplate = LAYOUT_TEMPLATES[ground];
   if (style !== template.style) throw new Error(`猎场 ${ground} 的布局风格配置不一致：${style} / ${template.style}`);
   [GRID_COLS, GRID_ROWS] = template.dimensions;
 

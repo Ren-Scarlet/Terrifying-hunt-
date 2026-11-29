@@ -45,6 +45,11 @@ export const ROOM_MATERIAL: Record<RoomId, MatKind> = {
   loading_dock: 'concrete',
   billiard_room: 'wood',
   observatory: 'concrete',
+  street_exit_west: 'concrete',
+  street_west: 'concrete',
+  street_center: 'concrete',
+  street_east: 'concrete',
+  street_exit_east: 'concrete',
 };
 
 /** 每个房间的环境色（正片叠底），决定这个空间是暖木、冷瓷砖还是湿水泥 */
@@ -83,6 +88,11 @@ export const ROOM_TINT: Record<RoomId, string> = {
   loading_dock: 'rgba(50,54,58,.6)',
   billiard_room: 'rgba(72,48,38,.58)',
   observatory: 'rgba(42,52,66,.58)',
+  street_exit_west: 'rgba(42,38,36,.62)',
+  street_west: 'rgba(38,42,44,.62)',
+  street_center: 'rgba(34,38,40,.66)',
+  street_east: 'rgba(38,42,44,.62)',
+  street_exit_east: 'rgba(42,38,36,.62)',
 };
 
 export interface Bulb {
@@ -181,6 +191,11 @@ export const ROOM_AMBIENT: Record<RoomId, number> = {
   loading_dock: 0.26,
   billiard_room: 0.3,
   observatory: 0.22,
+  street_exit_west: 0.2,
+  street_west: 0.18,
+  street_center: 0.16,
+  street_east: 0.18,
+  street_exit_east: 0.2,
 };
 
 /* ------------------------------------------------------------------ */
@@ -411,6 +426,11 @@ export const PROPS: Record<RoomId, Prop[]> = {
     { k: 'shelf', x: 0.18, y: 0.34, w: 0.16, h: 0.5 },
     { k: 'clutter', x: 0.82, y: 0.36, w: 0.2, h: 0.18 },
   ],
+  street_exit_west: [{ k: 'fence', x: 0.5, y: 0.9, w: 1, h: 0.08 }, { k: 'lamp', x: 0.5, y: 0.18, w: 0.08, h: 0.08 }],
+  street_west: [{ k: 'car', x: 0.55, y: 0.5, w: 0.5, h: 0.42 }, { k: 'trash', x: 0.12, y: 0.72, w: 0.12, h: 0.14 }],
+  street_center: [{ k: 'car', x: 0.25, y: 0.5, w: 0.34, h: 0.38 }, { k: 'trash', x: 0.82, y: 0.76, w: 0.12, h: 0.14 }],
+  street_east: [{ k: 'car', x: 0.48, y: 0.5, w: 0.5, h: 0.42 }, { k: 'trash', x: 0.88, y: 0.24, w: 0.12, h: 0.14 }],
+  street_exit_east: [{ k: 'fence', x: 0.5, y: 0.9, w: 1, h: 0.08 }, { k: 'lamp', x: 0.5, y: 0.18, w: 0.08, h: 0.08 }],
   exit: [
     { k: 'shelf', x: 0.18, y: 0.36, w: 0.14, h: 0.42 },
     { k: 'lamp', x: 0.78, y: 0.22, w: 0.08, h: 0.08 },
