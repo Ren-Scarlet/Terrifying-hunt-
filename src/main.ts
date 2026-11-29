@@ -52,7 +52,8 @@ import {
   isRoomLit,
 } from './game/engine';
 import { applyAlertEvent } from './game/npc/ai/model';
-import { survivorCanSeePlayer } from './game/world/perception';
+import { localPointForPerson, survivorCanSeePlayer } from './game/world/perception';
+import { isRoomPointBlocked } from './game/world/roomGeometry';
 import { isLocalMovementBlocked } from './game/world/obstacles';
 import { playerIsHidden } from './game/npc/ai/predicates';
 import { applyAchievements } from './game/achievements';
@@ -155,6 +156,7 @@ let heldMoveKey: string | null = null;
 let heldMoveTimer = 0;
 let pendingMapWalk = false;
 let localSpottedIds = new Set<string>();
+let lastSurvivorMotionAt = 0;
 let lastShownExecutionSeq = 0;
 
 const app = document.getElementById('app')!;
@@ -380,7 +382,18 @@ function syncLocalVision(): void {
     person.room === game!.playerRoom && person.role !== 'police' && person.hp > 0 && !person.hidden,
   );
   for (const person of localPeople) {
-    if (playerIsHidden(game) || !survivorCanSeePlayer(game, person) || localSpottedIds.has(person.id)) continue;
+    game.survivorLocalPositions ??= {};
+    game.survivorFacing ??= {};
+    const playerPoint = game.playerLocalPosition ?? { x: 50, y: 50 };
+    const personPoint = game.survivorLocalPositions[person.id] ?? (game.survivorLocalPositions[person.id] = localPointForPerson(game, person));
+    const seesPlayer = !playerIsHidden(game) && survivorCanSeePlayer(game, person);
+    if (seesPlayer) {
+      const dx = playerPoint.x - personPoint.x;
+      const dy = playerPoint.y - personPoint.y;
+      const length = Math.hypot(dx, dy) || 1;
+      game.survivorFacing[person.id] = { x: dx / length, y: dy / length };
+    }
+    if (playerIsHidden(game) || !seesPlayer || localSpottedIds.has(person.id)) continue;
     localSpottedIds.add(person.id);
     if (isRoomLit(game, person.room)) {
       if (person.alert < 40) applyAlertEvent(person, 'player_enters');
@@ -394,9 +407,42 @@ function syncLocalVision(): void {
     if (game.log.length > 80) game.log.length = 80;
   }
 
+  // 高警戒幸存者会在房间内尝试拉开距离；撞上家具时尝试侧向绕开。
+  const now = Date.now();
+  if (now - lastSurvivorMotionAt > 420) {
+    lastSurvivorMotionAt = now;
+    for (const person of localPeople) {
+      if (person.alert < 40 || person.blockedTurns > 0 || person.hp <= 0) continue;
+      const current = game.survivorLocalPositions?.[person.id] ?? localPointForPerson(game, person);
+      const dx = current.x - (game.playerLocalPosition?.x ?? 50);
+      const dy = current.y - (game.playerLocalPosition?.y ?? 50);
+      const length = Math.hypot(dx, dy) || 1;
+      const away = { x: dx / length, y: dy / length };
+      const side = { x: -away.y, y: away.x };
+      const candidates = [away, { x: away.x + side.x * 0.8, y: away.y + side.y * 0.8 }, { x: away.x - side.x * 0.8, y: away.y - side.y * 0.8 }];
+      const step = person.alert >= 75 ? 3.4 : 2.2;
+      const next = candidates.map((dir) => {
+        const size = Math.hypot(dir.x, dir.y) || 1;
+        return { x: Math.max(8, Math.min(92, current.x + dir.x / size * step)), y: Math.max(8, Math.min(92, current.y + dir.y / size * step)), dir };
+      }).find((point) => !isRoomPointBlocked(person.room, { x: point.x / 100, y: point.y / 100 }, 0.012));
+      if (next) {
+        game.survivorLocalPositions![person.id] = { x: next.x, y: next.y };
+        game.survivorFacing![person.id] = { x: next.dir.x, y: next.dir.y };
+        person.activity = '在房间内躲避并拉开距离';
+      }
+    }
+  }
+
   // 同屋人物图标严格服从玩家视野锥；被遮挡/转到身后时不会继续显示。
-  app.querySelectorAll<HTMLElement>('.room.current .person-chip[data-person-id]').forEach((chip) => {
+  app.querySelectorAll<HTMLElement>('.room.current .map-person-wrap').forEach((wrap) => {
+    const chip = wrap.querySelector<HTMLElement>('.person-chip[data-person-id]');
+    if (!chip) return;
     const person = game!.people.find((item) => item.id === chip.dataset.personId);
+    const position = person ? game!.survivorLocalPositions?.[person.id] : undefined;
+    if (position) {
+      wrap.style.left = `clamp(34px, ${position.x.toFixed(1)}%, calc(100% - 34px))`;
+      wrap.style.top = `clamp(34px, ${position.y.toFixed(1)}%, calc(100% - 34px))`;
+    }
     chip.hidden = !person || !isPersonVisible(game!, person);
   });
 }
@@ -1875,6 +1921,7 @@ app.addEventListener('click', (event) => {
     x: Math.max(8, Math.min(92, (event.clientX - rect.left) / rect.width * 100)),
     y: Math.max(8, Math.min(92, (event.clientY - rect.top) / rect.height * 100)),
   };
+  if (isRoomPointBlocked(game.playerRoom, { x: next.x / 100, y: next.y / 100 }, 0.018)) return;
   const current = game.playerLocalPosition ?? { x: 50, y: 50 };
   const dx = next.x - current.x;
   const dy = next.y - current.y;
