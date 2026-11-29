@@ -4066,3 +4066,29 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   box-shadow: none !important;
   filter: none !important;
 }
+
+
+/* 幸存者跨房间时沿门洞经过；克隆标记只负责表现，不参与点击或战斗判定。 */
+#app.immersive-game .floorplan .survivor-transit-marker {
+  position: absolute;
+  z-index: 46;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: left .33s linear, top .33s linear;
+  will-change: left, top;
+}
+#app.immersive-game .floorplan .survivor-transit-marker > .person-chip {
+  pointer-events: none;
+}
+#app.immersive-game .floorplan .survivor-transit-marker.fallback {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(230, 205, 180, .8);
+  border-radius: 50%;
+  background: rgba(22, 17, 16, .94);
+  color: #f3e5d5;
+  font: 700 14px/1 system-ui, sans-serif;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .75);
+}
