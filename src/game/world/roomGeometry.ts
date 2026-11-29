@@ -55,12 +55,12 @@ function segmentHitsRect(from: LocalPoint, to: LocalPoint, rect: Bounds): boolea
 }
 
 /** 玩家/幸存者不能穿过实心家具；坐标为房间内 0–100 百分比。 */
-export function isLocalPointBlocked(room: RoomId, point: LocalPoint, radius = 2.8): boolean {
+export function isLocalPointBlocked(room: RoomId, point: LocalPoint, radius = 1.2): boolean {
   return solidBounds(room, radius).some((rect) => inside(point, rect));
 }
 
 /** 连续移动的扫掠碰撞，防止一步跨过窄家具或穿过床沿。 */
-export function isLocalMovementBlocked(room: RoomId, from: LocalPoint, to: LocalPoint, radius = 2.8): boolean {
+export function isLocalMovementBlocked(room: RoomId, from: LocalPoint, to: LocalPoint, radius = 1.2): boolean {
   return solidBounds(room, radius).some((rect) => {
     if (inside(from, rect)) {
       if (!inside(to, rect)) return false;
