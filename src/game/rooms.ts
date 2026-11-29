@@ -254,10 +254,10 @@ export function doorMarkerPosition(fromId: RoomId, toId: RoomId): DoorMarkerPosi
 }
 
 /**
- * 每局重新切分整张平面图。
+ * 按猎场模板生成稳定的平面图：相同地图的核心房间位置与门网固定，便于玩家形成路线记忆。
  * 邻接关系由矩形真实共边计算，随后只在这些真实门位中选出连通的门网。
  */
-export type LayoutStyle = 'tall' | 'wide' | 'branching' | 'compact';
+export type LayoutStyle = 'tall' | 'resort' | 'branching' | 'compact' | 'street';
 
 export type LayoutGround = 'midwich' | 'ormond' | 'badham' | 'asylum' | 'lampkin';
 
@@ -281,9 +281,10 @@ export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 
   // 地图主题不仅改房间名称，也改变画布比例和门网密度。
   const dimensions: Record<LayoutStyle, [number, number]> = {
     tall: [13, 18],
-    wide: [20, 11],
+    resort: [22, 14],
     branching: [17, 15],
     compact: [14, 13],
+    street: [22, 12],
   };
   [GRID_COLS, GRID_ROWS] = dimensions[style];
 
@@ -302,6 +303,8 @@ export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 
   // 每个场地先生成独立的建筑轮廓，再在轮廓内部切分房间。
   // 这些矩形是相互不重叠的建筑翼区；它们共同构成带凹口的整体平面，
   // 不再把整个画布铺满，也不会产生脱离建筑的孤立房间。
+  // 每种猎场有独立的建筑轮廓：学校纵向教学楼、度假村主楼与侧翼、
+  // 幼儿园分支建筑、医院紧凑病区、住宅街多翼平面。
   const footprintByStyle: Record<LayoutStyle, Region[]> = {
     tall: [
       { left: 3, top: 0, width: 7, height: 5 },
@@ -311,13 +314,13 @@ export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 
       { left: 0, top: 11, width: 5, height: 7 },
       { left: 7, top: 13, width: 6, height: 5 },
     ],
-    wide: [
-      { left: 4, top: 0, width: 12, height: 3 },
-      { left: 0, top: 3, width: 7, height: 4 },
-      { left: 7, top: 3, width: 8, height: 5 },
-      { left: 15, top: 3, width: 5, height: 4 },
-      { left: 0, top: 7, width: 7, height: 4 },
-      { left: 9, top: 8, width: 9, height: 3 },
+    resort: [
+      { left: 6, top: 0, width: 10, height: 4 },
+      { left: 2, top: 4, width: 9, height: 5 },
+      { left: 11, top: 4, width: 9, height: 5 },
+      { left: 0, top: 9, width: 7, height: 5 },
+      { left: 8, top: 9, width: 8, height: 5 },
+      { left: 16, top: 9, width: 6, height: 5 },
     ],
     branching: [
       { left: 4, top: 0, width: 9, height: 4 },
@@ -335,10 +338,19 @@ export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 
       { left: 1, top: 8, width: 5, height: 5 },
       { left: 6, top: 9, width: 8, height: 4 },
     ],
+    street: [
+      { left: 4, top: 0, width: 14, height: 3 },
+      { left: 0, top: 3, width: 7, height: 4 },
+      { left: 7, top: 3, width: 8, height: 4 },
+      { left: 15, top: 3, width: 7, height: 4 },
+      { left: 0, top: 7, width: 6, height: 5 },
+      { left: 7, top: 7, width: 8, height: 5 },
+      { left: 15, top: 7, width: 7, height: 5 },
+    ],
   };
   const regions: Region[] = footprintByStyle[style].map((region) => ({ ...region }));
 
-  // 反复切分面积最大的几个候选区域，避免所有房间都长成相同大小。
+  // 使用固定切分顺序；随机性留给 NPC、事件与局内资源，不再打乱地图骨架。
   while (regions.length < ROOMS.length) {
     const candidates = regions
       .map((region, index) => ({ region, index, area: regionArea(region), options: splitOptions(region) }))
@@ -349,8 +361,7 @@ export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 
     }
 
     // 只在面积最大的两个候选区中切分，降低单个房间占据过大版面的概率。
-    const shortlist = candidates.slice(0, Math.min(2, candidates.length));
-    const chosen = shortlist[Math.floor(random() * shortlist.length)];
+    const chosen = candidates[0];
     const preferredAxis = chosen.region.width / chosen.region.height >= 1 ? 'vertical' : 'horizontal';
     let option = chosen.options.find((item) => item.axis === preferredAxis) ?? chosen.options[0];
     if (chosen.options.length > 1 && random() < 0.2) {
@@ -408,13 +419,13 @@ export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 
       : best;
   }, 0);
 
-  // 先在真实邻接图上生成一棵树，再加少量环路；保证整栋建筑始终连通。
+  // 先在真实邻接图上生成一棵确定性生成树，再加少量固定环路；保证整栋建筑始终连通。
   const visited = new Set<number>([centerIndex]);
   const treeEdges: RegionEdge[] = [];
   while (visited.size < regions.length) {
     const frontier = physicalEdges.filter((edge) => visited.has(edge.a) !== visited.has(edge.b));
     if (!frontier.length) throw new Error('地图房间邻接图意外断开。');
-    const edge = frontier[Math.floor(random() * frontier.length)];
+    const edge = frontier[0];
     treeEdges.push(edge);
     visited.add(visited.has(edge.a) ? edge.b : edge.a);
   }
@@ -505,14 +516,14 @@ export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 
     const scored = frontier.map((edge) => ({ edge, score: linkScore(edge) }));
     const bestScore = Math.max(...scored.map((item) => item.score));
     const candidates = scored.filter((item) => item.score === bestScore).map((item) => item.edge);
-    const edge = candidates[Math.floor(random() * candidates.length)];
+    const edge = candidates[0];
     selectedEdges.push(edge);
     connectedRooms.add(connectedRooms.has(edge.a) ? edge.b : edge.a);
   }
-  const extraEdges = shuffle(physicalEdges.filter((edge) =>
+  const extraEdges = physicalEdges.filter((edge) =>
     !selectedEdges.some((tree) => (tree.a === edge.a && tree.b === edge.b) || (tree.a === edge.b && tree.b === edge.a))
     && edge.a !== exitIndex && edge.b !== exitIndex,
-  )).slice(0, style === 'tall' ? 2 : style === 'wide' ? 5 : style === 'branching' ? 3 : 4);
+  ).slice(0, style === 'tall' ? 2 : style === 'resort' ? 5 : style === 'branching' ? 3 : style === 'street' ? 4 : 3);
   selectedEdges.push(...extraEdges);
 
   selectedEdges.forEach(({ a, b }) => {
