@@ -2122,14 +2122,14 @@ button, .room-hit, .hand-row { touch-action: manipulation; }
 .mission-task em{font-style:normal;color:#aaa;}
 .mission-task.done,.mission-task.done em{color:#8fd08a;}
 .mission-task.failed,.mission-task.failed em{color:#d87968;}
-.room.dark-room{filter:brightness(.58) saturate(.7);}
+.room.dark-room{filter:brightness(.76) saturate(.82);}
 .room-feature.breaker{color:#f0c66e;border:1px solid #8a6b31;padding:1px 4px;border-radius:3px;}
 .room-feature.breaker.broken{color:#777;border-color:#555;}
 .room-feature.execution-site{color:#c77d70;}
 .status-badge.carrying{color:#e3c48a;border-color:#8a6b31;}
 .btn.execution{border:1px solid #8b574a;color:#e5b2a4;background:#241512;}
 
-.room-feature.light{font-size:10px;padding:1px 3px;border-radius:3px;}.room-feature.light.off{opacity:.4;filter:grayscale(1);}.room.dark-room{background-color:#090a0d;}
+.room-feature.light{font-size:10px;padding:1px 3px;border-radius:3px;}.room-feature.light.off{opacity:.4;filter:grayscale(1);}.room.dark-room{background-color:#111317;}
 
 
 /* NPC 头顶对白：短暂出现，带轻微上浮与淡出，不遮挡人物操作 */
