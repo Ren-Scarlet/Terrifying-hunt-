@@ -9,6 +9,8 @@ import { roomName } from '../../missions';
 import { roomDistance } from '../../navigation';
 import { ROOM_MAP } from '../../rooms';
 import { nextStepToward } from '../../world/pathfinding';
+import { personLocalPoint } from '../../world/perception';
+import { playerIsHidden } from './predicates';
 import type { GameState, Person } from '../../types';
 import { isLocked, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
 import { applyAlertEvent, applyFearEvent, decayFear, isSafe } from './model';
@@ -18,6 +20,22 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 export function npcTurn(host: NpcHost, state: GameState): void {
+  // 已经察觉危险的幸存者会在自己的行动开始时转向屠夫；
+  // 未察觉者仍保留各自的初始朝向，不会全体无条件锁定玩家。
+  if (!playerIsHidden(state)) {
+    const player = state.playerLocalPosition ?? { x: 50, y: 50 };
+    for (const person of state.people) {
+      if (person.role === 'police' || person.hp <= 0 || person.hidden
+        || person.room !== state.playerRoom || person.alert < 20) continue;
+      const index = state.people.filter((p) => p.room === person.room && p.role !== 'police' && !p.hidden)
+        .findIndex((p) => p.id === person.id);
+      const origin = personLocalPoint(person.room, person.id, Math.max(0, index));
+      const dx = player.x - origin.x;
+      const dy = player.y - origin.y;
+      const length = Math.hypot(dx, dy);
+      if (length > 0.001) person.facing = { x: dx / length, y: dy / length };
+    }
+  }
   host.sameRoomKillerReact(state, !state.sadakoHidden && !state.nightfallActive);
   // 红色人影只保留到下一次 NPC 回合开始，给玩家足够时间确认陷阱命中。
   state.people.forEach((person) => { person.trapTriggered = false; });
