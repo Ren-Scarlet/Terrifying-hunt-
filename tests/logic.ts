@@ -1124,7 +1124,7 @@ function caseAlarmThresholds(): void {
   solid.alarm = 99;
   addAlarm(solid, 1);
   check('S 普通杀手警报满值进入警察最终阶段而非立即结算',
-    solid.emergencyActive && solid.result === null && solid.people.filter((p) => p.role === 'police').length >= 4);
+    solid.emergencyActive && solid.result === null && solid.people.filter((p) => p.role === 'police').length === 1 && solid.people.find((p) => p.role === 'police')?.alert === 100);
   const ghost = createGame(['insidious'], undefined, '贞子');
   ghost.alarm = 99;
   addAlarm(ghost, 1);
@@ -2473,11 +2473,11 @@ const noApLookResult = lookAround(noApLook);
 check('查看：行动点不足时不能进入选房模式', !noApLookResult && !noApLook.lookingAround && noApLook.energy === 0 && Object.keys(noApLook.scouted).length === 0);
 
 
-/* 不规则房间布局：多种种子验证矩形拼接、门网连通和后院出口。 */
+/* 主题建筑布局：多种种子验证矩形拼接、门网连通与独立建筑出口。 */
 let layoutOverlapFailures = 0;
 let layoutAdjacencyFailures = 0;
 let layoutConnectivityFailures = 0;
-let layoutGardenFailures = 0;
+let layoutExitFailures = 0;
 let layoutSizeVarietyFailures = 0;
 let layoutCountFailures = 0;
 const layoutCounts = new Set<number>();
@@ -2485,7 +2485,7 @@ let layoutDoorMarkerFailures = 0;
 for (let seed = 1; seed <= 40; seed += 1) {
   withRandomSource(createSeededRandom(seed), () => buildLayout());
   layoutCounts.add(ROOMS.length);
-  if (ROOMS.length < 23 || ROOMS.length > 33) layoutCountFailures += 1;
+  if (ROOMS.length !== 23) layoutCountFailures += 1;
   const rects = ROOMS.map((room) => room.rect);
   for (let i = 0; i < rects.length; i += 1) {
     for (let j = i + 1; j < rects.length; j += 1) {
@@ -2522,16 +2522,16 @@ for (let seed = 1; seed <= 40; seed += 1) {
     }
   }
   if (reached.size !== ROOMS.length) layoutConnectivityFailures += 1;
-  if (ROOM_MAP.garden.neighbors.length !== 1 || ROOM_MAP.garden.neighbors[0] !== 'garage') layoutGardenFailures += 1;
+  if (!ROOMS.some((room) => room.id === 'exit') || ROOMS.some((room) => room.id === 'garden') || ROOM_MAP.exit.neighbors.length !== 1) layoutExitFailures += 1;
   if (new Set(ROOMS.map((room) => room.size)).size < 2) layoutSizeVarietyFailures += 1;
 }
 buildLayout();
 check('不规则地图：40 组随机布局无房间重叠', layoutOverlapFailures === 0, `overlap=${layoutOverlapFailures}`);
 check('不规则地图：所有门都位于真实共边处', layoutAdjacencyFailures === 0, `invalid doors=${layoutAdjacencyFailures}`);
 check('不规则地图：每条可通行邻接边都有门形标记位置', layoutDoorMarkerFailures === 0, `missing door markers=${layoutDoorMarkerFailures}`);
-check('不规则地图：每局 23–33 个房间且数量会随机变化', layoutCountFailures === 0 && layoutCounts.size > 1, `counts=${[...layoutCounts].sort((a,b)=>a-b).join(',')}`);
+check('主题地图：每局固定使用 23 间核心房间', layoutCountFailures === 0 && layoutCounts.size === 1 && layoutCounts.has(23), `counts=${[...layoutCounts].sort((a,b)=>a-b).join(',')}`);
 check('不规则地图：每局房间保持全图连通', layoutConnectivityFailures === 0, `disconnected maps=${layoutConnectivityFailures}`);
-check('不规则地图：后院始终只有车库一个入口', layoutGardenFailures === 0, `invalid garden exits=${layoutGardenFailures}`);
+check('主题地图：独立出口是外围叶节点，后院不再进入新地图', layoutExitFailures === 0, `invalid exit layouts=${layoutExitFailures}`);
 check('不规则地图：每局至少出现三种房间尺寸', layoutSizeVarietyFailures === 0, `low-variety maps=${layoutSizeVarietyFailures}`);
 
 
