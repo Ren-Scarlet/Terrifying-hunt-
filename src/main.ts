@@ -148,6 +148,7 @@ let lastWanted = 0;
 /** 成功攻击后由下一次 render 消费，纯表现层，不进入存档或战斗状态。 */
 type AttackGhost = { roomId: string; element: HTMLElement; left: number; top: number; width: number; height: number; escapeAngle: number; trailClock: number };
 let pendingMapAttackTarget: string | null = null;
+let pendingHatchetTarget: string | null = null;
 let pendingMapAttackGhost: AttackGhost | null = null;
 let heldMoveKey: string | null = null;
 let heldMoveTimer = 0;
@@ -156,6 +157,34 @@ let localSpottedIds = new Set<string>();
 let lastShownExecutionSeq = 0;
 
 const app = document.getElementById('app')!;
+
+function showHatchetProjectile(targetId: string): void {
+  const viewport = app.querySelector<HTMLElement>('.map-viewport');
+  const marker = app.querySelector<HTMLElement>('.player-marker');
+  const target = Array.from(app.querySelectorAll<HTMLElement>('.person-chip[data-person-id]'))
+    .find((node) => node.dataset.personId === targetId);
+  if (!viewport || !marker || !target) return;
+  const viewRect = viewport.getBoundingClientRect();
+  const from = marker.getBoundingClientRect();
+  const to = target.getBoundingClientRect();
+  const startX = from.left + from.width / 2 - viewRect.left;
+  const startY = from.top + from.height / 2 - viewRect.top;
+  const endX = to.left + to.width / 2 - viewRect.left;
+  const endY = to.top + to.height / 2 - viewRect.top;
+  const dx = endX - startX;
+  const dy = endY - startY;
+  const projectile = document.createElement('span');
+  projectile.className = 'hatchet-projectile';
+  projectile.textContent = '🪓';
+  projectile.setAttribute('aria-hidden', 'true');
+  projectile.style.left = `${startX}px`;
+  projectile.style.top = `${startY}px`;
+  viewport.appendChild(projectile);
+  window.requestAnimationFrame(() => {
+    projectile.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(540deg)`;
+  });
+  window.setTimeout(() => projectile.remove(), 280);
+}
 
 function showLatestExecutionScene(): void {
   if (!game || !game.executionScene) return;
@@ -539,6 +568,11 @@ function render(): void {
   }
   if (view.guide) html += renderGuide();
   renderMarkupPreservingMap(html);
+  if (pendingHatchetTarget) {
+    const targetId = pendingHatchetTarget;
+    pendingHatchetTarget = null;
+    showHatchetProjectile(targetId);
+  }
   showLatestExecutionScene();
   syncQtePanel();
   if (pendingMapWalk) {
@@ -1311,9 +1345,11 @@ function createGameActions(): ActionTable {
       const victimIsSurvivor = !!personId && game.people.some((person) => person.id === personId && person.role !== 'police');
       const killsBefore = game.kills;
       if (personId && throwHuntressHatchet(game, personId)) {
-        pendingMapAttackTarget = personId;
-        pendingMapAttackGhost = ghosts.get(personId) ?? null;
-        updateAttackGhostEscapeDirection(pendingMapAttackGhost, personId);
+        const hitId = game.lastAttackedId ?? personId;
+        pendingHatchetTarget = hitId;
+        pendingMapAttackTarget = hitId;
+        pendingMapAttackGhost = ghosts.get(hitId) ?? null;
+        updateAttackGhostEscapeDirection(pendingMapAttackGhost, hitId);
         playSfx('huntressAxe');
         if (victimIsSurvivor) playSurvivorHit(personId ? SURVIVOR_MAP[personId]?.gender ?? 'male' : 'male');
         if (game.kills > killsBefore) playSurvivorDeath(SURVIVOR_MAP[personId]?.gender ?? 'male');
