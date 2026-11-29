@@ -284,11 +284,6 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
         state.bonusDamage += op.amount;
         log(state, `下次攻击伤害 +${op.amount}。`);
         break;
-      case 'arrestThreshold':
-        // 警戒与逮捕合并后，这张牌改为直接压低暴露度
-        addAlarm(state, -10);
-        log(state, `你抹掉了现场的痕迹，暴露度降到 ${state.alarm}。`);
-        break;
       case 'reveal': {
         const list = npcs(state)
           .filter((p) => !p.hidden)
