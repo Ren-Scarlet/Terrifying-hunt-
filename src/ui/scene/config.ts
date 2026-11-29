@@ -442,16 +442,25 @@ export function propsForRoom(roomId: RoomId): Prop[] {
     const x = (door.left - room.rect.left) / room.rect.width;
     const y = (door.top - room.rect.top) / room.rect.height;
     if (door.orientation === 'vertical') {
-      // 门洞通道从墙边一直延伸到房间中心附近，不能只留门口一小段空地。
-      return [{ left: x < 0.5 ? 0 : 0.42, right: x < 0.5 ? 0.58 : 1, top: Math.max(0, y - 0.18), bottom: Math.min(1, y + 0.18) }];
+      // 门口到房间中心采用 L 形净空走廊，避免门洞通了、进屋后又被桌柜截断。
+      return [
+        { left: x < 0.5 ? 0 : 0.42, right: x < 0.5 ? 0.58 : 1, top: Math.max(0, y - 0.18), bottom: Math.min(1, y + 0.18) },
+        { left: 0.42, right: 0.58, top: Math.max(0, Math.min(y, 0.5) - 0.18), bottom: Math.min(1, Math.max(y, 0.5) + 0.18) },
+      ];
     }
-    return [{ left: Math.max(0, x - 0.18), right: Math.min(1, x + 0.18), top: y < 0.5 ? 0 : 0.42, bottom: y < 0.5 ? 0.58 : 1 }];
+    return [
+      { left: Math.max(0, x - 0.18), right: Math.min(1, x + 0.18), top: y < 0.5 ? 0 : 0.42, bottom: y < 0.5 ? 0.58 : 1 },
+      { left: Math.max(0, Math.min(x, 0.5) - 0.18), right: Math.min(1, Math.max(x, 0.5) + 0.18), top: 0.42, bottom: 0.58 },
+    ];
   });
 
   return props.filter((prop) => {
     if (!BLOCKING_PROP_KINDS.has(prop.k)) return true;
-    const halfW = prop.w / 2;
-    const halfH = prop.h / 2;
+    const angle = Math.abs((prop.rot ?? 0) * Math.PI / 180);
+    const width = Math.abs(prop.w * Math.cos(angle)) + Math.abs(prop.h * Math.sin(angle));
+    const height = Math.abs(prop.h * Math.cos(angle)) + Math.abs(prop.w * Math.sin(angle));
+    const halfW = width / 2;
+    const halfH = height / 2;
     return !doorLanes.some((lane) =>
       prop.x + halfW > lane.left && prop.x - halfW < lane.right &&
       prop.y + halfH > lane.top && prop.y - halfH < lane.bottom,
