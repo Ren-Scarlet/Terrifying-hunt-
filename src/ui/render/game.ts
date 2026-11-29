@@ -743,7 +743,23 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
       <span><b>${escape(body.name)} <em class='roster-dead-tag'>已死亡</em></b><small>${body.hidden ? '已藏入柜中' : body.carried ? '正在搬运' : `已确认死亡 · ${escape(roomName(body.room))}`}</small></span>
     </div>`,
   );
-  const roster = [...livingRoster, ...deadRoster].join('');
+  const escapedEntries = state.log
+    .map((line) => {
+      const clean = line.replace(/^\[第 \d+ 回合\]\s*/, '');
+      const match = clean.match(/^(.+?)(?:成功逃离|逃离了建筑|逃出了建筑|从.*?逃离)/);
+      return match?.[1]?.trim() || '';
+    })
+    .filter((name, index, all) => !!name && all.indexOf(name) === index)
+    .slice(-Math.max(0, state.escaped));
+  const escapedRoster = escapedEntries.map((name) =>
+    `<div class='roster-person escaped' role='listitem' aria-label='${escape(name)}，已逃跑'>
+      <img class='roster-escape-icon' src='${uiIcon('escape')}' alt='逃生大门' onerror='this.style.display="none"'>
+      <span><b>${escape(name)} <em class='roster-escaped-tag'>已逃跑</em></b><small>已通过逃生大门 · 不再参与本局</small></span>
+    </div>`,
+  );
+  const escapedFallback = Math.max(0, state.escaped - escapedEntries.length);
+  const escapedUnknownRoster = escapedFallback ? [`<div class='roster-person escaped' role='listitem'><img class='roster-escape-icon' src='${uiIcon('escape')}' alt='逃生大门'><span><b>已逃跑幸存者 ×${escapedFallback}</b><small>已通过逃生大门</small></span></div>`] : [];
+  const roster = [...livingRoster, ...deadRoster, ...escapedRoster, ...escapedUnknownRoster].join('');
 
   const killerUndetectable = state.nightfallActive || state.sadakoHidden || state.stealthActions > 0;
   const killerUndetectableTitle = state.nightfallActive ? '夜幕：无法侦测' : state.sadakoHidden ? '恐惧洪流：隐匿中，无法侦测' : '静止隐身：无法侦测';
@@ -929,9 +945,10 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
       <div><b>${escape(m.title)}</b><span>${escape(ground.name)} · ${state.people.filter((p) => p.hp > 0).length} 名幸存者仍存活 · 主要任务 ${(m.tasks ?? []).filter((task) => !task.optional).length} 项</span></div>
     </div>
     <div class="right-tools">
-      <button class="tool task-tool" data-action="toggle-task-drawer" aria-label="任务列表" title="打开任务列表（T）"><span>☷</span><em>任务列表 · T</em></button>
-      <button class="tool" data-action="toggle-intel-drawer" aria-label="现场情报"><span>⌕</span><em>现场情报</em></button>
-      <button class="tool" data-action="toggle-game-hud" aria-label="隐藏界面"><span>◉</span><em>隐藏界面 · H</em></button>
+      <button class="tool task-tool" data-action="toggle-task-drawer" aria-label="任务"><span>☷</span><em>任务</em></button>
+      <button class="tool" data-action="toggle-survivor-roster" aria-label="幸存者列表"><span>♟</span><em>幸存者列表</em></button>
+      <button class="tool" data-action="toggle-person-dossier" aria-label="人物详细"><span>▤</span><em>人物详细</em></button>
+      <button class="tool" data-action="toggle-game-hud" aria-label="隐藏界面"><span>◉</span><em>隐藏界面</em></button>
     </div>
     <div class="task-pop task-detail-drawer">
       <button class="close" data-action="toggle-task-drawer" aria-label="关闭任务详情">×</button>
@@ -952,7 +969,6 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
             <button class="btn ghost mini display-control" data-action="display-setting" data-setting="mapScale">地图放大</button>
             <button class="btn ghost mini audio-toggle" data-action="mute" title="开关音效与背景音乐">${isMuted() ? '音效 关' : '音效 开'}</button>
           </div>
-          ${mapEventFeedHtml(state)}
           ${statusHtml}${carryStatus}${huntPlanHtml}
           ${state.escapeRooms.length ? `<div class="escape-gate-banner" role="status"><b>逃生大门已开启</b><span>${state.escapeRooms.map((room) => roomName(room)).join('、')} · 幸存者正在向这里移动</span></div>` : ''}
           ${facilityOverviewHtml(state)}
@@ -1028,6 +1044,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
             <div class="activity-log-list" hidden>${state.log.slice(0, 24).map((line) => `<div>${escape(line)}</div>`).join('')}</div>
           </div>
         </div>
+        ${mapEventFeedHtml(state)}
         <section class="killer-ability-panel" aria-label="杀手能力 HUD">
           <button type="button" class="killer-panel-toggle" data-action="toggle-killer-panel" aria-expanded="true" title="收起 / 展开杀手面板（收起后不挡地图）"></button>
           <div class="killer-hud-portrait">
@@ -1063,23 +1080,17 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
         </section>
       </div>
       <aside class="hunt-sidebar hunt-sidebar-left">
-        <details class="intel-drawer">
-        <div class="intel-drag-handle">
-          <div><b>现场情报</b><small>${knownSurvivors.length} 名人类已确认 · ${state.log.length} 条记录</small></div>
-          <button type="button" class="intel-close" data-action="toggle-intel-drawer" aria-label="关闭现场情报">×</button>
-        </div>
         <div class='intel-grid'>
-        <section class='panel survivor-roster-panel'>
+        <section class='panel survivor-roster-panel intel-subpanel'>
           <div class='panel-heading'><h2>幸存者列表</h2><span>存活 ${livingSurvivors.length} / ${state.survivorTotal} · 死亡 ${state.corpseMarkers.length}${unknownCount ? ` · 未确认 ${unknownCount}` : ''}</span></div>
           <div class='roster survivor-roster' role='list'>${roster || '<div class="empty-roster">尚未确认任何幸存者</div>'}</div>
         </section>
-        <section class='panel person-dossier-panel'>
+        <section class='panel person-dossier-panel intel-subpanel'>
           <div class="panel-heading"><h2>人物详情</h2><span>点击地图人物或悬停卡牌</span></div>
           <div id="cardDetail" class="detail-wrap">${defaultDetailHtml()}</div>
         </section>
 
         </div>
-        </details>
       </aside>
     </div>
   `;
