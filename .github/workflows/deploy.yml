@@ -7,8 +7,6 @@ name: Build and deploy GitHub Pages
 on:
   push:
     branches: [main, feature/formal-room-movement-vision-powers]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -34,7 +32,7 @@ jobs:
           path: mobile-source
 
       - name: Checkout formal integration preview source
-        if: github.ref == 'refs/heads/feature/formal-room-movement-vision-powers' || github.event.pull_request.head.ref == 'feature/formal-room-movement-vision-powers'
+        if: github.ref == 'refs/heads/feature/formal-room-movement-vision-powers'
         uses: actions/checkout@v4
         with:
           ref: feature/formal-room-movement-vision-powers
@@ -93,7 +91,7 @@ jobs:
 
   deploy:
     if: >-
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/formal-room-movement-vision-powers')) || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/formal-room-movement-vision-powers')
+      github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/formal-room-movement-vision-powers')
     needs: build
     runs-on: ubuntu-latest
     permissions:
