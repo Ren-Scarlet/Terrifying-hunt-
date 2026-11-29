@@ -142,15 +142,15 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
     const downedHere = isRoomVisible(state, roomId) && state.people.some((person) => person.room === roomId && person.hp <= 0);
     const canExecuteHere = !!carried && carried.hp <= 0 && state.playerRoom === roomId;
     if (canExecuteHere || downedHere) {
-      const siteUses = state.executionSiteUses?.[roomId] ?? 0;
       executionSites.forEach((method) => {
+        const siteUses = state.executionSiteUses?.[method.id] ?? 0;
         const exhausted = siteUses >= 3;
-        const hint = exhausted ? `本房间地点处决已用尽（${siteUses}/3），请换一间屋子。` : canExecuteHere ? `${method.description} · 本房间已使用 ${siteUses}/3 次` : '先抱起这里的倒地幸存者，再将其带到此处执行地点处决。';
+        const hint = exhausted ? `「${method.name}」已用尽（${siteUses}/3），请换一个处决地点。` : canExecuteHere ? `${method.description} · 此地点已使用 ${siteUses}/3 次` : '先抱起这里的倒地幸存者，再将其带到此处执行地点处决。';
         parts.push(`<button type="button" class="room-feature execution-site execution-action ${state.executionSiteHint === roomId ? 'nearest' : ''} ${exhausted ? 'exhausted' : ''}" data-action="execute-special" data-method="${method.id}" ${canExecuteHere && !exhausted ? '' : 'disabled'} title="${escape(hint)}"><img class="execution-site-icon" src="${uiIcon('executionSite')}" alt="" aria-hidden="true" onerror="this.style.display='none'"><b>${escape(method.name)}</b><small>${siteUses}/3</small></button>`); 
       });
     } else {
-      const siteUses = state.executionSiteUses?.[roomId] ?? 0;
-      parts.push(`<span class="room-feature execution-site ${state.executionSiteHint === roomId ? 'nearest' : ''} ${siteUses >= 3 ? 'exhausted' : ''}" title="地点处决地点：${executionSites.map((method) => escape(method.name)).join(' / ')} · 已使用 ${siteUses}/3 次"><img class="execution-site-icon" src="${uiIcon('executionSite')}" alt="" aria-hidden="true" onerror="this.style.display='none'"><b>处决点 ${executionSites.length} · ${siteUses}/3</b></span>`);
+      const usedExecutions = executionSites.reduce((sum, method) => sum + (state.executionSiteUses?.[method.id] ?? 0), 0);
+      parts.push(`<span class="room-feature execution-site ${state.executionSiteHint === roomId ? 'nearest' : ''}" title="地点处决地点：${executionSites.map((method) => `${escape(method.name)} ${state.executionSiteUses?.[method.id] ?? 0}/3`).join(' / ')}"><img class="execution-site-icon" src="${uiIcon('executionSite')}" alt="" aria-hidden="true" onerror="this.style.display='none'"><b>处决点 ${executionSites.length} · 已用 ${usedExecutions} 次</b></span>`);
     }
   }
   if ((state.crows ?? []).includes(roomId) && state.explored.includes(roomId)) {

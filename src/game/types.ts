@@ -668,8 +668,8 @@ export interface GameState {
   corpseRooms: RoomId[];
   /** 每具已确认死亡的幸存者标记；地图与幸存者列表使用角色姓名和死亡图标。 */
   corpseMarkers: Array<{ room: RoomId; personId: string; name: string; deathMethod?: string; carried?: boolean; hidden?: boolean }>;
-  /** 每个房间的地点处决已使用次数；同一房间所有处决点共用上限 3 次。 */
-  executionSiteUses: Partial<Record<RoomId, number>>;
+  /** 每个具体处决地点的已使用次数；同一地点最多处决 3 次。 */
+  executionSiteUses: Record<string, number>;
   /** 本回合已经触发过“第一次使用能力免费”的配件效果 */
   freePowerTurn: number;
   /** 闪现前的位置：带「回到原位」配件时可由护士再次按键返回 */

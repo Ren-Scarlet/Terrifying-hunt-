@@ -230,9 +230,9 @@ export function executeCarriedPerson(host: NpcHost, state: GameState, methodId: 
     host.log(state, '这里没有可用的特殊处决场地。');
     return false;
   }
-  const roomUses = state.executionSiteUses?.[state.playerRoom] ?? 0;
-  if (roomUses >= 3) {
-    host.log(state, `这间屋子的特殊处决点已经达到使用上限（${roomUses}/3）。换一间屋子继续处决吧。`);
+  const siteUses = state.executionSiteUses?.[method.id] ?? 0;
+  if (siteUses >= 3) {
+    host.log(state, `「${method.name}」已经达到使用上限（${siteUses}/3）。请换一个处决地点。`);
     return false;
   }
   if (state.energy < 1) { host.log(state, '行动点不足，无法完成特殊处决。'); return false; }
@@ -250,7 +250,7 @@ export function executeCarriedPerson(host: NpcHost, state: GameState, methodId: 
   killPerson(host, state, person);
   if (!state.executionMethodsUsed.includes(method.id)) state.executionMethodsUsed.push(method.id);
   state.executionSiteUses ??= {};
-  state.executionSiteUses[method.room] = roomUses + 1;
+  state.executionSiteUses[method.id] = siteUses + 1;
   state.attackReady = true;
   host.addAlarm(state, 8);
   host.afterPlayerAction(state);
