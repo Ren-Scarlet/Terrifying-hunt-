@@ -686,6 +686,11 @@ function checkScourgeShrine(state: GameState): void {
 /** 玩家每一个动作结束后的统一收尾：世界动一下，视野记一下，胜负判一下 */
 function afterPlayerAction(state: GameState): void {
   if (state.result) return;
+  if (state.carriedCorpseId) {
+    const carriedCorpse = state.corpseMarkers.find((body) => body.personId === state.carriedCorpseId);
+    if (carriedCorpse) carriedCorpse.room = state.playerRoom;
+    else state.carriedCorpseId = null;
+  }
   if (state.chaseTargetId) {
     const target = state.people.find((person) => person.id === state.chaseTargetId);
     if (!target || target.hp <= 0 || target.hidden || roomDistance(state.playerRoom, target.room) > 2) {
@@ -1266,6 +1271,55 @@ export function destroyItemBox(state: GameState, boxId?: string): boolean {
   return true;
 }
 
+/** 抱起当前房间的一具尸体；尸体不占用活人搬运槽。 */
+export function carryCorpse(state: GameState, personId: string): boolean {
+  if (state.phase !== 'playing' || state.carryPersonId || state.carriedCorpseId) return false;
+  const body = state.corpseMarkers.find((item) => item.personId === personId && item.room === state.playerRoom && !item.hidden && !item.carried);
+  if (!body) { log(state, '这里没有可以搬运的尸体。'); return false; }
+  if (state.energy < 1) { log(state, '行动点不足：抱起尸体需要 1 点。'); return false; }
+  state.energy -= 1;
+  body.carried = true;
+  state.carriedCorpseId = body.personId;
+  log(state, `你抱起了 ${body.name} 的尸体。可以将它搬到有柜子的房间藏匿。`);
+  state.attackReady = true;
+  afterPlayerAction(state);
+  checkImmediateWin(state);
+  return true;
+}
+
+/** 将正在搬运的尸体放在当前房间。 */
+export function dropCarriedCorpse(state: GameState): boolean {
+  if (state.phase !== 'playing' || !state.carriedCorpseId) return false;
+  const body = state.corpseMarkers.find((item) => item.personId === state.carriedCorpseId);
+  if (!body) { state.carriedCorpseId = null; return false; }
+  body.room = state.playerRoom;
+  body.carried = false;
+  state.carriedCorpseId = null;
+  log(state, `你将 ${body.name} 的尸体放在了${roomName(state.playerRoom)}。`);
+  state.attackReady = true;
+  afterPlayerAction(state);
+  checkImmediateWin(state);
+  return true;
+}
+
+/** 在柜子房间藏匿正在搬运的尸体；死亡名单保留记录，但地图不再显示尸体。 */
+export function hideCarriedCorpse(state: GameState): boolean {
+  if (state.phase !== 'playing' || !state.carriedCorpseId) return false;
+  if (!cabinetRoomsFor(state).includes(state.playerRoom)) { log(state, '这里没有可以藏匿尸体的柜子。'); return false; }
+  if (state.energy < 1) { log(state, '行动点不足：将尸体藏入柜子需要 1 点。'); return false; }
+  const body = state.corpseMarkers.find((item) => item.personId === state.carriedCorpseId);
+  if (!body) { state.carriedCorpseId = null; return false; }
+  state.energy -= 1;
+  body.room = state.playerRoom;
+  body.carried = false;
+  body.hidden = true;
+  state.carriedCorpseId = null;
+  log(state, `你将 ${body.name} 的尸体藏进了${roomName(state.playerRoom)}的柜子。尸体已从地图上隐藏。`);
+  state.attackReady = true;
+  afterPlayerAction(state);
+  checkImmediateWin(state);
+  return true;
+}
 export function sabotageSiteItem(state: GameState, options: { free?: boolean; suppressAfterAction?: boolean } = {}): boolean {
   const reason = options.free
     ? (state.phase !== 'playing' ? '这一局已经结束了。' : sabotageTarget(state) ? null : '附近没有可破坏的门锁、通讯设施或现场设施。')
