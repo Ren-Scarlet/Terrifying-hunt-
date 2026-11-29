@@ -416,6 +416,7 @@ function syncLocalVision(): void {
   }
 
   // 全地图 NPC 自主活动：低警戒时跨房间日常漫游，高警戒时沿门洞逃离。
+  const now = Date.now();
   const crossedRooms = advanceSurvivorWorldMovement(game, now);
 
   // 同屋人物图标严格服从玩家视野锥；被遮挡/转到身后时不会继续显示。
@@ -434,8 +435,7 @@ function syncLocalVision(): void {
   if (crossedRooms) render();
 }
 
-// 日常漫游只在房间内部连续移动。跨房间移动必须有门口路径动画，
-// 不能直接改 person.room 让幸存者瞬移；路径动画在下一阶段接入。
+// NPC 世界移动与视野同步分离节流；路径推进由 worldWander 模块独立控制。
 window.setInterval(() => {
   if (!game || !inGame() || game.phase !== 'playing') return;
   syncLocalVision();
