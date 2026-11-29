@@ -163,14 +163,26 @@ function showHatchetProjectile(targetId: string): void {
   const marker = app.querySelector<HTMLElement>('.player-marker');
   const target = Array.from(app.querySelectorAll<HTMLElement>('.person-chip[data-person-id]'))
     .find((node) => node.dataset.personId === targetId);
-  if (!viewport || !marker || !target) return;
+  if (!viewport || !marker || (!target && !pendingMapAttackGhost)) return;
   const viewRect = viewport.getBoundingClientRect();
   const from = marker.getBoundingClientRect();
-  const to = target.getBoundingClientRect();
   const startX = from.left + from.width / 2 - viewRect.left;
   const startY = from.top + from.height / 2 - viewRect.top;
-  const endX = to.left + to.width / 2 - viewRect.left;
-  const endY = to.top + to.height / 2 - viewRect.top;
+  let endX = 0;
+  let endY = 0;
+  if (target) {
+    const to = target.getBoundingClientRect();
+    endX = to.left + to.width / 2 - viewRect.left;
+    endY = to.top + to.height / 2 - viewRect.top;
+  } else if (pendingMapAttackGhost) {
+    const room = app.querySelector<HTMLElement>(`.room[data-room="${pendingMapAttackGhost.roomId}"]`);
+    if (!room) return;
+    const roomRect = room.getBoundingClientRect();
+    const scaleX = roomRect.width / Math.max(1, room.offsetWidth);
+    const scaleY = roomRect.height / Math.max(1, room.offsetHeight);
+    endX = roomRect.left - viewRect.left + (pendingMapAttackGhost.left + pendingMapAttackGhost.width / 2) * scaleX;
+    endY = roomRect.top - viewRect.top + (pendingMapAttackGhost.top + pendingMapAttackGhost.height / 2) * scaleY;
+  }
   const dx = endX - startX;
   const dy = endY - startY;
   const projectile = document.createElement('span');
