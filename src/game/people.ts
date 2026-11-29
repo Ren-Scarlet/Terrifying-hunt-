@@ -22,22 +22,6 @@ export interface PersonProfile {
   threat?: NpcThreat;
 }
 
-const POLICE_PROFILE: PersonProfile = {
-  id: 'police-0',
-  name: '持枪警察',
-  role: 'police',
-  age: 37,
-  occupation: '持枪警察',
-  portrait: 'assets/characters/portraits/S12_DavidTapp_Portrait.webp',
-  tags: ['持枪', '警戒', '危险人物'],
-  bio: [
-    '他受命进入猎场，始终保持警戒，不会主动四处巡逻或搜查。',
-    '他不会追着目标跑。一旦闯入者出现在眼前，他就会举枪射击。',
-  ],
-  habit: '始终守在随机分配的房间内，枪口朝向入口，不会离开驻守位置。',
-  secret: '他只负责阻止闯入者继续行动，不负责带任何人离开。',
-};
-
 const OCCUPATIONS: Record<string, string> = {
   S01: '团队协调员', S02: '短跑运动员', S03: '植物学爱好者', S04: '野外生存者',
   S05: '涂鸦艺术家', S06: '学生', S07: '职业赌徒', S08: '退伍军人',
@@ -68,7 +52,6 @@ const fallbackProfile = (id: string): PersonProfile => ({
 
 /** 人物档案由角色库生成；知名角色会带上威胁说明与专属立绘。 */
 export function getPersonProfile(id: string, role: PersonRole = 'civilian'): PersonProfile {
-  if (id === 'police-0') return POLICE_PROFILE;
   const survivor = SURVIVOR_MAP[id];
   if (!survivor) return fallbackProfile(id);
 

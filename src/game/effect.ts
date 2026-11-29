@@ -18,9 +18,9 @@ import type { RoomId } from './types';
  *   highestAlert  全场警觉最高的人
  *   targetsHere   当前房间所有“目标”
  *   civilsHere    当前房间所有平民
- *   allHere       当前房间所有非警察
+ *   allHere       当前房间所有幸存者
  *   markedAny     全场被标记的目标
- *   allAny        全场所有非警察
+ *   allAny        全场所有幸存者
  *   fleeing       全场正在逃跑的人
  *   downedHere    当前房间倒地的人（处决目标）
  *   downedAny     全场倒地的人（仅用于明确的全场效果）
@@ -70,7 +70,6 @@ import type { RoomId } from './types';
  * —— 全局开关（flag）——
  *   phoneCut       电话线被剪断，没有人能报警
  *   poltergeist    灵异事件，目击导致的暴露度再 -10
- *   policeBlocked  警察本回合无法开枪
  *   noAlarm        本回合所有目击无效
  *   exitBlocked    封锁逃生点（配合 value 指定回合）
  *   clearBarricade 拆掉当前房间的堵门
@@ -107,7 +106,6 @@ export type Dest = 'here' | 'adjacent' | 'far' | 'exit' | 'garden' | RoomId;
 export type FlagKey =
   | 'phoneCut'
   | 'poltergeist'
-  | 'policeBlocked'
   | 'noAlarm'
   | 'exitBlocked'
   | 'clearBarricade'
@@ -186,7 +184,7 @@ export type Op =
   | { op: 'move'; who: Who; to: Dest; clearAlert?: boolean }
   /** 把玩家自己挪到别处 */
   | { op: 'teleportPlayer'; to: Dest }
-  /** 锁住一个房间：NPC 与警察都无法穿过，玩家可以进 */
+  /** 锁住一个房间：幸存者 NPC 无法穿过，玩家可以进 */
   | { op: 'lockRoom'; room: Dest; turns: number }
   /** 侦查：点亮房间并看见里面的人；adj 表示同时点亮相邻的所有房间 */
   | { op: 'scout'; to?: Dest; all?: boolean; adj?: boolean; turns?: number }
@@ -216,8 +214,6 @@ export type Op =
   | { op: 'discount'; amount: number }
   /** 本回合下次攻击的额外伤害 */
   | { op: 'bonusDamage'; amount: number }
-  /** 提高警察的逮捕阈值 */
-  | { op: 'arrestThreshold'; amount: number }
   /** 暴露全场所有人的位置（写进日志 + 地图上显示意图） */
   | { op: 'reveal' }
   /** 只显露一名「恐惧（60+）」以上的幸存者气场，持续 turns 次行动 */

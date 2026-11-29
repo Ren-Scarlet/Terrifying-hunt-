@@ -34,7 +34,6 @@ export function attackBlockReason(host: NpcHost, state: GameState, targetId?: st
   if (targetId) {
     const picked = state.people.find((p) => p.id === targetId);
     if (!picked) return '这个人已经不在现场了';
-    if (picked.role === 'police' && state.policeAssaulted) return '警员已经倒下，别再看了';
     if (picked.room !== state.playerRoom) return '他不在这间屋里';
     if (picked.hidden) return '他躲起来了，先搜索这间屋子';
     if (picked.hp <= 0) return '目标已经倒地，请使用「处决」按钮';
@@ -42,10 +41,9 @@ export function attackBlockReason(host: NpcHost, state: GameState, targetId?: st
   if (!state.attackReady) return '刀还没收回来：先挪一步或出一张牌';
   if (state.energy < costOverride) return `需要 ${costOverride} 点行动点`;
   if (host.findVictim(state, state.playerRoom, Infinity, false, targetId)) return '';
-  const downedHere = peopleInRoom(state, state.playerRoom).some((p) => p.role !== 'police' && p.hp <= 0);
+  const downedHere = peopleInRoom(state, state.playerRoom).some((p) => p.hp <= 0);
   if (downedHere) return '当前房间只有倒地目标，请使用「处决」按钮';
-  const onlyPolice = peopleInRoom(state, state.playerRoom).some((p) => p.role === 'police');
-  return onlyPolice ? '屋里只有警察——他不能攻击，别在他眼皮底下动手' : '这间屋子里没有站立目标';
+  return '这间屋子里没有站立目标';
 }
 
 export function canAttack(host: NpcHost, state: GameState, targetId?: string): boolean {
@@ -59,9 +57,9 @@ export function executeBlockReason(host: NpcHost, state: GameState, targetId?: s
   if (state.attackBlockedTurn === state.turn) return '戏耍食物生效中：本回合不能处决。';
   const target = targetId
     ? state.people.find((person) => person.id === targetId)
-    : peopleInRoom(state, state.playerRoom).find((person) => person.role !== 'police' && person.hp <= 0);
+    : peopleInRoom(state, state.playerRoom).find((person) => person.hp <= 0);
   if (!target) return '当前房间没有倒地的幸存者';
-  if (target.role === 'police') return '警员不能使用普通处决';
+  
   if (target.room !== state.playerRoom) return '目标不在当前房间';
   if (target.hp > 0) return '目标还站着，先将其击倒';
   if (state.energy < 1) return '需要 1 点行动点';
@@ -76,7 +74,7 @@ export function executeDownedPerson(host: NpcHost, state: GameState, targetId?: 
   }
   const target = targetId
     ? state.people.find((person) => person.id === targetId)!
-    : peopleInRoom(state, state.playerRoom).find((person) => person.role !== 'police' && person.hp <= 0)!;
+    : peopleInRoom(state, state.playerRoom).find((person) => person.hp <= 0)!;
   state.energy -= 1;
   if (state.carryPersonId === target.id) state.carryPersonId = null;
   host.executePerson(state, target);
@@ -145,7 +143,7 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   state.chaseTargetId = target.id;
   state.chaseTurns = 0;
   // 警觉以上的幸存者可能侧身闪开这一刀；闪避会消耗这次攻击，但目标不会掉血。
-  if (target.role !== 'police' && target.hp > 0 && target.alert >= 40 && target.blockedTurns <= 0 && !target.watched
+  if (target.hp > 0 && target.alert >= 40 && target.blockedTurns <= 0 && !target.watched
     && !(state.alarm >= 100 && state.totems.length > 0)) {
     const dodgeChance = target.alert >= 75 ? 0.18 : 0.1;
     if (random() < dodgeChance) {
@@ -179,7 +177,7 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
     host.checkImmediateWin(state);
     return false;
   }
-  if (state.possessed && hasEffect(state, 'possessEnter', 'instantExecute') && target.role !== 'police' && target.hp > 0) {
+  if (state.possessed && hasEffect(state, 'possessEnter', 'instantExecute') && target.hp > 0) {
     state.energy -= attackCost;
     host.log(state, `恶魔附身：你伸手掐住了 ${target.name} 的喉咙，直接处决。`);
     host.killPerson(state, target);
@@ -191,11 +189,11 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   const alone = npcs(state).every((person) =>
     person.id === target.id || person.room !== state.playerRoom || person.hp <= 0,
   );
-  const ambushStrike = ambushActive(state) && target.role !== 'police' && target.alert < 100 && alone;
+  const ambushStrike = ambushActive(state) && target.alert < 100 && alone;
   // 难逃一死：警报拉满（最终危机）之后才生效；图腾被拆光也会失效。
   const noedActive = state.hexNoedActive && state.alarm >= ALARM_MAX && state.totems.length > 0;
   state.energy -= attackCost;
-  if (state.killer === '护士' && state.nurseFollowUp && target.role !== 'police') {
+  if (state.killer === '护士' && state.nurseFollowUp) {
     state.huntCounters.nurseBlinkAttacks += 1;
     state.nurseFollowUp = false;
     state.nurseFatiguePending = false;
@@ -204,16 +202,6 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   }
   state.attackReady = false;
   state.lastAttackedId = target.id;
-  if (target.role === 'police') {
-    state.policeAssaulted = true;
-    state.heatTurn = state.turn;
-    state.policeLock = 1;
-    target.alert = 100;
-    target.fear = Math.max(target.fear, 40);
-    host.addWanted(state, 6);
-    host.addAlarm(state, 12);
-    host.log(state, '你居然对警员动了刀——暴露度暴涨 +72，警察会立刻咬住你。');
-  }
   host.log(
     state,
     target.hp <= 0
@@ -232,8 +220,8 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   const hpBeforeHit = target.hp;
   const wasInteracting = /电话|电闸|修复|维修|翻找|包扎|拖|救/.test(target.activity);
   // 卡牌联动：定位、控制、伏击都能转化成真正的猎杀优势，而不是只提供一段说明文字。
-  const trackingCombo = target.role !== 'police' && target.trackedTurns > 0;
-  const controlCombo = target.role !== 'police' && target.blockedTurns > 0;
+  const trackingCombo = target.trackedTurns > 0;
+  const controlCombo = target.blockedTurns > 0;
   // 基础挥刀 1 点：健康 4 点、受伤 2 点，所以四刀倒地（第二刀进入受伤）。
   // 配件的「挥刀伤害」只在普通挥刀上生效，不放大厄咒/附身的一击倒地。
   const softPossess = state.possessed && hasEffect(state, 'possessHit', 'possessDamage');
@@ -252,19 +240,19 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
     host.damagePerson(state, target, baseDamage + comboDamage);
   }
   const bleedTurns = options.bleedTurns ?? (options.bleedOnHit ? 2 : 0);
-  if (bleedTurns > 0 && target.role !== 'police' && state.people.some((person) => person.id === target.id) && target.hp < hpBeforeHit) {
+  if (bleedTurns > 0 && state.people.some((person) => person.id === target.id) && target.hp < hpBeforeHit) {
     target.bleed = Math.max(target.bleed, bleedTurns); host.log(state, `${target.name}开始流血 ${bleedTurns} 次结算，移动时会留下血迹。`);
   }
-  if (options.hitStatus && (options.hitStatusTurns ?? 0) > 0 && target.role !== 'police' && state.people.some((person) => person.id === target.id) && target.hp < hpBeforeHit) {
+  if (options.hitStatus && (options.hitStatusTurns ?? 0) > 0 && state.people.some((person) => person.id === target.id) && target.hp < hpBeforeHit) {
     target.statusEffects ??= {}; target.statusEffects[options.hitStatus] = Math.max(target.statusEffects[options.hitStatus] ?? 0, (options.hitStatusTurns ?? 0) + 1);
     host.log(state, `${target.name}命中后获得状态：${options.hitStatus}（${options.hitStatusTurns} 次结算）。`);
   }
-  if (state.bleedNextHit && target.role !== 'police' && state.people.some((person) => person.id === target.id) && target.hp > 0) {
+  if (state.bleedNextHit && state.people.some((person) => person.id === target.id) && target.hp > 0) {
     target.bleed = Math.max(target.bleed, 2);
     state.bleedNextHit = false;
     host.log(state, `辣手屠夫：${target.name}的伤口开始持续流血，移动时会留下血迹。`);
   }
-  if (target.role !== 'police' && target.hp < hpBeforeHit && state.hexHuntressActive && !state.hexHuntressUsed) {
+  if (target.hp < hpBeforeHit && state.hexHuntressActive && !state.hexHuntressUsed) {
     state.hexHuntressUsed = true;
     host.log(state, '厄咒：猎杀戾气触发：这次攻击命中，诅咒印记开始生效。');
   }
@@ -272,14 +260,14 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
     state.ambushTurn = 0;
     host.log(state, `致命窗口：${target.name} 独自一人且尚未察觉，你的伏击造成重创（2 点伤害）。`);
   }
-  if (target.role !== 'police' && target.hp < hpBeforeHit) {
+  if (target.hp < hpBeforeHit) {
     if (controlCombo) host.log(state, `控制连携：你趁${target.name}被限制行动时出手，额外造成 1 点伤害。`);
     if (trackingCombo) {
       awardBlood(state, 'hunt', `追踪截击 · ${target.name}`, BLOOD.track, { key: `track:${target.id}`, limit: 3 });
       host.log(state, `定位连携：你沿着追踪标记精准截住${target.name}。`);
     }
   }
-  if (target.role !== 'police' && target.hp < hpBeforeHit) {
+  if (target.hp < hpBeforeHit) {
     awardBlood(state, 'hunt', `攻击幸存者 · ${target.name}`, BLOOD.attack, { key: `attack:${target.id}`, limit: 3 });
     if (hpBeforeHit > 0 && target.hp <= 0) {
       awardBlood(state, 'hunt', `击倒幸存者 · ${target.name}`, BLOOD.down, { key: `down:${target.id}`, limit: 1 });
@@ -297,7 +285,7 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
       markBloodEvent(state, 'attack:ambush');
     }
   }
-  if (target.role !== 'police' && target.hp < hpBeforeHit) {
+  if (target.hp < hpBeforeHit) {
     if (state.killer === '迈克尔·迈尔斯' && state.myersLastBestActive && !target.bloodSacrifice) {
       state.myersLastBestMarks = Math.min(8, state.myersLastBestMarks + 1);
       host.log(state, `把最好的留在最后印记 +1（${state.myersLastBestMarks}/8）。`);
@@ -311,13 +299,13 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
     const restore = effectTotal(state, 'possessHit', 'restoreStalk');
     if (restore > 0) state.stalkMeter = Math.min(100, state.stalkMeter + restore);
   }
-  if (state.deepWoundNextHit && target.role !== 'police' && target.hp > 0) {
+  if (state.deepWoundNextHit && target.hp > 0) {
     target.statusEffects ??= {};
     target.statusEffects.deepWound = Math.max(target.statusEffects.deepWound ?? 0, 2);
     state.deepWoundNextHit = false;
     host.log(state, `配件效果：${target.name} 被撕开一道深伤口。`);
   }
-  if (state.killer === '贞子' && target.role !== 'police' && state.people.some((person) => person.id === target.id)) {
+  if (state.killer === '贞子' && state.people.some((person) => person.id === target.id)) {
     target.curse = Math.min(7, (target.curse ?? 0) + 1);
     host.log(state, `${target.name} 被贞子的手碰到，咒怨 +1（${target.curse}/7）。`);
     if (target.curse >= 7) {

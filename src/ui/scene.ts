@@ -1,4 +1,4 @@
-import { isLocked, isRoomExplored } from '../game/engine';
+import { isLocked, isRoomExplored, isRoomVisible } from '../game/engine';
 import { ROOMS, ROOM_MAP, ROOM_EDGE_GAP_TOLERANCE } from '../game/rooms';
 import { BULBS, PROPS, ROOM_AMBIENT, ROOM_MATERIAL, ROOM_TINT, WINDOWS, type Bulb, type MatKind, type Prop, type WindowLight } from './scene/config';
 import type { GameState, RoomId } from '../game/types';
@@ -848,8 +848,9 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     d.fillRect(0, 0, w, h);
     d.globalCompositeOperation = 'destination-out';
 
-    // 每个房间的基础环境光：没有灯也要能读出地面材质
+    // 只有当前视野里的房间保留环境光；左右相邻房间不再被环境光提前照亮。
     for (const room of ROOMS) {
+      if (!isRoomVisible(state, room.id)) continue;
       const r = rectOf(room.id, view);
       cutLight(d, r.x + r.w / 2, r.y + r.h / 2, Math.max(r.w, r.h) * 0.72, ROOM_AMBIENT[room.id]);
     }
@@ -1013,7 +1014,9 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 门洞：玩家能走过去的门，门框附近透一点冷光
     const myDoors = doorHoles(view).filter(
-      (hole) => hole.room === state.playerRoom || hole.other === state.playerRoom,
+      (hole) =>
+        (hole.room === state.playerRoom && isRoomVisible(state, hole.other)) ||
+        (hole.other === state.playerRoom && isRoomVisible(state, hole.room)),
     );
     for (const hole of myDoors) {
       const horizontalWall = hole.side === 'left' || hole.side === 'right';
@@ -1021,28 +1024,15 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
       cutLight(d, horizontalWall ? mid : hole.center, horizontalWall ? hole.center : mid, hole.gap * 0.9, 0.34);
     }
 
-    // 警察所在房间：冷白手电
-    const police = state.people.find((p) => p.role === 'police');
-    if (police) {
-      const rr = rectOf(police.room, view);
-      cutLight(d, rr.x + rr.w / 2, rr.y + rr.h / 2, Math.min(rr.w, rr.h) * 0.66, 0.55);
-    }
-
-    // 玩家房间：可进入的相邻房间微亮，读得出来往哪走
-    for (const nid of ROOM_MAP[state.playerRoom].neighbors) {
-      const nr = rectOf(nid, view);
-      cutLight(d, nr.x + nr.w / 2, nr.y + nr.h / 2, Math.max(nr.w, nr.h) * 0.4, 0.16);
-    }
-
     /* —— 贴回画面 —— */
     ctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(refs.darkCv, 0, 0, w, h);
 
-    /* —— 战争迷雾：没进过的房间只留一个轮廓，里面的家具和人不给看 —— */
+    /* —— 定向视野：只有当前房间与正前方房间清晰可见；探索记忆不等于仍能看见 —— */
     for (const room of ROOMS) {
-      if (isRoomExplored(state, room.id)) continue;
+      if (isRoomVisible(state, room.id)) continue;
       const r = rectOf(room.id, view);
-      ctx.fillStyle = 'rgba(4,5,6,.88)';
+      ctx.fillStyle = 'rgba(2,3,5,.97)';
       ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.strokeStyle = 'rgba(126,120,108,.10)';
       ctx.lineWidth = 1;
@@ -1054,7 +1044,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 灯泡暖光
     for (const room of ROOMS) {
-      if (!isRoomExplored(state, room.id)) continue;
+      if (!isRoomVisible(state, room.id)) continue;
       const bulbs = BULBS[room.id];
       if (!bulbs) continue;
       const r = rectOf(room.id, view);
@@ -1073,7 +1063,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 月光冷调 + 窗棂影
     for (const room of ROOMS) {
-      if (!isRoomExplored(state, room.id)) continue;
+      if (!isRoomVisible(state, room.id)) continue;
       const wins = WINDOWS[room.id];
       if (!wins) continue;
       const r = rectOf(room.id, view);

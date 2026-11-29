@@ -675,11 +675,7 @@ function syncScene(): void {
   }
   scene = mountFloorplanScene(host, game);
 
-  const here = game.playerRoom;
-  const policeNear = game.people.some(
-    (p) => p.role === 'police' && (p.room === here || ROOM_MAP[here].neighbors.includes(p.room)),
-  );
-  document.body.classList.toggle('danger', policeNear || game.wanted >= 7);
+  document.body.classList.toggle('danger', game.wanted >= 7);
 }
 
 function pulseFeedback(): void {
@@ -784,7 +780,7 @@ function pulseAuraHeartbeat(): void {
   const state = game;
   if (!state) return;
   const signature = state.people
-    .filter((person) => person.role !== 'police' && person.hp > 0 && (
+    .filter((person) => person.hp > 0 && (
       (person.revealedActions ?? 0) > 0
       || (state.revealAuraActions > 0 && (person.room === state.playerRoom || ROOM_MAP[state.playerRoom].neighbors.includes(person.room)))
     ))
@@ -808,7 +804,7 @@ let knownSurvivorIds = new Set<string>();
  */
 function announceNewSightings(): void {
   if (!game) return;
-  const seen = game.people.filter((person) => person.role !== 'police' && person.hp > 0 && (person.lastSeenTurn ?? 0) > 0);
+  const seen = game.people.filter((person) => person.hp > 0 && (person.lastSeenTurn ?? 0) > 0);
   const fresh = seen.filter((person) => !knownSurvivorIds.has(person.id));
   knownSurvivorIds = new Set(seen.map((person) => person.id));
   freshSightings = fresh.length;
@@ -826,7 +822,7 @@ function noteRoomEntry(previousRoom: RoomId): void {
   if (!game || game.playerRoom === previousRoom) return;
   const room = game.playerRoom;
   entryWithSurvivors = game.people.some(
-    (person) => person.role !== 'police' && person.hp > 0 && !person.hidden && person.room === room,
+    (person) => person.hp > 0 && !person.hidden && person.room === room,
   );
 }
 
@@ -1104,8 +1100,6 @@ function leaveToMenu(): void {
 function blockedByGameMode(action: string): boolean {
   if (!game) return true;
   if (isQteActive()) return true;
-  // 被警察枪击压制：只能结束回合，不能做其他动作。
-  if (game.playerSkipTurn) return action !== 'end-turn';
   // 超过手牌上限时，必须先逐张选择弃牌；禁止用结束回合或其他动作绕过。
   if (game.hand.length > 6) return action !== 'discard';
   if (game.nurseBlinkTargeting) return !['blink-select', 'power'].includes(action);
@@ -1497,7 +1491,7 @@ function createGameActions(): ActionTable {
     const game = currentGame();
     const personId = action === 'execute-target' ? target.dataset.personId : undefined;
     const ghosts = captureAttackGhosts();
-    const downedId = personId ?? game.people.find((person) => person.role !== 'police' && person.hp <= 0 && person.room === game.playerRoom)?.id;
+    const downedId = personId ?? game.people.find((person) => person.hp <= 0 && person.room === game.playerRoom)?.id;
     const executed = executeDownedPerson(game, personId);
     if (executed) {
       if (downedId) {

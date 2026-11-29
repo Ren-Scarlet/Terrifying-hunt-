@@ -44,7 +44,7 @@ export function tryRescue(host: NpcHost, state: GameState, person: Person): bool
   if (person.blockedTurns > 0) return false;
   if (random() > RESCUE_RATE) return false;
   const allies = peopleInRoom(state, person.room).filter(
-    (p) => p.id !== person.id && p.role !== 'police',
+    (p) => p.id !== person.id,
   );
   const downed = allies.find((p) => p.hp <= 0);
   if (downed) {
@@ -91,5 +91,5 @@ export function finishCall(host: NpcHost, state: GameState, person: Person, devi
   state.lastCrimeRoom = person.room;
   person.alert = 100;
   person.callTurns = 0;
-  host.log(state, `${person.name} 用${device}联系上了外面：「他在${roomName(person.room)}！」暴露度大涨，警察正赶过去。`);
+  host.log(state, `${person.name} 用${device}联系上了外面：「他在${roomName(person.room)}！」暴露度大涨，外面已经有人收到求救信号。`);
 }

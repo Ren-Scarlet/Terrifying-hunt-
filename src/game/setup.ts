@@ -100,12 +100,12 @@ export function createGame(
   const baseFearRadius = KILLER_MAP[killerId].fearRadius ?? 1;
   const startingEnergy = Math.max(1, BASE_AP + modifiers.ap + passiveAp);
   const activeMission = mission ?? generateMission(killerId);
-  const people = createPeople(activeMission).filter((person) => KILLER_MAP[killerId].school !== 'supernatural' || person.role !== 'police');
+  const people = createPeople(activeMission);
   const pile = shuffle(deckIds.filter((id) => CARD_MAP[id])).map<CardInstance>((defId) => ({
     uid: uid('card'),
     defId,
   }));
-  const sacrifice = randomOf(people.filter((person) => person.role !== 'police'));
+  const sacrifice = randomOf(people);
   if (sacrifice) sacrifice.bloodSacrifice = true;
   const state: GameState = {
     phase: 'playing',
@@ -114,8 +114,6 @@ export function createGame(
     accessories,
     modifiers,
     killerRuntime: { killUsed: false, moveUsed: false, attackUsed: false, witnessUsed: false },
-    // 逮捕阈值已废弃（警戒与逮捕合并），保留字段只为兼容旧存档
-    arrestThreshold: 5,
     turn: 1,
     // 走路 / 砍人 / 打牌 / 搜索共用这一个池子，原来「能量 + 步数」两套资源合并
     energy: startingEnergy,
@@ -123,7 +121,6 @@ export function createGame(
     // 与初始 alarm:12 对齐：wanted 只是暴露度 /10 的镜像
     wanted: 2,
     heatTurn: 0,
-    policeLock: 0,
     ambushTurn: 0,
     revealAuraActions: 0,
     trailRevealActions: 0,
@@ -191,7 +188,6 @@ export function createGame(
     nurseFollowUp: false,
     nurseFatiguePending: false,
     poltergeist: false,
-    policeBlocked: false,
     pinnedPeople: [],
     fearRadius: Math.max(0, Math.min(2, baseFearRadius + modifiers.fearRadius)),
     myersStalking: false,
@@ -232,7 +228,6 @@ export function createGame(
     nightfallActive: false,
     ghostfaceLockTurn: -1,
     lastAttackedId: null,
-    policeAssaulted: false,
     cooldowns: {},
     roomLocks: {},
     revealedThisTurn: false,
@@ -246,7 +241,7 @@ export function createGame(
     frenzyStreak: 0,
     disturbances: [],
     escapeRooms: [],
-    survivorTotal: people.filter((person) => person.role !== 'police').length,
+    survivorTotal: people.length,
     itemBoxes: [],
     corpseRooms: [],
     corpseMarkers: [],
@@ -261,8 +256,6 @@ export function createGame(
     tvClosedAt: {},
     nurseMissesLeft: 1,
     deepWoundNextHit: false,
-    policeShots: 0,
-    playerSkipTurn: false,
     powerCircuits: [
       { id: 'main-floor', name: '主楼照明', breakerRoom: 'basement', affectedRooms: ['basement', 'hall', 'kitchen', 'dining', 'study'], broken: false, enabled: true },
       { id: 'upper-floor', name: '二层照明', breakerRoom: 'workshop', affectedRooms: ['workshop', 'bedroom', 'nursery', 'guestroom', 'attic'], broken: false, enabled: true },
@@ -271,7 +264,7 @@ export function createGame(
     ],
   };
   // 少数幸存者开局会躲在上锁房间；断开对应区域电力可令电子门锁失效。
-  const lockedHomes = shuffle([...new Set(state.people.filter((person) => person.role !== 'police').map((person) => person.room))])
+  const lockedHomes = shuffle([...new Set(state.people.map((person) => person.room))])
     .filter((room) => ROOM_MAP[room].neighbors.length >= 2 && state.powerCircuits.some((circuit) => circuit.affectedRooms.includes(room) && !circuit.broken))
     .slice(0, 2);
   lockedHomes.forEach((room) => { state.roomLocks[room] = state.mission.turns; });

@@ -24,7 +24,7 @@ export const DEST_OPTIONS = [
 
 export const FLAG_OPTIONS = [
   ['phoneCut', '剪断电话'], ['poltergeist', '灵异'],
-  ['policeBlocked', '警察无法开枪'], ['noAlarm', '目击无效'], ['exitBlocked', '封锁逃生点'],
+['noAlarm', '目击无效'], ['exitBlocked', '封锁逃生点'],
   ['clearBarricade', '拆除堵门'], ['freeMove', '无视相邻'], ['possessReady', '附身就绪'],
   ['hexHuntress', '猎杀戾气'], ['hexNoed', '难逃一死'], ['scourgeShrine', '鬼魔神龛'],
   ['distressing', '恐惧释放'], ['revealAura', '恶灵低语选房'], ['revealNearestTrail', '猎鹿者脚印'],
@@ -73,7 +73,6 @@ export const EFFECT_OPS: Record<Op['op'], EffectOpMeta> = {
   stun: { label: '玩家眩晕', fields: [['amount', 'num']] },
   discount: { label: '费用减免', fields: [['amount', 'num']] },
   bonusDamage: { label: '攻击加成', fields: [['amount', 'num']] },
-  arrestThreshold: { label: '逮捕阈值', fields: [['amount', 'num']] },
   reveal: { label: '暴露', fields: [] },
   heal: { label: '治疗', fields: [['who', 'who'], ['amount', 'num']] },
   rescue: { label: '救援', fields: [['who', 'who']] },

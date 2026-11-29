@@ -16,7 +16,7 @@ import { phoneWorks } from '../world/phones';
 import { npcPeople as npcs, peopleInRoom, standingPeople as standing } from '../world/roomState';
 export function selectPeople(host: NpcHost, state: GameState, who: Who): Person[] {
   const here = peopleInRoom(state, state.playerRoom).filter(
-    (p) => p.role !== 'police' && p.hp > 0,
+    (p) => p.hp > 0,
   );
   switch (who) {
     case 'victim': {
@@ -49,7 +49,7 @@ export function selectPeople(host: NpcHost, state: GameState, who: Who): Person[
     case 'fleeing':
       return standing(state).filter((p) => p.alert >= 75 || p.escapeProgress > 0);
     case 'downedHere':
-      return peopleInRoom(state, state.playerRoom).filter((p) => p.role !== 'police' && p.hp <= 0);
+      return peopleInRoom(state, state.playerRoom).filter((p) => p.hp <= 0);
     case 'downedAny':
       return npcs(state).filter((p) => p.hp <= 0);
     case 'injuredAny':
@@ -74,7 +74,7 @@ export function checkCond(host: NpcHost, state: GameState, cond: Cond): boolean 
     case 'killsThisTurn':
       return state.killsThisTurn >= cond.gte;
     case 'peopleHere':
-      return peopleInRoom(state, state.playerRoom).filter((p) => p.role !== 'police' && p.hp > 0)
+      return peopleInRoom(state, state.playerRoom).filter((p) => p.hp > 0)
         .length >= cond.gte;
     case 'energy':
       return state.energy >= cond.gte;
@@ -91,9 +91,9 @@ export function checkCond(host: NpcHost, state: GameState, cond: Cond): boolean 
     case 'possession':
       return state.possessed;
     case 'visibleSurvivor':
-      return npcs(state).some((person) => person.role !== 'police' && person.hp > 0 && host.isPersonVisible(state, person));
+      return npcs(state).some((person) => person.hp > 0 && host.isPersonVisible(state, person));
     case 'survivorNearby':
-      return standing(state).some((person) => person.role !== 'police' && !person.hidden && roomDistance(person.room, state.playerRoom) <= 1);
+      return standing(state).some((person) => !person.hidden && roomDistance(person.room, state.playerRoom) <= 1);
     case 'carryingPerson': {
       const carried = state.carryPersonId ? state.people.find((person) => person.id === state.carryPersonId) : undefined;
       return !!carried && carried.hp <= 0;
@@ -106,7 +106,6 @@ export function checkCond(host: NpcHost, state: GameState, cond: Cond): boolean 
     case 'flag':
       if (cond.key === 'phoneCut') return state.phoneCut;
       if (cond.key === 'poltergeist') return state.poltergeist;
-      if (cond.key === 'policeBlocked') return state.policeBlocked;
       if (cond.key === 'noAlarm') return state.noAlarmTurn;
       if (cond.key === 'exitBlocked') return state.exitBlockedTurns > 0;
       return false;
@@ -123,14 +122,14 @@ export function checkCond(host: NpcHost, state: GameState, cond: Cond): boolean 
       return !!v;
     }
     case 'downedHere':
-      return peopleInRoom(state, state.playerRoom).some((p) => p.role !== 'police' && p.hp <= 0);
+      return peopleInRoom(state, state.playerRoom).some((p) => p.hp <= 0);
     case 'injuredHere':
       return peopleInRoom(state, state.playerRoom).some(
-        (p) => p.role !== 'police' && p.hp > 0 && p.hp <= SURVIVOR_INJURED_HP,
+        (p) => p.hp > 0 && p.hp <= SURVIVOR_INJURED_HP,
       );
     case 'trackedHere':
       return peopleInRoom(state, state.playerRoom).some(
-        (p) => p.role !== 'police' && p.hp > 0 && p.trackedTurns > 0,
+        (p) => p.hp > 0 && p.trackedTurns > 0,
       );
     case 'targetAway':
       return npcs(state).some((p) => p.role === 'target' && p.room !== state.playerRoom && p.hp > 0);

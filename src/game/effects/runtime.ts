@@ -180,8 +180,8 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
         if (op.amount < 0) log(state, `暴露度降至 ${state.alarm}/100。`);
         break;
       case 'fearWave': {
-        const wounded = state.people.filter((p) => p.role !== 'police' && p.hp > 0 && p.hp < SURVIVOR_MAX_HP).length;
-        const downed = state.people.filter((p) => p.role !== 'police' && p.hp <= 0).length;
+        const wounded = state.people.filter((p) => p.hp > 0 && p.hp < SURVIVOR_MAX_HP).length;
+        const downed = state.people.filter((p) => p.hp <= 0).length;
         const stacks = wounded + downed + state.kills;
         if (stacks <= 0) {
           log(state, '死亡恐惧：还没有人受伤，恐惧无从蔓延。');
@@ -189,7 +189,7 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
         }
         const gain = op.amount * stacks;
         state.people.forEach((p) => {
-          if (p.role === 'police' || p.hp <= 0) return;
+          if (p.hp <= 0) return;
           p.fear = Math.min(100, p.fear + gain);
         });
         log(state, `死亡恐惧：${stacks} 个伤者、倒地者与尸体，让所有人恐惧 +${gain}。`);
@@ -197,7 +197,7 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
       }
       case 'fearFlee': {
         const candidates = standing(state)
-          .filter((person) => person.role !== 'police' && !person.hidden && roomDistance(person.room, state.playerRoom) <= 1)
+          .filter((person) => !person.hidden && roomDistance(person.room, state.playerRoom) <= 1)
           .sort((a, b) => roomDistance(a.room, state.playerRoom) - roomDistance(b.room, state.playerRoom) || b.alert - a.alert);
         const target = candidates[0];
         if (!target) {
@@ -284,11 +284,6 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
         state.bonusDamage += op.amount;
         log(state, `下次攻击伤害 +${op.amount}。`);
         break;
-      case 'arrestThreshold':
-        // 警戒与逮捕合并后，这张牌改为直接压低暴露度
-        addAlarm(state, -10);
-        log(state, `你抹掉了现场的痕迹，暴露度降到 ${state.alarm}。`);
-        break;
       case 'reveal': {
         const list = npcs(state)
           .filter((p) => !p.hidden)
@@ -301,7 +296,7 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
       case 'revealPanicked': {
         // 恐慌阈值与 engine.ts 的 FEAR_AFRAID 保持一致（60）
         const panicked = npcs(state)
-          .filter((p) => p.role !== 'police' && p.hp > 0 && p.fear >= 60)
+          .filter((p) => p.hp > 0 && p.fear >= 60)
           .sort((a, b) => b.fear - a.fear);
         const chosen = panicked[0];
         if (chosen) {
@@ -355,7 +350,7 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
             log(state, `鬼魔神龛已安置在${roomName(state.playerRoom)}：之后第一个踏入此处的人会受到惊吓并显形。`);
             break;
           case 'distressing': {
-            const affected = npcs(state).filter((person) => person.role !== 'police' && person.hp > 0 && !person.hidden && roomDistance(person.room, state.playerRoom) === 1);
+            const affected = npcs(state).filter((person) => person.hp > 0 && !person.hidden && roomDistance(person.room, state.playerRoom) === 1);
             affected.forEach((person) => {
               person.fear = clamp(person.fear + 25, 0, 100);
               person.revealedActions = Math.max(person.revealedActions ?? 0, 3);
@@ -405,9 +400,6 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
             break;
           case 'poltergeist':
             state.poltergeist = true;
-            break;
-          case 'policeBlocked':
-            state.policeBlocked = true;
             break;
           case 'noAlarm':
             state.noAlarmTurn = true;

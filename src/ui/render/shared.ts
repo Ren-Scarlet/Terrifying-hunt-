@@ -144,9 +144,7 @@ export function cardDetailHtml(state: GameState, cardUid: string): string {
 
 export function personChip(person: Person, attackable = false, carryable = false, targetMode?: 'hatchet', darkRoom = false, slotStyle?: string): string {
   const cls =
-    person.role === 'police'
-      ? 'police'
-      : person.role === 'target'
+    person.role === 'target'
         ? person.marked
           ? 'marked'
           : 'target'
@@ -177,10 +175,7 @@ export function personChip(person: Person, attackable = false, carryable = false
   // 头顶上的警戒值：不用再翻日志判断这个人现在有多怕
   const band = alertBand(person.alert);
   const alertLevel = band === 'panicked' ? 'high' : band === 'alert' ? 'panic' : band === 'suspicious' ? 'mid' : 'low';
-  const alertMark =
-    person.role === 'police'
-      ? ''
-      : `<span class="chip-alert ${alertLevel}" title="警戒：${ALERT_LABEL[band]}（${person.alert}/100）；恐惧：${FEAR_LABEL[fearBand(person.fear)]}（${person.fear}/100）"><b>警戒 ${person.alert}</b><i>恐惧 ${person.fear}</i></span>`;
+  const alertMark = `<span class="chip-alert ${alertLevel}" title="警戒：${ALERT_LABEL[band]}（${person.alert}/100）；恐惧：${FEAR_LABEL[fearBand(person.fear)]}（${person.fear}/100）"><b>警戒 ${person.alert}</b><i>恐惧 ${person.fear}</i></span>`;
   const bleedLeft = Math.max(0, BLEEDOUT_TURNS - person.downedTurns);
   const stateMark =
     health === 'downed'
@@ -214,11 +209,9 @@ export function personChip(person: Person, attackable = false, carryable = false
   const note =
     targetMode === 'hatchet'
       ? ' · 点击投掷狩猎飞斧'
-      : person.role === 'police'
-          ? (attackable ? ' · 持枪警察：可以攻击，击倒后将停止开枪' : ' · 持枪警察：固定驻守，不会巡逻')
-          : attackable
-            ? ' · 点击对他挥刀'
-            : '';
+      : attackable
+        ? ' · 点击对他挥刀'
+        : '';
   const slotStyleAttr = slotStyle ? ` style="${slotStyle}"` : '';
   return `<button type="button" class="person-chip ${cls} ${person.bloodSacrifice ? 'blood-sacrifice' : ''} ${person.trapTriggered ? 'trap-triggered' : ''} ${health === 'downed' ? 'is-downed' : ''} ${attackable ? 'can-hit' : ''} ${targetMode ? 'targeting-' + targetMode : ''}"${slotStyleAttr} data-action="${action}" data-person-id="${person.id}"${attackable ? ' data-attack="1"' : ''}
     title="${escape(person.name)} · ${HEALTH_LABEL[health]} · ${ALERT_LABEL[band]} ${person.alert}/100 · 恐惧 ${FEAR_LABEL[fearBand(person.fear)]} · 正在${escape(label)}${note}">
@@ -253,8 +246,8 @@ export function personPortraitHtml(profile: PersonProfile): string {
 export function personDetailHtml(state: GameState, personId: string): string {
   const person = state.people.find((p) => p.id === personId);
   const profile = getPersonProfile(personId, person?.role);
-  const roleName = profile.role === 'police' ? '警察' : profile.role === 'target' ? '目标' : '平民';
-  const rarityKey = profile.role === 'police' ? 'rare' : profile.role === 'target' ? 'visceral' : 'common';
+  const roleName = profile.role === 'target' ? '目标' : '平民';
+  const rarityKey = profile.role === 'target' ? 'visceral' : 'common';
   const rarityLabel = person?.marked ? '标记目标' : roleName;
   const threat = SURVIVOR_MAP[personId]?.threat;
   const habit = profile.habit;
@@ -283,11 +276,6 @@ export function personDetailHtml(state: GameState, personId: string): string {
     if (person.armed) paras.push('他手里有武器：进门时可能反击，让你下回合少走一步。');
     if (health === 'downed') paras.push(`倒地：现在即可处决；如果暂时放过他，同伴仍可能赶来救援，${Math.max(0, BLEEDOUT_TURNS - person.downedTurns)} 回合后会因失血死亡。`);
     if (threat) paras.push(`威胁：这名角色会主动对抗你，别把他当普通平民。`);
-    if (profile.role === 'police') {
-      paras.push(
-        '这名持枪警察固定驻守在本局随机房间，不会巡逻、移动或追踪。只有你进入他的房间时他才会开枪；你也可以在同一房间直接攻击他，击杀后他不再构成威胁。',
-      );
-    }
   } else {
     paras.push('档案状态：已从现场消失。');
   }
