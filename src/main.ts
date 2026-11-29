@@ -1935,6 +1935,16 @@ registry.register('通用', {
   },
 });
 
+// 浏览器右键菜单会抢走 pointerdown；在 contextmenu 捕获阶段统一阻止菜单并发动能力。
+app.addEventListener('contextmenu', (event: MouseEvent) => {
+  const target = event.target as HTMLElement | null;
+  if (!target?.closest('.map-viewport') || !game || !inGame()) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const primaryPower = app.querySelector<HTMLButtonElement>('.killer-power-grid .btn.power');
+  if (primaryPower && !primaryPower.disabled) primaryPower.click();
+}, true);
+
 app.addEventListener('click', (event) => {
   const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action]');
   if (!target) return;
