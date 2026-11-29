@@ -210,7 +210,7 @@ function doorMarkersHtml(state: GameState): string {
 
 /** 把最近发生的关键行动投射到地图上；完整记录仍保留在情报抽屉。 */
 function mapEventFeedHtml(state: GameState): string {
-  const important = /没能再起来|停止了呼吸|处决了|特殊处决|砸毁了|砸烂了|你砸了|立即断电|电话线被剪断|封锁了|放下木板|踩中捕兽夹|报警成功|成功逃离|逃出了房子|通过出口|已抵达逃生点|地图出现两个逃生点|逃生点开启|大门开启|警报升高！猎场出现逃生点|被警察逮捕|被同伴救起|【环境事件】|雷雨|电话突然响起|玻璃碎裂声|灯光突然闪烁|飞斧未投出|行动点不足|未解锁|未满足|不可用|被阻|无法|不能|需要|未能|没有|尚未|不在|失败/;
+  const important = /没能再起来|停止了呼吸|处决了|特殊处决|砸毁了|砸烂了|立即断电|电话线被剪断|封锁了|放下木板|踩中捕兽夹|报警成功|成功逃离|通过出口|已抵达逃生点|地图出现两个逃生点|逃生点开启|被警察逮捕|被同伴救起|【环境事件】|雷雨|电话突然响起|玻璃碎裂声|灯光突然闪烁|主目标|契约达成|猎杀失败|最终危机/;
   const recent = state.log.filter((line) => {
     const match = line.match(/^\[第 (\d+) 回合\]/);
     const turn = match ? Number(match[1]) : state.turn;
@@ -220,7 +220,7 @@ function mapEventFeedHtml(state: GameState): string {
   const heard = state.disturbances
     .filter((disturbance) => state.trailClock - disturbance.clock <= 3)
     .map((disturbance) => ({ disturbance, distance: roomDistance(state.playerRoom, disturbance.room) }))
-    .filter(({ distance, disturbance }) => distance > 0 && distance <= 3 && !state.explored.includes(disturbance.room))
+    .filter(({ distance, disturbance }) => distance > 0 && distance <= 3 && !isRoomVisible(state, disturbance.room))
     .sort((a, b) => b.disturbance.clock - a.disturbance.clock)
     .slice(0, 2)
     .map(({ disturbance }) => {
