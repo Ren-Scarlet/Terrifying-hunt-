@@ -413,6 +413,9 @@ function killerBuffsHtml(state: GameState): string {
   if (state.nightfallActive) {
     chips.push({ label: '夜幕 · 无法侦测', hint: '鬼面夜幕：你可以观察并标记幸存者；QTE 失败会解除。', tone: 'buff' });
   }
+  if (state.stealthActions > 0) {
+    chips.push({ label: `静止隐身 · ${state.stealthActions} 次`, hint: '静止隐身生效中：杀手暂时无法被察觉。', tone: 'buff' });
+  }
   if (state.possessed) {
     chips.push({ label: `恶魔附身 · ${state.possessTurns} 回合`, hint: '迈尔斯恶魔附身：挥刀直接击倒站立目标。', tone: 'buff' });
   }
