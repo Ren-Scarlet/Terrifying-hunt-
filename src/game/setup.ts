@@ -100,12 +100,12 @@ export function createGame(
   const baseFearRadius = KILLER_MAP[killerId].fearRadius ?? 1;
   const startingEnergy = Math.max(1, BASE_AP + modifiers.ap + passiveAp);
   const activeMission = mission ?? generateMission(killerId);
-  const people = createPeople(activeMission).filter((person) => KILLER_MAP[killerId].school !== 'supernatural' || person.role !== 'police');
+  const people = createPeople(activeMission);
   const pile = shuffle(deckIds.filter((id) => CARD_MAP[id])).map<CardInstance>((defId) => ({
     uid: uid('card'),
     defId,
   }));
-  const sacrifice = randomOf(people.filter((person) => person.role !== 'police'));
+  const sacrifice = randomOf(people);
   if (sacrifice) sacrifice.bloodSacrifice = true;
   const state: GameState = {
     phase: 'playing',
@@ -246,7 +246,7 @@ export function createGame(
     frenzyStreak: 0,
     disturbances: [],
     escapeRooms: [],
-    survivorTotal: people.filter((person) => person.role !== 'police').length,
+    survivorTotal: people.length,
     itemBoxes: [],
     corpseRooms: [],
     corpseMarkers: [],
@@ -271,7 +271,7 @@ export function createGame(
     ],
   };
   // 少数幸存者开局会躲在上锁房间；断开对应区域电力可令电子门锁失效。
-  const lockedHomes = shuffle([...new Set(state.people.filter((person) => person.role !== 'police').map((person) => person.room))])
+  const lockedHomes = shuffle([...new Set(state.people.map((person) => person.room))])
     .filter((room) => ROOM_MAP[room].neighbors.length >= 2 && state.powerCircuits.some((circuit) => circuit.affectedRooms.includes(room) && !circuit.broken))
     .slice(0, 2);
   lockedHomes.forEach((room) => { state.roomLocks[room] = state.mission.turns; });
