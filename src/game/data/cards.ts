@@ -185,14 +185,13 @@ export const CARDS: CardDef[] = [
     id: 'insidious',
     name: '静止隐身',
     cost: 1,
-    noAction: true,
     type: 'skill',
-    desc: '进入无法侦测状态：接下来 2 次玩家行动中，人类即使与你面对面也无法发现你；打出此牌不会立刻推进幸存者行动，攻击和破坏仍会产生正常动静。',
+    desc: '进入无法侦测状态：接下来 2 次玩家行动中，人类即使与你面对面也无法发现你；本次出牌仍会推进幸存者行动，但他们不会因你的存在增加警戒。攻击和破坏仍会产生正常动静。',
     flavor: '不动的时候，连恐惧也找不到你。',
     sourceSkill: 'Insidious',
     unlocked: true,
     pool: 'initial',
-    ops: [{ op: 'flag', key: 'stealthNext', value: 2 }],
+    ops: [{ op: 'flag', key: 'stealthNext', value: 3 }],
   },
 
   /* ------------------------------------------------------------------ */
