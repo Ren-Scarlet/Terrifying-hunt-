@@ -42,6 +42,7 @@ export function sadakoTeleport(host: NpcHost, state: GameState, room: RoomId): b
     return false;
   }
   state.playerRoom = room;
+  state.playerLocalPosition = { x: 50, y: 50 };
   state.tvClosed.push(room);
   state.tvClosedAt[room] = state.turn + 2;
   const targets = state.people.filter((person) => person.room === room && person.role !== 'police' && person.hp > 0);
@@ -81,6 +82,7 @@ export function blinkPlayer(host: NpcHost, state: GameState, room: RoomId): bool
   state.watchedRoom = state.playerRoom;
   state.energy -= 1;
   state.playerRoom = room;
+  state.playerLocalPosition = { x: 50, y: 50 };
   host.markExplored(state, room);
   // 闪现同样属于进入房间：屋内幸存者会察觉护士，并在门锁被闯入后尝试逃跑。
   host.npcOnPlayerEnter(state);
