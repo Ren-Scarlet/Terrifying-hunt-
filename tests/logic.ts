@@ -252,7 +252,7 @@ function caseHuntingGroundsAndFreeHunt(): void {
       state.mission.mode !== 'free',
       `布局比例 ${layoutAspect()} · ${ROOM_MAP.hall.name}`);
   }
-  check('主题猎场：五张地图至少形成四种不同的空间比例', aspects.size >= 4, [...aspects].join('、'));
+  check('主题猎场：五张地图拥有五种独立空间比例', aspects.size === 5, [...aspects].join('、'));
 
   const freeMission = generateFreeHunt();
   const free = createGame(STARTING_DECK, freeMission, '迈克尔·迈尔斯', 'lampkin');
@@ -1698,6 +1698,10 @@ function caseExecutionTexts(): void {
   check('处决文本：地点处决优先使用地形描述，并替换受害者名',
     special.description.includes(victim) && special.description.includes('冰柜') && special.title === '恶魔附身',
     `title=${special.title} desc=${special.description.slice(0, 20)}`);
+  const newSite = resolveExecutionText({ kind: 'special', killer: '护士', victimId: 'meg_thomas', victimName: victim, siteId: 'kitchen_fryer', siteName: '沸腾油锅', room: 'kitchen' });
+  check('处决文本：新增地点处决能按 site id 精确命中并替换幸存者姓名',
+    newSite.description.includes(victim) && newSite.description.includes('商用深油炸锅'),
+    newSite.description.slice(0, 50));
   const qteText = resolveExecutionText({ kind: 'qte', killer: '迈克尔·迈尔斯', victimId: 'meg_thomas', victimName: victim, room: 'hall', success: true });
   check('处决文本：QTE 使用独立文本而不是普通处决',
     qteText.title !== normal.title && qteText.description.includes(victim),
