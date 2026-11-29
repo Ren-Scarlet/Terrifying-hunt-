@@ -73,7 +73,8 @@ export const ASSET_PATHS: AssetPaths = {
 
 /**
  * 卡牌图标与卡名一一对应：每张卡的图标就是「卡名所指的那枚杀手技能」，
- * 文件直接以卡牌 id 命名，不再借用其他卡牌的图案。
+ * 文件直接以卡牌 id 命名，不再借用其他卡牌的图案。新增的自制联动牌暂时使用通用符号，
+ * 等专属美术完成后再补图，避免加载不存在的图片路径。
  *
  * 对照（卡名 → 图鉴技能，来源 dbdwiki.com）：
  *   unbreakable 不屈不挠 → Unrelenting          hex_huntress 厄咒：猎杀戾气 → Hex: Thrill of the Hunt
@@ -89,7 +90,16 @@ export const ASSET_PATHS: AssetPaths = {
  *   trapper_panic 恐慌降临 → Unnerving Presence  trapper_brutal_strength 所向无敌 → Brutal Strength
  *   trapper_euphoria 欣喜若狂 → Agitation
  */
+const CUSTOM_CARDS_WITHOUT_ART = new Set([
+  'prey_mark',
+  'marked_strike',
+  'blood_scent',
+  'blood_echo',
+  'fear_feast',
+]);
+
 export function cardImage(defId: string): string | undefined {
+  if (CUSTOM_CARDS_WITHOUT_ART.has(defId)) return undefined;
   return ASSET_PATHS.cards[defId];
 }
 
