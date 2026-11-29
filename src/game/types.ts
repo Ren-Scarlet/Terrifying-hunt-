@@ -210,7 +210,7 @@ export interface AccessoryDef {
   iconPath?: string;
 }
 
-export type PersonRole = 'target' | 'civilian' | 'police';
+export type PersonRole = 'target' | 'civilian';
 
 /** 幸存者道具：修理箱 / 手电筒 / 医疗箱 */
 export type SurvivorItem = 'repair' | 'flashlight' | 'medkit';
@@ -458,8 +458,6 @@ export interface GameState {
   wanted: number;
   /** 最后一次被追查/目击的回合号：暴露度只在这个回合里保持，之后开始降温 */
   heatTurn: number;
-  /** 警察已经盯上你几回合：连续两回合同屋才会真的被铐走 */
-  policeLock: number;
   /** 伏击生效的回合号：等于当前回合时，进门不会惊动任何人 */
   ambushTurn: number;
   /** 周围范围红色轮廓剩余行动次数 */
@@ -640,7 +638,6 @@ export interface GameState {
   ghostfaceLockTurn: number;
   /** 上一次被玩家砍中的人：同屋目击者要反应，但他本人不重复行动 */
   lastAttackedId: string | null;
-  /** 是否已经袭击过警员（袭警后警察会更紧地咬住你） */
   /** 杀手能力冷却：powerId -> 剩余回合 */
   cooldowns: Record<string, number>;
   /** 本局结果说明（为什么失败），给结算面板用 */
@@ -670,8 +667,6 @@ export interface GameState {
   corpseRooms: RoomId[];
   /** 每具已确认死亡的幸存者尸体头像；与尸体房间分开保存，供地图展示黑白头像。 */
   corpseMarkers: Array<{ room: RoomId; personId: string; name: string }>;
-  /** 警察累计枪击次数；满 3 次跳过玩家一个回合 */
-  /** 下一回合被警察压制，无法行动 */
   /** 本回合已经触发过“第一次使用能力免费”的配件效果 */
   freePowerTurn: number;
   /** 闪现前的位置：带「回到原位」配件时可由护士再次按键返回 */
