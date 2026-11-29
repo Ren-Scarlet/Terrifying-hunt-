@@ -2098,10 +2098,16 @@ function caseChaseAndGhostface(): void {
       && visibleTrails(chase).some((trail) => trail.personId === target.id),
     `candidate=${chase.chaseCandidateId} active=${chase.chaseTargetId}`);
   const targetTrail = visibleTrails(chase).find((trail) => trail.personId === target.id);
+  chase.people.forEach((person) => { if (person.id !== target.id) person.hidden = true; });
+  if (targetTrail) {
+    chase.playerRoom = targetTrail.room;
+    target.room = targetTrail.to;
+    target.movesThisTurn = 2;
+  }
   const followResult = targetTrail ? movePlayer(chase, targetTrail.to) : false;
   check('追逐：沿正确目标的脚印追上路线后才正式开始并获得杀戮值',
-    chase.chaseTargetId === target.id && chase.frenzy > 0,
-    `follow=${followResult} trail=${targetTrail?.room}->${targetTrail?.to} player=${chase.playerRoom} candidate=${chase.chaseCandidateId} active=${chase.chaseTargetId} frenzy=${chase.frenzy} logs=${chase.log.slice(0,4).join('|')}`);
+    followResult && chase.chaseTargetId === target.id && chase.frenzy > 0,
+    `follow=${followResult} trail=${targetTrail?.room}->${targetTrail?.to} active=${chase.chaseTargetId} frenzy=${chase.frenzy}`);
 
   const ghost = createGame(STARTING_DECK, undefined, '鬼面');
   const ghostTarget = ghost.people.find((person) => person.role !== 'police')!;
