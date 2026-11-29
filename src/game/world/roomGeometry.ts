@@ -1,4 +1,5 @@
-import { PROPS } from '../../ui/scene/config';
+import { PROPS, type Prop } from '../../ui/scene/config';
+import { doorMarkerPosition, layoutAspectNum, ROOM_MAP } from '../rooms';
 import type { RoomId } from '../types';
 
 export interface LocalPoint { x: number; y: number }
@@ -11,18 +12,70 @@ const SOLID_PROPS = new Set([
 
 type Bounds = { left: number; top: number; right: number; bottom: number };
 
-function solidBounds(room: RoomId, padding = 0): Bounds[] {
-  return (PROPS[room] ?? []).filter((prop) => SOLID_PROPS.has(prop.k)).map((prop) => {
-    const angle = Math.abs((prop.rot ?? 0) * Math.PI / 180);
-    const w = Math.abs(prop.w * Math.cos(angle)) + Math.abs(prop.h * Math.sin(angle));
-    const h = Math.abs(prop.h * Math.cos(angle)) + Math.abs(prop.w * Math.sin(angle));
-    return {
-      left: (prop.x - w / 2) * 100 - padding,
-      top: (prop.y - h / 2) * 100 - padding,
-      right: (prop.x + w / 2) * 100 + padding,
-      bottom: (prop.y + h / 2) * 100 + padding,
-    };
-  });
+function roomSize(room: RoomId) {
+  const rect = ROOM_MAP[room].rect;
+  return { width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
+}
+
+/** 所有碰撞都先转换成房间实际像素比例，不能把宽房间的 X/Y 百分比当成等长单位。 */
+function propCenter(prop: Prop, room: RoomId): LocalPoint {
+  const size = roomSize(room);
+  return { x: prop.x * size.width, y: prop.y * size.height };
+}
+
+function toRoomPixels(point: LocalPoint, room: RoomId): LocalPoint {
+  const size = roomSize(room);
+  return { x: point.x * size.width / 100, y: point.y * size.height / 100 };
+}
+
+function propBounds(prop: Prop, room: RoomId, padding = 0): Bounds {
+  const size = roomSize(room);
+  const w = prop.w * size.width;
+  const h = prop.h * size.height;
+  const angle = Math.abs((prop.rot ?? 0) * Math.PI / 180);
+  const rw = Math.abs(w * Math.cos(angle)) + Math.abs(h * Math.sin(angle));
+  const rh = Math.abs(h * Math.cos(angle)) + Math.abs(w * Math.sin(angle));
+  const center = propCenter(prop, room);
+  return {
+    left: (center.x - rw / 2 - padding) / size.width * 100,
+    top: (center.y - rh / 2 - padding) / size.height * 100,
+    right: (center.x + rw / 2 + padding) / size.width * 100,
+    bottom: (center.y + rh / 2 + padding) / size.height * 100,
+  };
+}
+
+/**
+ * 家具是房间真实空间的一部分，不能为了“清门口”把整件桌椅从画面和碰撞里删除。
+ * 门口可达性由 findNearestWalkablePoint/findLocalPath 解决，家具始终保留。
+ */
+export function getRoomProps(room: RoomId): Prop[] {
+  return [...(PROPS[room] ?? [])];
+}
+
+function solidProps(room: RoomId): Prop[] {
+  return getRoomProps(room).filter((prop) => SOLID_PROPS.has(prop.k));
+}
+
+/** 先将点换算成真实房间像素，再旋转到家具自身坐标系。 */
+function toPropLocal(prop: Prop, room: RoomId, point: LocalPoint): LocalPoint {
+  const p = toRoomPixels(point, room);
+  const center = propCenter(prop, room);
+  const angle = -(prop.rot ?? 0) * Math.PI / 180;
+  const dx = p.x - center.x;
+  const dy = p.y - center.y;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return { x: dx * cos - dy * sin, y: dx * sin + dy * cos };
+}
+
+function propCollisionBounds(prop: Prop, room: RoomId, radius = 0): Bounds {
+  const size = roomSize(room);
+  return {
+    left: -prop.w * size.width / 2 - radius,
+    top: -prop.h * size.height / 2 - radius,
+    right: prop.w * size.width / 2 + radius,
+    bottom: prop.h * size.height / 2 + radius,
+  };
 }
 
 function inside(point: LocalPoint, rect: Bounds): boolean {
@@ -51,30 +104,168 @@ function segmentHitsRect(from: LocalPoint, to: LocalPoint, rect: Bounds): boolea
   return tMax >= 0 && tMin <= 1;
 }
 
-/** 玩家/幸存者不能穿过实心家具；坐标为房间内 0–100 百分比。 */
-export function isLocalPointBlocked(room: RoomId, point: LocalPoint, radius = 2.8): boolean {
-  return solidBounds(room, radius).some((rect) => inside(point, rect));
+function collisionRadius(room: RoomId, radius: number): number {
+  const size = roomSize(room);
+  // radius 参数仍沿用旧 API 的房间百分比语义，转换为等比例的真实像素半径。
+  return radius / 100 * Math.min(size.width, size.height);
 }
 
-/** 连续移动的扫掠碰撞，防止一步跨过窄家具或穿过床沿。 */
+/** 玩家/幸存者不能穿过实心家具；坐标为房间内 0–100 百分比。 */
+export function isLocalPointBlocked(room: RoomId, point: LocalPoint, radius = 2.8): boolean {
+  const r = collisionRadius(room, radius);
+  return solidProps(room).some((prop) =>
+    inside(toPropLocal(prop, room, point), propCollisionBounds(prop, room, r)),
+  );
+}
+
+/** 门口出生点若被家具/墙边占用，寻找离门最近的真实可行走位置。 */
+export function findNearestWalkablePoint(room: RoomId, desired: LocalPoint, radius = 2.8): LocalPoint {
+  if (!isLocalPointBlocked(room, desired, radius)) return desired;
+  const rect = ROOM_MAP[room].rect;
+  const candidates: LocalPoint[] = [];
+  for (let y = 8; y <= 92; y += 3) {
+    for (let x = 8; x <= 92; x += 3) candidates.push({ x, y });
+  }
+  candidates.sort((a, b) => {
+    const da = Math.hypot((a.x - desired.x) * rect.width, (a.y - desired.y) * rect.height);
+    const db = Math.hypot((b.x - desired.x) * rect.width, (b.y - desired.y) * rect.height);
+    return da - db;
+  });
+  // 不只找“没压在家具上”的点，还优先选能绕开家具走向房间主体的点。
+  const center = { x: 50, y: 50 };
+  for (const point of candidates.slice(0, 24)) {
+    if (isLocalPointBlocked(room, point, radius)) continue;
+    const path = findLocalPath(room, point, center, radius);
+    const last = path[path.length - 1];
+    if (path.length >= 2 && last &&
+        Math.hypot((last.x - center.x) * rect.width, (last.y - center.y) * rect.height) <= Math.max(rect.width, rect.height) * 0.04) {
+      return point;
+    }
+  }
+  return candidates.find((point) => !isLocalPointBlocked(room, point, radius)) ?? center;
+}
+
+/**
+ * 在家具碰撞规则上做网格寻路。用于 NPC 找门、门内绕开家具，不再只挑一个
+ * “没被家具占用”的落点，却把角色放进与房间主体不连通的死角。
+ */
+export function findLocalPath(
+  room: RoomId,
+  start: LocalPoint,
+  goal: LocalPoint,
+  radius = 1.3,
+): LocalPoint[] {
+  const rect = ROOM_MAP[room].rect;
+  const step = 3;
+  const values: number[] = [];
+  for (let value = 7; value <= 94; value += step) values.push(value);
+  const nodes: LocalPoint[] = [];
+  const indexByKey = new Map<string, number>();
+  for (const y of values) {
+    for (const x of values) {
+      const point = { x, y };
+      if (isLocalPointBlocked(room, point, radius)) continue;
+      const index = nodes.length;
+      nodes.push(point);
+      indexByKey.set(`${x},${y}`, index);
+    }
+  }
+  if (!nodes.length) return [];
+  const distance = (a: LocalPoint, b: LocalPoint): number =>
+    Math.hypot((a.x - b.x) * rect.width, (a.y - b.y) * rect.height);
+  const startCandidates = nodes.map((point, index) => ({ index, point, distance: distance(point, start) }))
+    .sort((a, b) => a.distance - b.distance);
+  const startNode = startCandidates.find(({ point }) =>
+    !isLocalMovementBlocked(room, start, point, radius),
+  ) ?? startCandidates[0];
+  if (!startNode) return [];
+
+  const queue = [startNode.index];
+  const previous = new Map<number, number>();
+  const visited = new Set<number>(queue);
+  let best = startNode.index;
+  let bestDistance = distance(nodes[best], goal);
+  let reachedGoal = false;
+  const directions = [
+    [-1, 0], [1, 0], [0, -1], [0, 1],
+    [-1, -1], [1, -1], [-1, 1], [1, 1],
+  ] as const;
+
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const currentIndex = queue[cursor];
+    const current = nodes[currentIndex];
+    const currentDistance = distance(current, goal);
+    if (currentDistance < bestDistance) {
+      best = currentIndex;
+      bestDistance = currentDistance;
+    }
+    if (currentDistance <= Math.max(rect.width, rect.height) * 0.025) {
+      best = currentIndex;
+      reachedGoal = true;
+      break;
+    }
+    for (const [dx, dy] of directions) {
+      const nx = current.x + dx * step;
+      const ny = current.y + dy * step;
+      const nextIndex = indexByKey.get(`${nx},${ny}`);
+      if (nextIndex === undefined || visited.has(nextIndex)) continue;
+      const next = nodes[nextIndex];
+      if (dx !== 0 && dy !== 0) {
+        const sideX = indexByKey.get(`${current.x + dx * step},${current.y}`);
+        const sideY = indexByKey.get(`${current.x},${current.y + dy * step}`);
+        if (sideX === undefined || sideY === undefined) continue;
+        if (isLocalMovementBlocked(room, current, nodes[sideX], radius) ||
+            isLocalMovementBlocked(room, current, nodes[sideY], radius)) continue;
+      }
+      if (isLocalMovementBlocked(room, current, next, radius)) continue;
+      visited.add(nextIndex);
+      previous.set(nextIndex, currentIndex);
+      queue.push(nextIndex);
+    }
+  }
+
+  const indices = [best];
+  while (indices[indices.length - 1] !== startNode.index) {
+    const parent = previous.get(indices[indices.length - 1]);
+    if (parent === undefined) break;
+    indices.push(parent);
+  }
+  indices.reverse();
+  const path = indices.map((index) => nodes[index]);
+  if (distance(start, path[0]) > 0.01) path.unshift(start);
+  const last = path[path.length - 1];
+  if (reachedGoal && !isLocalPointBlocked(room, goal, radius) &&
+      !isLocalMovementBlocked(room, last, goal, radius)) path.push(goal);
+  return path;
+}
+
+/** 连续移动的扫掠碰撞；旋转家具按真实房间长宽比计算，减少虚假阻挡与贴边减速。 */
 export function isLocalMovementBlocked(room: RoomId, from: LocalPoint, to: LocalPoint, radius = 2.8): boolean {
-  return solidBounds(room, radius).some((rect) => {
-    if (inside(from, rect)) {
-      if (!inside(to, rect)) return false;
+  const r = collisionRadius(room, radius);
+  return solidProps(room).some((prop) => {
+    const localFrom = toPropLocal(prop, room, from);
+    const localTo = toPropLocal(prop, room, to);
+    const rect = propCollisionBounds(prop, room, r);
+    if (inside(localFrom, rect)) {
+      if (!inside(localTo, rect)) return false;
       const depth = (point: LocalPoint): number =>
         Math.min(point.x - rect.left, rect.right - point.x, point.y - rect.top, rect.bottom - point.y);
-      // 玩家若从出生点/旧位置的家具重叠处开始，允许沿边缘方向逐步脱离。
-      return depth(to) >= depth(from) - 0.01;
+      // 只禁止继续挤进家具内部；贴着家具边缘平行移动属于切向滑行，必须放行。
+      // 旧的 >= 判定会把“深度不变”的切向移动也当成碰撞，导致角色沿家具边缘发黏。
+      return depth(localTo) > depth(localFrom) + 0.01;
     }
-    return segmentHitsRect(from, to, rect);
+    return segmentHitsRect(localFrom, localTo, rect);
   });
 }
 
-/** 家具遮挡视线；人物自身位于家具边缘时不把脚下家具算作中间遮挡。 */
+/** 家具遮挡视线也使用真实长宽比和旋转矩形。 */
 export function hasLocalLineOfSight(room: RoomId, from: LocalPoint, to: LocalPoint): boolean {
-  return !solidBounds(room, 0.8).some((rect) =>
-    !inside(from, rect) && !inside(to, rect) && segmentHitsRect(from, to, rect),
-  );
+  return !solidProps(room).some((prop) => {
+    const localFrom = toPropLocal(prop, room, from);
+    const localTo = toPropLocal(prop, room, to);
+    const rect = propCollisionBounds(prop, room, collisionRadius(room, 0.8));
+    return !inside(localFrom, rect) && !inside(localTo, rect) && segmentHitsRect(localFrom, localTo, rect);
+  });
 }
 
 /** 与旧调用保持兼容。 */

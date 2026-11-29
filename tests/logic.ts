@@ -4,7 +4,9 @@
  */
 import { CARD_MAP, CARDS, STARTING_DECK, deckCardsForKiller } from '../src/game/data/cards';
 import { localPointForPerson, perceptionRadius } from '../src/game/world/perception';
-import { isLocalPointBlocked, isLocalSegmentBlocked } from '../src/game/world/roomGeometry';
+import { advanceSurvivorWorldMovement } from '../src/game/npc/ai/worldWander';
+import { findLocalPath, findNearestWalkablePoint, isLocalPointBlocked, isLocalMovementBlocked, isLocalSegmentBlocked } from '../src/game/world/roomGeometry';
+import { PROPS } from '../src/ui/scene/config';
 import { ACTIVE_KILLERS, KILLERS, STARTER_KILLERS } from '../src/game/data/killers';
 import {
   BASE_AP,
@@ -156,6 +158,81 @@ function check(name: string, ok: boolean, detail = ''): void {
   else fail += 1;
   console.log(`${ok ? '  ok  ' : ' FAIL '} ${name}${detail ? ' — ' + detail : ''}`);
 }
+
+/** 每个房间的每个门内落点都必须能走回房间主体，不能只检查落点本身是否空着。 */
+check('房间导航：所有相邻房间的门内出生点均能绕开家具走回室内', (() => {
+  for (const room of ROOMS) {
+    const rect = ROOM_MAP[room.id].rect;
+    for (const neighbor of room.neighbors) {
+      const door = doorMarkerPosition(room.id, neighbor);
+      if (!door) return false;
+      const x = (door.left - rect.left) / rect.width * 100;
+      const y = (door.top - rect.top) / rect.height * 100;
+      const entry = door.orientation === 'vertical'
+        ? { x: x < 50 ? 8 : 92, y: Math.max(8, Math.min(92, y)) }
+        : { x: Math.max(8, Math.min(92, x)), y: y < 50 ? 8 : 92 };
+      const spawn = findNearestWalkablePoint(room.id, entry, 1.3);
+      if (isLocalPointBlocked(room.id, spawn, 1.3)) return false;
+      const path = findLocalPath(room.id, spawn, { x: 50, y: 50 }, 1.3);
+      if (path.length < 2) return false;
+      if (path.some((point, index) => index > 0 &&
+          isLocalMovementBlocked(room.id, path[index - 1], point, 1.3))) return false;
+    }
+  }
+  return true;
+})());
+/** 全地图 NPC：低警戒漫游会穿门，高警戒逃跑会离开屠夫所在房间。 */
+check('NPC 自主活动：低警戒幸存者会沿真实门洞跨房间漫游', (() => {
+  const state = newGame();
+  const walker = state.people.find((person) => person.role !== 'police' && person.hp > 0)!;
+  state.people.forEach((person) => { if (person.id !== walker.id) person.hidden = true; });
+  walker.hidden = false;
+  walker.blockedTurns = 0;
+  walker.alert = 0;
+  walker.room = state.playerRoom;
+  state.survivorLocalPositions = { [walker.id]: { x: 50, y: 50 } };
+  const startingRoom = walker.room;
+  let crossed = false;
+  for (let tick = 1; tick <= 90 && !crossed; tick += 1) {
+    crossed = advanceSurvivorWorldMovement(state, tick * 500, () => 0.23);
+  }
+  return crossed && walker.room !== startingRoom &&
+    !isLocalPointBlocked(walker.room, state.survivorLocalPositions?.[walker.id] ?? { x: 50, y: 50 }, 1.3);
+})());
+check('NPC 自主活动：高警戒幸存者会离开屠夫所在房间', (() => {
+  const state = newGame();
+  const runner = state.people.find((person) => person.role !== 'police' && person.hp > 0)!;
+  state.people.forEach((person) => { if (person.id !== runner.id) person.hidden = true; });
+  runner.hidden = false;
+  runner.blockedTurns = 0;
+  runner.alert = 85;
+  runner.room = state.playerRoom;
+  state.survivorLocalPositions = { [runner.id]: { x: 50, y: 50 } };
+  for (let tick = 1; tick <= 120 && runner.room === state.playerRoom; tick += 1) {
+    advanceSurvivorWorldMovement(state, tick * 500, () => 0.17);
+  }
+  return runner.room !== state.playerRoom &&
+    state.survivorLocalPositions?.[runner.id] !== undefined;
+})());
+
+/** 家具边缘切向移动不能被当成继续挤入家具；这是“贴家具发黏”的回归。 */
+check('房间碰撞：贴着家具边缘平行移动不会被误判为阻挡', (() => {
+  for (const room of ROOMS) {
+    const rect = ROOM_MAP[room.id].rect;
+    const props = PROPS[room.id] ?? [];
+    const solidKinds = new Set(['bed', 'wardrobe', 'desk', 'chair', 'shelf', 'counter', 'fridge', 'stove', 'table', 'fireplace', 'stairs', 'car', 'boiler', 'pipes', 'crate', 'tree', 'bush', 'fence', 'tires', 'bench', 'plant', 'sheet']);
+    const prop = props.find((item) => solidKinds.has(item.k) && (item.rot === undefined || Math.abs(item.rot % 180) < 0.001));
+    if (!prop) continue;
+    const radiusX = 2.8 * Math.min(rect.width, rect.height) / rect.width;
+    const edgeX = prop.x * 100 - prop.w * 50 - radiusX;
+    const centerY = prop.y * 100;
+    const from = { x: edgeX, y: centerY - 1 };
+    const to = { x: edgeX, y: centerY + 1 };
+    if (isLocalPointBlocked(room.id, from, 2.8) &&
+        !isLocalMovementBlocked(room.id, from, to, 2.8)) return true;
+  }
+  return false;
+})());
 
 const seededA = createSeededRandom(20261125);
 const seededB = createSeededRandom(20261125);
@@ -1414,9 +1491,9 @@ function caseNewMechanics() {
   victim.hp = 4;
   b.attackReady = true;
   attack(b, victim.id);
-  const afterAtk = !b.attackReady && b.energy === BASE_AP - 1;
+  const afterAtk = !b.attackReady && b.energy === BASE_AP;
   const wiped = wipeBlade(b);
-  check('Z 擦刀收回刀锋且消耗 1 点', afterAtk && wiped && b.attackReady && b.energy === BASE_AP - 2, `ready=${b.attackReady} energy=${b.energy}`);
+  check('Z 普通攻击不消耗 AP；擦刀仍消耗 1 点并收回刀锋', afterAtk && wiped && b.attackReady && b.energy === BASE_AP - 1, `ready=${b.attackReady} energy=${b.energy}`);
 
   // 同屋目击者：另一个人不会站着发呆
   const g = newGame();
@@ -1873,7 +1950,7 @@ function caseNpcChapterOne(): void {
   const beforeHp = target.hp;
   withRandomSource(() => 0, () => attack(dodge));
   check('闪避：高警戒目标会躲开攻击并显示提示',
-    target.hp === beforeHp && dodge.energy === 3 && dodge.log.some((line) => line.includes('攻击被躲开了')),
+    target.hp === beforeHp && dodge.energy === 4 && dodge.log.some((line) => line.includes('攻击被躲开了')),
     `hp=${target.hp} energy=${dodge.energy}`);
 
   const corpse = newGame();
@@ -2239,8 +2316,8 @@ function caseNewPerkSystem(): void {
   const energyAfterHit = freeWipe.energy;
   const freeWipePlayed = playCard(freeWipe, 'test-unbreakable');
   check(
-    '不屈不挠：0行动点时仍能抽牌并免费擦刀',
-    firstHit && energyAfterHit === 0 && freeWipePlayed && freeWipe.energy === 0 && freeWipe.attackReady,
+    '不屈不挠：普通攻击不消耗 AP，0 AP 时仍能抽牌并免费擦刀',
+    firstHit && energyAfterHit === 1 && freeWipePlayed && freeWipe.energy === 1 && freeWipe.attackReady,
     `攻击后行动点=${energyAfterHit}，结算后=${freeWipe.energy}，attackReady=${freeWipe.attackReady}`,
   );
   check('不屈不挠：免费擦刀同样移除至多两枚终局印记', freeWipe.myersLastBestMarks === 1, `攻击获得 1 枚后移除 2 枚，剩余=${freeWipe.myersLastBestMarks}`);

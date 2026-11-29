@@ -3,15 +3,12 @@
 // Animation is event-driven: no permanent RAF loop and no layout reads per frame.
 type CameraMode = 'center' | 'smooth';
 
-/** 手机端布局：地图窗口只有中间一条，镜头固定为「整张地图缩放到窗口内」。 */
+/** 手机端使用同一套当前房间跟随视角；全局地图仍由玩家主动打开。 */
 const MOBILE_LAYOUT_QUERY = '(max-width: 920px) and (pointer: coarse)';
 
 function isMobileLayout(): boolean {
   return window.matchMedia(MOBILE_LAYOUT_QUERY).matches;
 }
-
-/** 手机端跟随视角的默认放大倍率：房间约 60px，能看清名字也点得准。 */
-const MOBILE_FOLLOW_ZOOM = 1.5;
 
 
 let root: HTMLElement | null = null;
@@ -111,6 +108,7 @@ function setCameraTransform(x: number, y: number, scale: number): void {
   cameraY = y;
   cameraZoom = scale;
   if (mapElement) {
+    mapElement.style.setProperty('--camera-zoom', String(scale));
     mapElement.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${scale.toFixed(4)})`;
   }
 }
@@ -200,6 +198,16 @@ function animateCamera(x: number, y: number, scale: number, duration = 360): voi
   frame = window.requestAnimationFrame(tick);
 }
 
+function roomFocusZoom(): number {
+  const currentRoom = mapElement?.querySelector<HTMLElement>('.room.current');
+  if (!currentRoom || viewportWidth < 1) return zoom;
+  const roomWidth = Math.max(1, currentRoom.offsetWidth);
+  const roomHeight = Math.max(1, currentRoom.offsetHeight);
+  return clamp(Math.min(viewportWidth / roomWidth, viewportHeight / roomHeight) * 0.82, 2.25, 12);
+}
+
+let focusedRoomId = '';
+
 function cameraTarget(): { x: number; y: number; zoom: number } {
   if (globalView) {
     const fit = Math.min(viewportWidth / mapWidth, viewportHeight / mapHeight) * 0.94;
@@ -243,13 +251,12 @@ export function syncImmersiveCamera(nextRoot: HTMLElement): void {
   mapElement = root.querySelector<HTMLElement>('.floorplan');
   const marker = root.querySelector<HTMLElement>('.player-marker');
   if (!viewportElement || !mapElement || !marker) return;
-  // 手机端默认「跟随 + 放大」：整图适配会让房间只有 30px，看不清也点不准。
+  // 手机端首次进入同样默认跟随当前房间；全局俯瞰由玩家主动切换。
   // 玩家随时可以用顶部「全局」按钮切到整图俯瞰。
   if (isMobileLayout() && !mobileCameraReady) {
     mobileCameraReady = true;
     globalView = false;
     following = true;
-    zoom = MOBILE_FOLLOW_ZOOM;
   }
   if (!isMobileLayout() && wheelBoundViewport !== viewportElement) {
     wheelBoundViewport = viewportElement;
@@ -272,6 +279,12 @@ export function syncImmersiveCamera(nextRoot: HTMLElement): void {
   const point = readPlayerPoint(mapElement, marker);
   playerX = point.x;
   playerY = point.y;
+  const currentRoom = mapElement.querySelector<HTMLElement>('.room.current');
+  const currentRoomId = currentRoom?.dataset.room ?? '';
+  if (following && !globalView && currentRoomId && currentRoomId !== focusedRoomId) {
+    zoom = roomFocusZoom();
+    focusedRoomId = currentRoomId;
+  }
 
   root.querySelector<HTMLElement>('.task-detail-drawer')?.classList.toggle('open', taskDrawerOpen);
   const activityPanel = root.querySelector<HTMLElement>('.activity-log-panel');
@@ -318,7 +331,7 @@ function pan(dx: number, dy: number): void {
 
 function setZoom(next: number, anchorX?: number, anchorY?: number): void {
   const oldZoom = zoom;
-  const nextZoom = clamp(next, 0.55, 3.5);
+  const nextZoom = clamp(next, 0.55, 12);
   if (following) {
     zoom = nextZoom;
   } else {
@@ -368,7 +381,7 @@ export function handleImmersiveAction(action: string | undefined): boolean {
   if (action === 'camera-follow') {
     globalView = false;
     following = true;
-    zoom = isMobileLayout() ? MOBILE_FOLLOW_ZOOM : 2.25;
+    zoom = roomFocusZoom();
     panX = 0;
     panY = 0;
     updateCamera(true);

@@ -1,6 +1,7 @@
 import { isLocked, isRoomExplored } from '../game/engine';
 import { ROOMS, ROOM_MAP, ROOM_EDGE_GAP_TOLERANCE } from '../game/rooms';
-import { BULBS, PROPS, ROOM_AMBIENT, ROOM_MATERIAL, ROOM_TINT, WINDOWS, type Bulb, type MatKind, type Prop, type WindowLight } from './scene/config';
+import { getRoomProps } from '../game/world/roomGeometry';
+import { BULBS, ROOM_AMBIENT, ROOM_MATERIAL, ROOM_TINT, WINDOWS, type Bulb, type MatKind, type Prop, type WindowLight } from './scene/config';
 import type { GameState, RoomId } from '../game/types';
 
 /**
@@ -743,7 +744,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
       c.beginPath();
       c.rect(r.x, r.y, r.w, r.h);
       c.clip();
-      PROPS[room.id].forEach((p, j) => drawProp(c, p, r, i * 130 + j * 17 + 5));
+      getRoomProps(room.id).forEach((p, j) => drawProp(c, p, r, i * 130 + j * 17 + 5));
       c.restore();
     });
 
@@ -1008,10 +1009,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     d.drawImage(refs.coneCv, 0, 0, w, h);
     d.globalCompositeOperation = 'source-over';
 
-    // 玩家脚下一圈
-    const flickP = 0.92 + Math.sin(t * 7.3) * 0.03 + Math.sin(t * 17.7) * 0.015;
-    cutLight(d, px, py, Math.min(pr.w, pr.h) * 0.6, 0.7 * flickP);
-
+    // 角色周围不再添加额外的圆形补光，只保留上方绘制的红色方向光锥。
     // 门洞：玩家能走过去的门，门框附近透一点冷光
     const myDoors = doorHoles(view).filter(
       (hole) => hole.room === state.playerRoom || hole.other === state.playerRoom,
@@ -1160,16 +1158,6 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     ctx.fillStyle = dir;
     ctx.fillRect(0, 0, w, h);
     ctx.globalCompositeOperation = 'source-over';
-
-    // 玩家脚底的接触阴影：人站在地上，不能像贴纸浮着
-    const ps = Math.min(pr.w, pr.h) * 0.16;
-    const sg = ctx.createRadialGradient(px, py + ps * 0.5, 1, px, py + ps * 0.5, ps * 2.1);
-    sg.addColorStop(0, 'rgba(0,0,0,.5)');
-    sg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = sg;
-    ctx.beginPath();
-    ctx.ellipse(px, py + ps * 0.5, ps * 2.1, ps * 1.1, 0, 0, Math.PI * 2);
-    ctx.fill();
 
     // 不再把尘埃粒子贴在玩家周围；保持人物标记干净，空气层由柔和雾气承担。
 

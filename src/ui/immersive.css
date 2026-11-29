@@ -44,6 +44,18 @@ body.immersive-hunt { overflow: hidden; min-height: 100dvh; }
   aspect-ratio: var(--ar, 1.45) !important;
   transform-origin: 0 0;
 }
+/* Camera zoom enlarges the room itself, but character portraits and room labels stay at readable screen size. */
+#app.immersive-game .floorplan .player-marker,
+#app.immersive-game .floorplan > .room .room-head,
+#app.immersive-game .floorplan > .room .room-desc,
+#app.immersive-game .floorplan > .room .room-features,
+#app.immersive-game .floorplan > .room .room-people,
+#app.immersive-game .floorplan > .room .room-shadows,
+#app.immersive-game .floorplan > .room .room-unknown,
+#app.immersive-game .floorplan > .room .room-actions {
+  scale: calc(1 / var(--camera-zoom, 1));
+  transform-origin: top left;
+}
 /* Room elements are interaction / information overlays, not painted room cards.
    Floors, wall contours and room darkness are drawn once by the world renderer. */
 #app.immersive-game .floorplan > .room,
@@ -663,7 +675,7 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   border: 0;
   background: transparent;
   box-shadow: none;
-  filter: drop-shadow(0 8px 12px rgba(0,0,0,.8));
+  filter: none;
 }
 #app.immersive-game .floorplan .player-marker::after {
   content: none;
@@ -683,7 +695,7 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 3px 6px rgba(0,0,0,.9));
+  filter: none;
 }
 #app.immersive-game .floorplan .player-marker > span:not(.killer-face) {
   bottom: -17px;
@@ -4011,25 +4023,72 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   filter: drop-shadow(0 2px 5px #000) drop-shadow(0 0 5px #d9b66c);
 }
 
-/* 房间内方向视野：只作空间提示，实际可见性仍由游戏逻辑判定。 */
-#app.immersive-game .player-marker .player-vision-cone {
-  position: absolute;
-  z-index: 0;
-  left: 50%;
-  top: 50%;
-  width: 170px;
-  height: 170px;
-  border-radius: 50%;
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-  background: conic-gradient(
-    from calc(var(--vision-angle, 180deg) - 55deg),
-    rgba(221, 178, 117, .18) 0deg,
-    rgba(221, 178, 117, .08) 110deg,
-    transparent 110deg 360deg
-  );
-  mask-image: radial-gradient(circle, #000 0 90%, transparent 100%);
-  -webkit-mask-image: radial-gradient(circle, #000 0 90%, transparent 100%);
-}
+/* 方向提示只保留场景 Canvas 中的红色手电光锥；旧黄色扇形已移除。 */
 #app.immersive-game .player-marker .killer-face.marker,
 #app.immersive-game .player-marker > span { position: relative; z-index: 1; }
+
+
+/* 日常幸存者在房间内按短路线行走，位置变化以步行动画过渡。 */
+#app.immersive-game .floorplan .map-person-wrap {
+  transition: left .38s ease, top .38s ease;
+}
+
+/* 桌面端操作提示；手机继续使用原有触控操作，不额外挤占 HUD。 */
+#app.immersive-game:not(.mobile-game-active) .map-viewport .movement-controls-hint {
+  position: absolute;
+  z-index: 55;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 28px);
+  padding: 7px 12px;
+  border: 1px solid rgba(190, 42, 35, .34);
+  border-radius: 5px;
+  background: rgba(8, 7, 7, .78);
+  color: rgba(245, 230, 220, .9);
+  font: 12px/1.3 system-ui, sans-serif;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(5px);
+}
+#app.immersive-game.mobile-game-active .movement-controls-hint { display: none !important; }
+
+
+/* 彻底禁用旧的黄色角色视野扇形；方向只由场景中的红色光锥表现。 */
+#app.immersive-game .player-marker .player-vision-cone,
+#app.immersive-game .player-marker .vision-cone,
+#app.immersive-game .player-marker .flashlight-cone {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  background: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+
+/* 幸存者跨房间时沿门洞经过；克隆标记只负责表现，不参与点击或战斗判定。 */
+#app.immersive-game .floorplan .survivor-transit-marker {
+  position: absolute;
+  z-index: 46;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: left .33s linear, top .33s linear;
+  will-change: left, top;
+}
+#app.immersive-game .floorplan .survivor-transit-marker > .person-chip {
+  pointer-events: none;
+}
+#app.immersive-game .floorplan .survivor-transit-marker.fallback {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(230, 205, 180, .8);
+  border-radius: 50%;
+  background: rgba(22, 17, 16, .94);
+  color: #f3e5d5;
+  font: 700 14px/1 system-ui, sans-serif;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .75);
+}

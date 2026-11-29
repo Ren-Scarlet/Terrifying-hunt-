@@ -53,7 +53,8 @@ import {
 } from './game/engine';
 import { applyAlertEvent } from './game/npc/ai/model';
 import { localPointForPerson, survivorCanSeePlayer } from './game/world/perception';
-import { isRoomPointBlocked, isLocalPointBlocked, isLocalMovementBlocked } from './game/world/roomGeometry';
+import { isRoomPointBlocked, isLocalPointBlocked, isLocalMovementBlocked, isLocalSegmentBlocked, findNearestWalkablePoint } from './game/world/roomGeometry';
+import { advanceSurvivorWorldMovement } from './game/npc/ai/worldWander';
 import { playerIsHidden } from './game/npc/ai/predicates';
 import { applyAchievements } from './game/achievements';
 import type { AchievementDef } from './game/achievements';
@@ -158,7 +159,10 @@ let lastLocalVisionAt = 0;
 let lastStepSoundAt = 0;
 let pendingMapWalk = false;
 let localSpottedIds = new Set<string>();
-let lastSurvivorMotionAt = 0;
+let lastMouseAttackAt = 0;
+type SurvivorRenderLocation = { room: RoomId; point: { x: number; y: number } };
+const lastRenderedSurvivorLocations = new Map<string, SurvivorRenderLocation>();
+let lastRenderedSurvivorGame: GameState | null = null;
 let lastShownExecutionSeq = 0;
 
 const app = document.getElementById('app')!;
@@ -411,31 +415,9 @@ function syncLocalVision(): void {
     if (game.log.length > 80) game.log.length = 80;
   }
 
-  // 高警戒幸存者会在房间内尝试拉开距离；撞上家具时尝试侧向绕开。
+  // 全地图 NPC 自主活动：低警戒时跨房间日常漫游，高警戒时沿门洞逃离。
   const now = Date.now();
-  if (now - lastSurvivorMotionAt > 420) {
-    lastSurvivorMotionAt = now;
-    for (const person of localPeople) {
-      if (person.alert < 40 || person.blockedTurns > 0 || person.hp <= 0) continue;
-      const current = game.survivorLocalPositions?.[person.id] ?? localPointForPerson(game, person);
-      const dx = current.x - (game.playerLocalPosition?.x ?? 50);
-      const dy = current.y - (game.playerLocalPosition?.y ?? 50);
-      const length = Math.hypot(dx, dy) || 1;
-      const away = { x: dx / length, y: dy / length };
-      const side = { x: -away.y, y: away.x };
-      const candidates = [away, { x: away.x + side.x * 0.8, y: away.y + side.y * 0.8 }, { x: away.x - side.x * 0.8, y: away.y - side.y * 0.8 }];
-      const step = person.alert >= 75 ? 3.4 : 2.2;
-      const next = candidates.map((dir) => {
-        const size = Math.hypot(dir.x, dir.y) || 1;
-        return { x: Math.max(8, Math.min(92, current.x + dir.x / size * step)), y: Math.max(8, Math.min(92, current.y + dir.y / size * step)), dir };
-      }).find((point) => !isLocalPointBlocked(person.room, { x: point.x, y: point.y }, 1.2));
-      if (next) {
-        game.survivorLocalPositions![person.id] = { x: next.x, y: next.y };
-        game.survivorFacing![person.id] = { x: next.dir.x, y: next.dir.y };
-        person.activity = '在房间内躲避并拉开距离';
-      }
-    }
-  }
+  const crossedRooms = advanceSurvivorWorldMovement(game, now);
 
   // 同屋人物图标严格服从玩家视野锥；被遮挡/转到身后时不会继续显示。
   app.querySelectorAll<HTMLElement>('.room.current .map-person-wrap').forEach((wrap) => {
@@ -449,7 +431,15 @@ function syncLocalVision(): void {
     }
     chip.hidden = !person || !isPersonVisible(game!, person);
   });
+  // NPC 到达门洞并换房后重绘一次，让已有的门洞过场动画接管，而不是瞬移。
+  if (crossedRooms) render();
 }
+
+// NPC 世界移动与视野同步分离节流；路径推进由 worldWander 模块独立控制。
+window.setInterval(() => {
+  if (!game || !inGame() || game.phase !== 'playing') return;
+  syncLocalVision();
+}, 180);
 
 function setLocalPlayerPosition(x: number, y: number, now: number): void {
   if (!game) return;
@@ -508,9 +498,10 @@ function tryCrossRoomAtEdge(key: string, x: number, y: number): boolean {
     x: (door.left - nextRect.left) / nextRect.width * 100,
     y: (door.top - nextRect.top) / nextRect.height * 100,
   };
-  game.playerLocalPosition = door.orientation === 'vertical'
+  const doorwayEntry = door.orientation === 'vertical'
     ? { x: key === 'a' ? 92 : 8, y: Math.max(8, Math.min(92, nextDoorLocal.y)) }
     : { x: Math.max(8, Math.min(92, nextDoorLocal.x)), y: key === 'w' ? 92 : 8 };
+  game.playerLocalPosition = findNearestWalkablePoint(nextRoom, doorwayEntry, 2.8);
   noteRoomEntry(previousRoom);
   pendingMapWalk = true;
   playStep();
@@ -533,7 +524,7 @@ function movementFrame(now: number): void {
   if (length > 0) {
     dx /= length;
     dy /= length;
-    game.playerFacing = { x: dx, y: dy };
+    // 移动方向与瞄准方向分离：WASD 不再抢写鼠标控制的朝向。
     const position = game.playerLocalPosition ?? (game.playerLocalPosition = { x: 50, y: 50 });
     const speed = 27;
     const rawX = position.x + dx * speed * dt;
@@ -541,17 +532,39 @@ function movementFrame(now: number): void {
     const edgeKey = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'a' : 'd') : (dy < 0 ? 'w' : 's');
     if ((rawX < 8 || rawX > 92 || rawY < 8 || rawY > 92)
       && tryCrossRoomAtEdge(edgeKey, rawX, rawY)) {
-      clearHeldMovement();
+      // 穿门不打断当前按键：角色在新房间门内侧继续沿原方向走，避免每过一扇门都要重新按键。
+      heldMoveLastAt = now;
+      if (heldMoveKeys.size > 0) heldMoveFrame = window.requestAnimationFrame(movementFrame);
       return;
     }
     let nextX = Math.max(8, Math.min(92, rawX));
     let nextY = Math.max(8, Math.min(92, rawY));
     if (isLocalMovementBlocked(game.playerRoom, position, { x: nextX, y: nextY })) {
-      const xOnly = { x: nextX, y: position.y };
-      const yOnly = { x: position.x, y: nextY };
-      if (!isLocalMovementBlocked(game.playerRoom, position, xOnly)) nextY = position.y;
-      else if (!isLocalMovementBlocked(game.playerRoom, position, yOnly)) nextX = position.x;
-      else { nextX = position.x; nextY = position.y; }
+      const slideDistance = speed * dt;
+      const xOnly = { x: Math.max(8, Math.min(92, position.x + Math.sign(dx) * slideDistance)), y: position.y };
+      const yOnly = { x: position.x, y: Math.max(8, Math.min(92, position.y + Math.sign(dy) * slideDistance)) };
+      const xBlocked = !isLocalMovementBlocked(game.playerRoom, position, xOnly);
+      const yBlocked = !isLocalMovementBlocked(game.playerRoom, position, yOnly);
+      if (xBlocked && !yBlocked) {
+        // 碰到家具侧面时沿墙滑行，保持完整切向速度，不再因对角分量被削掉而显得减速。
+        nextX = xOnly.x;
+        nextY = position.y;
+      } else if (yBlocked && !xBlocked) {
+        nextX = position.x;
+        nextY = yOnly.y;
+      } else if (xBlocked && yBlocked) {
+        // 斜向擦过家具角时选择主要移动轴，避免两轴都被判定为阻挡而原地发黏。
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          nextX = xOnly.x;
+          nextY = position.y;
+        } else {
+          nextX = position.x;
+          nextY = yOnly.y;
+        }
+      } else {
+        nextX = position.x;
+        nextY = position.y;
+      }
     }
     if (Math.abs(nextX - position.x) + Math.abs(nextY - position.y) > 0.001) {
       setLocalPlayerPosition(nextX, nextY, now);
@@ -568,14 +581,131 @@ function startHeldMovement(): void {
   heldMoveFrame = window.requestAnimationFrame(movementFrame);
 }
 
+function snapshotSurvivorRenderLocations(): void {
+  if (!game) {
+    lastRenderedSurvivorLocations.clear();
+    lastRenderedSurvivorGame = null;
+    return;
+  }
+  if (lastRenderedSurvivorGame !== game) {
+    lastRenderedSurvivorLocations.clear();
+    lastRenderedSurvivorGame = game;
+  }
+  lastRenderedSurvivorLocations.clear();
+  for (const person of game.people) {
+    if (person.role === 'police' || person.hp <= 0 || person.hidden) continue;
+    const point = game.survivorLocalPositions?.[person.id] ?? localPointForPerson(game, person);
+    lastRenderedSurvivorLocations.set(person.id, { room: person.room, point: { ...point } });
+  }
+}
+
+function animateSurvivorRoomChanges(
+  floorplan: HTMLElement,
+  oldChips: Map<string, HTMLElement>,
+): void {
+  if (!game) return;
+  for (const person of game.people) {
+    if (person.role === 'police' || person.hp <= 0 || person.hidden) continue;
+    const previous = lastRenderedSurvivorLocations.get(person.id);
+    if (!previous || previous.room === person.room) continue;
+    const door = doorMarkerPosition(previous.room, person.room);
+    if (!door) continue;
+
+    const fromRect = ROOM_MAP[previous.room].rect;
+    const toRect = ROOM_MAP[person.room].rect;
+    const toCenterX = toRect.left + toRect.width / 2;
+    const toCenterY = toRect.top + toRect.height / 2;
+    const fromCenterX = fromRect.left + fromRect.width / 2;
+    const fromCenterY = fromRect.top + fromRect.height / 2;
+    const entry = door.orientation === 'vertical'
+      ? {
+          x: toCenterX < fromCenterX ? 92 : 8,
+          y: Math.max(8, Math.min(92, (door.top - toRect.top) / toRect.height * 100)),
+        }
+      : {
+          x: Math.max(8, Math.min(92, (door.left - toRect.left) / toRect.width * 100)),
+          y: toCenterY < fromCenterY ? 92 : 8,
+        };
+    const safeEntry = findNearestWalkablePoint(person.room, entry, 1.3);
+    game.survivorLocalPositions ??= {};
+    game.survivorLocalPositions[person.id] = safeEntry;
+
+    const from = {
+      x: fromRect.left + fromRect.width * previous.point.x / 100,
+      y: fromRect.top + fromRect.height * previous.point.y / 100,
+    };
+    const to = {
+      x: toRect.left + toRect.width * safeEntry.x / 100,
+      y: toRect.top + toRect.height * safeEntry.y / 100,
+    };
+
+    const chip = oldChips.get(person.id)?.cloneNode(true) as HTMLElement | undefined;
+    const marker = document.createElement('div');
+    marker.className = 'survivor-transit-marker';
+    if (chip) {
+      chip.hidden = false;
+      chip.style.visibility = 'visible';
+      chip.removeAttribute('data-person-id');
+      chip.removeAttribute('data-action');
+      chip.querySelectorAll('[data-action]').forEach((node) => node.remove());
+      chip.style.position = 'relative';
+      chip.style.left = 'auto';
+      chip.style.top = 'auto';
+      chip.style.margin = '0';
+      chip.style.pointerEvents = 'none';
+      marker.appendChild(chip);
+    } else {
+      marker.classList.add('fallback');
+      marker.textContent = person.name.slice(0, 1);
+    }
+
+    const destinationChip = Array.from(floorplan.querySelectorAll<HTMLElement>('.person-chip[data-person-id]'))
+      .find((node) => node.dataset.personId === person.id);
+    const destinationWrap = destinationChip?.closest<HTMLElement>('.map-person-wrap');
+    if (destinationWrap) {
+      destinationWrap.style.left = `clamp(34px, ${safeEntry.x.toFixed(1)}%, calc(100% - 34px))`;
+      destinationWrap.style.top = `clamp(34px, ${safeEntry.y.toFixed(1)}%, calc(100% - 34px))`;
+    }
+    if (destinationChip) destinationChip.style.visibility = 'hidden';
+
+    marker.style.left = `${from.x}%`;
+    marker.style.top = `${from.y}%`;
+    floorplan.appendChild(marker);
+    window.requestAnimationFrame(() => {
+      marker.style.left = `${door.left}%`;
+      marker.style.top = `${door.top}%`;
+    });
+    window.setTimeout(() => {
+      marker.style.left = `${to.x}%`;
+      marker.style.top = `${to.y}%`;
+    }, 330);
+    window.setTimeout(() => {
+      marker.remove();
+      if (destinationChip?.isConnected) destinationChip.style.visibility = '';
+    }, 680);
+  }
+}
+
 function renderMarkupPreservingMap(html: string): void {
+  if (lastRenderedSurvivorGame !== game) {
+    lastRenderedSurvivorLocations.clear();
+    lastRenderedSurvivorGame = game;
+  }
   const previousViewport = app.querySelector<HTMLElement>('.map-viewport');
   const previousFloorplan = previousViewport?.querySelector<HTMLElement>('.floorplan') ?? null;
   const previousCanvas = previousFloorplan?.querySelector<HTMLCanvasElement>('.floorplan-canvas') ?? null;
+  const oldChips = new Map<string, HTMLElement>();
+  previousFloorplan?.querySelectorAll<HTMLElement>('.person-chip[data-person-id]').forEach((chip) => {
+    const id = chip.dataset.personId;
+    if (id) oldChips.set(id, chip.cloneNode(true) as HTMLElement);
+  });
 
   app.innerHTML = html;
 
-  if (!previousViewport || !previousFloorplan || !previousCanvas) return;
+  if (!previousViewport || !previousFloorplan || !previousCanvas) {
+    snapshotSurvivorRenderLocations();
+    return;
+  }
   const nextViewport = app.querySelector<HTMLElement>('.map-viewport');
   const nextFloorplan = nextViewport?.querySelector<HTMLElement>('.floorplan');
   if (!nextViewport || !nextFloorplan) return;
@@ -597,6 +727,10 @@ function renderMarkupPreservingMap(html: string): void {
   previousViewport.className = nextViewport.className;
   previousViewport.replaceChildren(previousFloorplan, ...freshViewportNodes);
   nextViewport.replaceWith(previousViewport);
+
+  // NPC 跨房间时沿“旧位置 → 门洞 → 新房间门内”分段移动，不再在房间切换时瞬间跳点。
+  animateSurvivorRoomChanges(previousFloorplan, oldChips);
+  snapshotSurvivorRenderLocations();
 }
 
 
@@ -648,6 +782,28 @@ function cycleDisplaySetting(key: keyof DisplaySettings): void {
     // 私密浏览模式或存储空间受限时，仍保留本次页面会话的设置。
   }
   render();
+}
+
+function syncKeyboardHints(): void {
+  if (!game) return;
+  const viewport = app.querySelector<HTMLElement>('.map-viewport');
+  if (viewport) {
+    let hint = viewport.querySelector<HTMLElement>('.movement-controls-hint');
+    if (!hint) {
+      hint = document.createElement('div');
+      hint.className = 'movement-controls-hint';
+      hint.setAttribute('aria-label', '操作提示');
+      viewport.appendChild(hint);
+    }
+    hint.textContent = 'WASD 移动 · 鼠标瞄准 / 左键攻击 · 1–5 打出手牌';
+  }
+  app.querySelectorAll<HTMLElement>('[data-action="play"][data-uid]').forEach((button) => {
+    const index = game!.hand.findIndex((card) => card.uid === button.dataset.uid);
+    if (index >= 0 && index < 5) {
+      button.dataset.baseTitle ??= button.title || '打出这张牌';
+      button.title = `快捷键 ${index + 1} · ${button.dataset.baseTitle}`;
+    }
+  });
 }
 
 function render(): void {
@@ -745,6 +901,7 @@ function render(): void {
   if (immersiveActive) {
     syncImmersiveCamera(app);
     syncLocalVision();
+    syncKeyboardHints();
   }
   syncHuntAlerts();
 }
@@ -1976,8 +2133,65 @@ app.addEventListener('pointermove', (event: PointerEvent) => {
   }
 });
 
-// 触屏/鼠标点击当前房间空地即可走到该位置；不改变手机端既有布局。
+// 桌面端：鼠标朝向即攻击方向，左键挥刀；触屏仍保留点地移动。
+app.addEventListener('pointerdown', (event: PointerEvent) => {
+  if (event.pointerType !== 'mouse' || event.button !== 0 || !game || !inGame() || game.phase !== 'playing') return;
+  const targetElement = event.target as HTMLElement;
+  if (targetElement.closest('[data-action], button, a, input, .map-person-wrap, .room-feature, .map-door-marker')) return;
+  const room = targetElement.closest<HTMLElement>('.room.current');
+  if (!room) return;
+  lastMouseAttackAt = performance.now();
+  const rect = room.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const aim = {
+    x: (event.clientX - rect.left) / rect.width * 100,
+    y: (event.clientY - rect.top) / rect.height * 100,
+  };
+  const origin = game.playerLocalPosition ?? { x: 50, y: 50 };
+  const dx = aim.x - origin.x;
+  const dy = aim.y - origin.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 1) return;
+  game.playerFacing = { x: dx / length, y: dy / length };
+  const marker = app.querySelector<HTMLElement>('.player-marker');
+  if (marker) marker.style.setProperty('--vision-angle', `${(Math.atan2(dy, dx) * 180 / Math.PI + 90).toFixed(1)}deg`);
+  scene?.update(game);
+
+  const candidates = game.people
+    .filter((person) => person.room === game!.playerRoom && person.role !== 'police' && person.hp > 0 && !person.hidden)
+    .map((person) => {
+      const point = localPointForPerson(game!, person);
+      const tx = point.x - origin.x;
+      const ty = point.y - origin.y;
+      const distance = Math.hypot(tx, ty);
+      const facingDot = distance > 0 ? (tx * game!.playerFacing.x + ty * game!.playerFacing.y) / distance : 1;
+      return { person, point, distance, facingDot };
+    })
+    .filter((entry) => entry.distance <= 24 && entry.facingDot >= Math.cos(Math.PI * 0.34)
+      && !isLocalSegmentBlocked(game!.playerRoom, origin, entry.point))
+    .sort((a, b) => a.distance - b.distance);
+  const selected = candidates[0]?.person;
+  if (!selected) return;
+
+  const ghosts = captureAttackGhosts();
+  const hpBefore = selected.hp;
+  const killsBefore = game.kills;
+  const hit = attack(game, selected.id);
+  playKillerAttackSound(game);
+  if (hit) {
+    pendingMapAttackTarget = selected.id;
+    pendingMapAttackGhost = ghosts.get(selected.id) ?? null;
+    if (selected.hp < hpBefore) playSurvivorHit(SURVIVOR_MAP[selected.id]?.gender ?? 'male');
+  }
+  if (game.kills > killsBefore) playSurvivorDeath(SURVIVOR_MAP[selected.id]?.gender ?? 'male');
+  lastLogHead = game.log[0] ?? '';
+  afterAction();
+  event.preventDefault();
+});
+
+// 触屏点击当前房间空地仍可移动；桌面鼠标左键已由上面的定向攻击接管。
 app.addEventListener('click', (event) => {
+  if (performance.now() - lastMouseAttackAt < 500) return;
   if (!game || !inGame() || game.phase !== 'playing') return;
   if ((event.target as HTMLElement).closest('[data-action]')) return;
   if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting || game.hand.length > 6) return;
@@ -2055,6 +2269,18 @@ window.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement | null;
   if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
   const key = event.key.toLowerCase();
+  if (/^[1-5]$/.test(key)) {
+    if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting) return;
+    const card = game.hand[Number(key) - 1];
+    if (!card) return;
+    const button = Array.from(app.querySelectorAll<HTMLButtonElement>('[data-action="play"][data-uid]'))
+      .find((candidate) => candidate.dataset.uid === card.uid);
+    if (button && !button.disabled) {
+      event.preventDefault();
+      button.click();
+    }
+    return;
+  }
   if (!['w', 'a', 's', 'd'].includes(key)) return;
   if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting) return;
   event.preventDefault();
