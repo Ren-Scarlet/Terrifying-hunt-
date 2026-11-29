@@ -506,9 +506,9 @@ function forwardRoom(state: GameState): RoomId | null {
  * 其他相邻房间只显示轮廓，不会白送人物位置。
  */
 export function isRoomVisible(state: GameState, room: RoomId): boolean {
-  // 玩家只能看见当前房间与朝向前方的相邻房间；刚离开的房间不再保留在视野中。
-  // watchedRoom 仅供能力/追踪逻辑记录，不代表玩家仍能看见身后。
-  if (room === state.playerRoom || room === forwardRoom(state)) return true;
+  // 沉浸视野只显示玩家所在的单独房间；相邻房间也必须走到门口/进入后才能看清。
+  // 侦查、气场等主动能力仍可短暂揭示指定房间；全局地图视角不改变战斗视野规则。
+  if (room === state.playerRoom) return true;
   return (state.scouted[room] ?? 0) > 0;
 }
 
