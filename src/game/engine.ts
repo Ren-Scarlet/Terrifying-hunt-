@@ -16,7 +16,6 @@ import { ESCAPE_ROOMS, BASE_AP, SABOTAGE_COST, POSSESS_TURNS, SURVIVOR_MAX_HP, S
 import { drawCards } from './deck';
 import { executeOps } from './effects/runtime';
 import { createGame } from './setup';
-import { playerCanSeePerson } from './world/perception';
 export { drawCards } from './deck';
 export { createGame } from './setup';
 export { BASE_AP, SABOTAGE_COST, POSSESS_TURNS, SURVIVOR_MAX_HP, SURVIVOR_INJURED_HP, BLEEDOUT_TURNS, ALARM_MAX, HAND_LIMIT, FRENZY_THRESHOLD, FRENZY_AP_BONUS, SEARCH_COST, LOOK_COST, ATTACK_COST, PANIC_HOPS_ON_HIT, QTE_EXECUTION_THRESHOLD, QTE_PERFECT_BONUS } from './constants';
@@ -506,9 +505,9 @@ function forwardRoom(state: GameState): RoomId | null {
  * 其他相邻房间只显示轮廓，不会白送人物位置。
  */
 export function isRoomVisible(state: GameState, room: RoomId): boolean {
-  // 沉浸视野只显示玩家所在的单独房间；相邻房间也必须走到门口/进入后才能看清。
-  // 侦查、气场等主动能力仍可短暂揭示指定房间；全局地图视角不改变战斗视野规则。
-  if (room === state.playerRoom) return true;
+  // 玩家只能看见当前房间与朝向前方的相邻房间；刚离开的房间不再保留在视野中。
+  // watchedRoom 仅供能力/追踪逻辑记录，不代表玩家仍能看见身后。
+  if (room === state.playerRoom || room === forwardRoom(state)) return true;
   return (state.scouted[room] ?? 0) > 0;
 }
 
@@ -521,8 +520,7 @@ export function isRoomExplored(state: GameState, room: RoomId): boolean {
 export function isPersonVisible(state: GameState, person: Person): boolean {
   if (person.hidden) return person.trackedTurns > 0;
   if (person.trackedTurns > 0) return true;
-  if (!isRoomVisible(state, person.room)) return false;
-  return playerCanSeePerson(state, person);
+  return isRoomVisible(state, person.room);
 }
 
 /** 玩家"知道"的人：至少见过一次 */
@@ -937,9 +935,9 @@ function survivorsActOnce(state: GameState, actorId: string): void {
     const from = p.room;
     if (p.room === state.playerRoom) { if (p.alert >= 40) fleeAway(state, p); }
     else if (p.alert >= 40) actOnInstinct(state, p);
-    else {
-      // 被打断时，未发现危险的幸存者继续留在当前房间，不做随机跨房移动。
-      p.activity = '被动静打断，停下手里的事观察四周';
+    else if (random() < 0.35) {
+      const options = ROOM_MAP[p.room].neighbors.filter((room) => room !== state.playerRoom && !isLocked(state, room));
+      if (options.length) { const next = randomOf(options); p.room = next; p.activity = `趁你等待时移动到${roomName(next)}`; }
     }
     if (p.room !== from) p.movesThisTurn += 1;
   }
@@ -1116,11 +1114,7 @@ export function rollD6Check(state: GameState, label: string, successOn = 4): boo
 export function breakBarricade(state: GameState, room: RoomId): boolean { return aiBreakBarricade(aiHost, state, room); }
 export function breakDoor(state: GameState, room: RoomId): boolean { return aiBreakDoor(aiHost, state, room); }
 export function waitAction(state: GameState): boolean { return aiWaitAction(aiHost, state); }
-export function movePlayer(state: GameState, room: RoomId): boolean {
-  const moved = aiMovePlayer(aiHost, state, room);
-  if (moved) state.playerLocalPosition = { x: 50, y: 50 };
-  return moved;
-}
+export function movePlayer(state: GameState, room: RoomId): boolean { return aiMovePlayer(aiHost, state, room); }
 export function lookAround(state: GameState): boolean { return aiLookAround(aiHost, state); }
 export function cancelLookSelection(state: GameState): boolean { return aiCancelLookSelection(aiHost, state); }
 export function lookAtRoom(state: GameState, room: RoomId): boolean { return aiLookAtRoom(aiHost, state, room); }
@@ -1366,7 +1360,8 @@ export function powerBlockReason(state: GameState, powerId: string): string { re
 export function beginGhostfaceNightfall(state: GameState): string | null {
   if (state.killer !== '鬼面' || state.energy < 1 || state.ghostfaceLockTurn === state.turn) return null;
   const targets = state.people.filter((person) =>
-    person.role !== 'police' && person.hp > 0 && !person.hidden && isRoomVisible(state, person.room) && playerCanSeePerson(state, person),
+    person.role !== 'police' && person.hp > 0 && !person.hidden &&
+    (person.room === state.playerRoom || ROOM_MAP[state.playerRoom].neighbors.includes(person.room)),
   );
   const target = targets.sort((a, b) => (b.watchValue ?? 0) - (a.watchValue ?? 0))[0];
   if (!target) return null;

@@ -4,11 +4,11 @@ import type { Room, RoomId } from './types';
 /**
  * 房间没有固定的位置。
  *
- * 室内地图每局用 BSP 生成一栋连通建筑；兰普金则生成四栋住宅与一条主路。
- * 室内房间数固定为 16，兰普金为 21 个空间节点；每局随机调整房间位置与邻接关系。
+ * 每开一局，`buildLayout()` 会在 8×4 的网格上随机「长出」一块连通的房间区，
+ * 再把房间随机塞进去——所以每一局的户型、走廊长度、后院挂在哪个方向都不一样。
  * 各处的 `ROOM_MAP[x].neighbors` / `rect` 都是开局时才填的，不要在模块加载阶段缓存。
  *
- * 室内猎场压缩为 16 个功能房间；兰普金街改为四栋五室住宅分列主路两侧，共 21 个空间节点；
+ * 每局 23–33 间房（含后院）随机散布在地图网格中，最远的两间要走多步；
  * 生成树只开少量环路，门少、走廊长——想追上一个人得真的绕房子，不是点两下就贴脸。
  */
 const CORE_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
@@ -37,7 +37,7 @@ const CORE_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
   { id: 'balcony', name: '阳台', desc: '栏杆外能看见整条街，也更早看见警灯。' },
 ];
 
-/** 扩展房间资源池：保留旧地图/未来地图可用的 ID，目前不加入基础 16/21 节点模板。 */
+/** 额外房间只在部分对局出现；核心 23 间始终保留，最多随机加入 10 间。 */
 const OPTIONAL_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
   { id: 'pantry', name: '食品储藏间', desc: '罐头和干粮堆到天花板，木架深处传来细碎的碰撞声。' },
   { id: 'servants_quarters', name: '仆人房', desc: '狭窄的单人床与旧制服还留在原处，门锁已经锈住。' },
@@ -89,8 +89,8 @@ export const WEAPON_ROOMS: RoomId[] = ['kitchen', 'garage', 'conservatory'];
 /* ==================================================================== */
 
 /**
- * 室内地图由 16×12 个基础单位组成，但这些单位不再一格对应一间房。
- * BSP 矩形分割会把室内地图切成 16 个不同面积的完整房间：
+ * 地图由 16×12 个基础单位组成，但这些单位不再一格对应一间房。
+ * BSP 矩形分割会把地图切成 23 个不同面积的完整房间：
  * 小房间约 4–6 单位，普通房间约 7–11 单位，大厅/室外区域更大。
  * 房间仍然是单个移动节点，面积只影响地图空间表现，不改变行动点消耗。
  */
@@ -259,104 +259,7 @@ export function doorMarkerPosition(fromId: RoomId, toId: RoomId): DoorMarkerPosi
  */
 export type LayoutStyle = 'tall' | 'wide' | 'branching' | 'compact';
 
-
-const STANDARD_ROOM_IDS: RoomId[] = [
-  'attic', 'nursery', 'bedroom', 'bathroom', 'study', 'dining', 'storage', 'hall',
-  'corridor', 'conservatory', 'kitchen', 'basement', 'laundry', 'garage', 'garden', 'foyer',
-];
-
-const LAMPKIN_HOUSE_ROOM_POOLS: RoomId[][] = [
-  ['attic', 'nursery', 'bedroom', 'bathroom'],
-  ['dining', 'storage', 'corridor', 'kitchen'],
-  ['conservatory', 'basement', 'laundry', 'foyer'],
-  ['library', 'wine', 'guestroom', 'stairwell'],
-];
-
-function resetRoomGeometry(activeIds: RoomId[]): void {
-  ROOMS.splice(0, ROOMS.length, ...activeIds.map((id) => ROOM_MAP[id]));
-  ALL_ROOMS.forEach((room) => {
-    room.x = 0;
-    room.y = 0;
-    room.rect = { left: 0, top: 0, width: 0, height: 0 };
-    room.size = 'medium';
-    room.neighbors = [];
-    room.cell = { left: 0, top: 0, width: 0, height: 0 };
-  });
-}
-
-function buildLampkinStreetLayout(): string {
-  GRID_COLS = 14;
-  GRID_ROWS = 13;
-  // 四栋住宅分布在主路两侧，每栋五个房间；每局随机调整房间内部位置。
-  const fills = LAMPKIN_HOUSE_ROOM_POOLS.map((pool) => shuffle(pool));
-  const houses: Array<{ grid: Array<Array<RoomId | null>>; left: number; top: number }> = [
-    {
-      left: 4.1, top: 4.4,
-      grid: [[fills[0][0], fills[0][1]], [fills[0][2], 'hall'], [fills[0][3], null]],
-    },
-    {
-      left: 4.1, top: 53.1,
-      grid: [[fills[1][0], fills[1][1]], [fills[1][2], 'study'], [fills[1][3], null]],
-    },
-    {
-      left: 60.1, top: 4.4,
-      grid: [[null, fills[2][0]], ['garage', fills[2][1]], [fills[2][2], fills[2][3]]],
-    },
-    {
-      left: 60.1, top: 53.1,
-      grid: [[null, fills[3][0]], ['workshop', fills[3][1]], [fills[3][2], fills[3][3]]],
-    },
-  ];
-  const activeIds: RoomId[] = [...houses.flatMap((house) => house.grid.flat().filter((id): id is RoomId => id !== null)), 'garden'];
-  resetRoomGeometry(activeIds);
-
-  const placeHouse = (grid: Array<Array<RoomId | null>>, left: number, top: number): void => {
-    const roomWidth = 17.7;
-    const roomHeight = 13.4;
-    const gapX = 1.1;
-    const gapY = 1.1;
-    grid.forEach((row, rowIndex) => row.forEach((id, colIndex) => {
-      if (!id) return;
-      const room = ROOM_MAP[id];
-      const x = left + colIndex * (roomWidth + gapX);
-      const y = top + rowIndex * (roomHeight + gapY);
-      room.rect = { left: x, top: y, width: roomWidth, height: roomHeight };
-      room.x = Math.round(x);
-      room.y = Math.round(y);
-      room.cell = { left: colIndex, top: rowIndex, width: 1, height: 1 };
-      room.size = 'medium';
-      const neighbors: RoomId[] = [];
-      const leftId = row[colIndex - 1];
-      const rightId = row[colIndex + 1];
-      const topId = grid[rowIndex - 1]?.[colIndex];
-      const bottomId = grid[rowIndex + 1]?.[colIndex];
-      if (leftId) neighbors.push(leftId);
-      if (rightId) neighbors.push(rightId);
-      if (topId) neighbors.push(topId);
-      if (bottomId) neighbors.push(bottomId);
-      room.neighbors = neighbors;
-    }));
-  };
-
-  for (const house of houses) placeHouse(house.grid, house.left, house.top);
-
-  // 中央主路连接四栋住宅的门廊；住宅内部仍各自保持独立的五房拓扑。
-  const street = ROOM_MAP.garden;
-  street.name = '哈登菲尔德街道';
-  street.desc = '一条安静的住宅大马路贯穿街区，四栋独立住宅分布在道路两侧，门廊摆着南瓜灯，远处偶尔传来汽车驶过的声音。';
-  street.rect = { left: 44.0, top: 4.0, width: 12.0, height: 92.0 };
-  street.x = 44;
-  street.y = 4;
-  street.cell = { left: 9, top: 0, width: 2, height: 11 };
-  street.size = 'open';
-  street.neighbors = ['hall', 'study', 'garage', 'workshop'];
-  for (const entrance of street.neighbors) ROOM_MAP[entrance].neighbors.push('garden');
-
-  return ROOMS.map((room) => `${room.name}(${room.x},${room.y},${room.size})`).join(' ');
-}
-
-export function buildLayout(style: LayoutStyle = 'wide', mapId?: string): string {
-  if (mapId === 'lampkin') return buildLampkinStreetLayout();
+export function buildLayout(style: LayoutStyle = 'wide'): string {
   // 地图主题不仅改房间名称，也改变画布比例和门网密度。
   const dimensions: Record<LayoutStyle, [number, number]> = {
     tall: [13, 18],
@@ -366,8 +269,18 @@ export function buildLayout(style: LayoutStyle = 'wide', mapId?: string): string
   };
   [GRID_COLS, GRID_ROWS] = dimensions[style];
 
-  // 室内猎场统一缩减到 16 个功能房间；空间更大，房间关系仍由 BSP 随机生成。
-  resetRoomGeometry(STANDARD_ROOM_IDS);
+  // 每局保留全部核心房间，再随机抽取 0–10 间附加房间，形成 23–33 间的地图。
+  const extraCount = Math.floor(random() * (OPTIONAL_BLUEPRINTS.length + 1));
+  const activeBlueprints = [...CORE_BLUEPRINTS, ...shuffle(OPTIONAL_BLUEPRINTS).slice(0, extraCount)];
+  ROOMS.splice(0, ROOMS.length, ...activeBlueprints.map((blueprint) => ROOM_MAP[blueprint.id]));
+  // 先重置所有房间的几何与门网。未进入本局的房间仍保留稳定 ID，但不参与地图循环。
+  ALL_ROOMS.forEach((room) => {
+    room.x = 0;
+    room.y = 0;
+    room.rect = { left: 0, top: 0, width: 0, height: 0 };
+    room.size = 'medium';
+    room.neighbors = [];
+  });
 
   const regions: Region[] = [
     { left: 0, top: 0, width: GRID_COLS, height: GRID_ROWS },

@@ -18,7 +18,7 @@ let root: HTMLElement | null = null;
 let mapElement: HTMLElement | null = null;
 let viewportElement: HTMLElement | null = null;
 let wheelBoundViewport: HTMLElement | null = null;
-let zoom = 2.25;
+let zoom = 1.18;
 let mode: CameraMode = 'smooth';
 let globalView = false;
 let following = true;
@@ -26,7 +26,7 @@ let panX = 0;
 let panY = 0;
 let cameraX = 0;
 let cameraY = 0;
-let cameraZoom = 2.25;
+let cameraZoom = 1.18;
 let mapWidth = 0;
 let mapHeight = 0;
 let viewportWidth = 0;
@@ -38,8 +38,8 @@ let heldPanFrame = 0;
 let heldPanLastTime = 0;
 const heldPanKeys = new Set<string>();
 let animationStart = 0;
-let animationFrom = { x: 0, y: 0, zoom: 2.25 };
-let animationTo = { x: 0, y: 0, zoom: 2.25 };
+let animationFrom = { x: 0, y: 0, zoom: 1.18 };
+let animationTo = { x: 0, y: 0, zoom: 1.18 };
 let hasCamera = false;
 let taskDrawerOpen = false;
 let activityLogOpen = false;
@@ -48,8 +48,6 @@ let hudHidden = false;
 let handOpen = true;
 /** 手机端只在首次进入对局时套用「跟随 + 放大」视角，之后交给玩家用顶部按钮切换。 */
 let mobileCameraReady = false;
-
-export function isGlobalMapView(): boolean { return globalView; }
 let intelPanelPosition: { left: number; top: number } | null = null;
 
 function bindIntelPanelDrag(): void {
@@ -231,7 +229,6 @@ function updateCamera(animate = true): void {
 
 function updateCameraControls(): void {
   if (!root) return;
-  viewportElement?.classList.toggle('global-map-view', globalView);
   const readout = root.querySelector<HTMLElement>('[data-camera-zoom]');
   if (readout) readout.textContent = globalView ? '全局' : `${Math.round(zoom * 100)}%`;
   root.querySelectorAll<HTMLElement>('[data-camera-mode]').forEach((button) => {
@@ -242,18 +239,6 @@ function updateCameraControls(): void {
 
 export function syncImmersiveCamera(nextRoot: HTMLElement): void {
   root = nextRoot;
-  // 地图上的装饰/互动标记不是地面：点击它们不能穿透到房间点击移动层。
-  if (root.dataset.mapInputGuardsBound !== 'true') {
-    root.dataset.mapInputGuardsBound = 'true';
-    root.addEventListener('click', (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (!target || target.closest('[data-action]')) return;
-      if (target.closest('.room-feature, .room-features, .feature-anchor, .totem-anchor, .map-person-wrap, .person-chip, .map-door-marker, .global-tv, .room-people')) {
-        event.stopPropagation();
-      }
-    }, true);
-
-  }
   viewportElement = root.querySelector<HTMLElement>('.map-viewport');
   mapElement = root.querySelector<HTMLElement>('.floorplan');
   const marker = root.querySelector<HTMLElement>('.player-marker');
@@ -333,7 +318,7 @@ function pan(dx: number, dy: number): void {
 
 function setZoom(next: number, anchorX?: number, anchorY?: number): void {
   const oldZoom = zoom;
-  const nextZoom = clamp(next, 0.55, 3.5);
+  const nextZoom = clamp(next, 0.55, 2.15);
   if (following) {
     zoom = nextZoom;
   } else {
@@ -349,19 +334,6 @@ function setZoom(next: number, anchorX?: number, anchorY?: number): void {
     globalView = false;
     updateCamera(true);
   }
-}
-
-/** 连续移动时只更新玩家锚点与跟随镜头，不重测布局，也不重启动画。 */
-export function syncImmersivePlayerPosition(): void {
-  if (!root || !mapElement) return;
-  const marker = mapElement.querySelector<HTMLElement>('.player-marker');
-  if (!marker) return;
-  const point = readPlayerPoint(mapElement, marker);
-  playerX = point.x;
-  playerY = point.y;
-  // 连续移动每帧只写合成层 transform；不重复查询/更新 HUD 控件。
-  const target = cameraTarget();
-  setCameraTransform(target.x, target.y, target.zoom);
 }
 
 export function openIntelDrawer(): void {
@@ -383,7 +355,7 @@ export function handleImmersiveAction(action: string | undefined): boolean {
   if (action === 'camera-follow') {
     globalView = false;
     following = true;
-    zoom = isMobileLayout() ? MOBILE_FOLLOW_ZOOM : 2.25;
+    zoom = isMobileLayout() ? MOBILE_FOLLOW_ZOOM : 1.18;
     panX = 0;
     panY = 0;
     updateCamera(true);
@@ -484,6 +456,10 @@ export function installImmersiveKeys(): void {
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
+    if (/^[1-4]$/.test(key) && !event.repeat) {
+      const ability = root?.querySelectorAll<HTMLButtonElement>('.killer-power-grid .btn.power')[Number(key) - 1];
+      if (ability && !ability.disabled) { event.preventDefault(); ability.click(); }
+    }
     if (key === '+' || key === '=') { event.preventDefault(); setZoom(zoom + 0.12); }
     else if (key === '-') { event.preventDefault(); setZoom(zoom - 0.12); }
     else if (key === '0') { event.preventDefault(); handleImmersiveAction('camera-global'); }

@@ -1,12 +1,14 @@
-# 正式站、/preview/ 与 /mobile-preview/ 共用 Pages 部署。
-# feature/formal-room-movement-vision-powers 或 smooth-mouse-aimed-movement 推送时，仅将该正式源码分支发布到现有 /preview/ 路径；根目录仍固定来自 main。
-# 合并到 main 后，根目录与 /preview/ 都自动切回正式 main 源码。
+# 正式站、原有 /preview/ 与独立 /mobile-preview/ 共用 Pages 部署。
+# 正式部署时：根目录和 /preview/ 来自 main；/mobile-preview/ 固定来自手机重构分支。
+# PR 只构建检查，不尝试部署 Pages，避免 Pages 拒绝 PR 环境。
 
 name: Build and deploy GitHub Pages
 
 on:
   push:
-    branches: [main, feature/formal-room-movement-vision-powers, fix/smooth-mouse-aimed-movement]
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -31,13 +33,6 @@ jobs:
           ref: feature/mobile-ui-standalone
           path: mobile-source
 
-      - name: Checkout formal integration preview source
-        if: github.ref == 'refs/heads/fix/smooth-mouse-aimed-movement'
-        uses: actions/checkout@v4
-        with:
-          ref: fix/smooth-mouse-aimed-movement
-          path: formal-source
-
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -45,7 +40,6 @@ jobs:
           cache-dependency-path: |
             production/package-lock.json
             mobile-source/package-lock.json
-            formal-source/package-lock.json
 
       - name: Install and validate production source
         run: |
@@ -62,22 +56,11 @@ jobs:
           npm run check --prefix mobile-source
           npm run build --prefix mobile-source
 
-      - name: Install and validate formal integration preview
-        if: github.ref == 'refs/heads/fix/smooth-mouse-aimed-movement'
-        run: |
-          npm ci --prefix formal-source
-          npm run check --prefix formal-source
-          npm run build --prefix formal-source
-
       - name: Assemble isolated site paths
         run: |
           mkdir -p dist/preview dist/mobile-preview
           cp -a production/dist/. dist/
-          if [ -d formal-source/dist ]; then
-            cp -a formal-source/dist/. dist/preview/
-          else
-            cp -a production/dist/. dist/preview/
-          fi
+          cp -a production/dist/. dist/preview/
           if [ -d mobile-source/dist ]; then
             cp -a mobile-source/dist/. dist/mobile-preview/
           else
@@ -92,7 +75,7 @@ jobs:
 
   deploy:
     if: >-
-      github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/smooth-mouse-aimed-movement')
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:

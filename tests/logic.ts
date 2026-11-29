@@ -3,8 +3,7 @@
  * 运行：npm run check
  */
 import { CARD_MAP, CARDS, STARTING_DECK, deckCardsForKiller } from '../src/game/data/cards';
-import { localPointForPerson, perceptionRadius } from '../src/game/world/perception';
-import { isLocalPointBlocked, isLocalSegmentBlocked } from '../src/game/world/roomGeometry';
+import { perceptionRadius } from '../src/game/world/perception';
 import { ACTIVE_KILLERS, KILLERS, STARTER_KILLERS } from '../src/game/data/killers';
 import {
   BASE_AP,
@@ -702,33 +701,6 @@ function player(s: GameState) {
   return s.people.find((p) => p.role !== 'police')!;
 }
 
-/** 新视野规则下，旧的「正面遭遇」回归用例需明确让幸存者朝向屠夫。 */
-function faceKiller(s: GameState, person: ReturnType<typeof player>): void {
-  const target = s.playerLocalPosition ?? { x: 50, y: 50 };
-  const original = localPointForPerson(s, person);
-  let origin = original;
-  let bestScore = Number.POSITIVE_INFINITY;
-  // 让回归用例选择一个真实可站立、无遮挡且处于视距内的位置，
-  // 否则测试的其实是家具遮挡，而不是「面对屠夫」这条规则。
-  for (let x = 8; x <= 92; x += 4) {
-    for (let y = 8; y <= 92; y += 4) {
-      const candidate = { x, y };
-      const distance = Math.hypot(target.x - x, target.y - y);
-      if (distance < 8 || distance > 72 || isLocalPointBlocked(person.room, candidate)
-        || isLocalSegmentBlocked(person.room, candidate, target)) continue;
-      const score = Math.hypot(candidate.x - original.x, candidate.y - original.y);
-      if (score < bestScore) { bestScore = score; origin = candidate; }
-    }
-  }
-  s.survivorLocalPositions ??= {};
-  s.survivorFacing ??= {};
-  s.survivorLocalPositions[person.id] = origin;
-  const dx = target.x - origin.x;
-  const dy = target.y - origin.y;
-  const length = Math.hypot(dx, dy) || 1;
-  s.survivorFacing[person.id] = { x: dx / length, y: dy / length };
-}
-
 /** A：已经起疑的人，不打卡牌直接推门 → 当场跑掉 */
 function caseBoltOnEnter(): void {
   for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -738,7 +710,6 @@ function caseBoltOnEnter(): void {
     if (exitsOf(next, s.playerRoom) < 1) continue;
     v.room = next;
     v.alert = 100;
-    faceKiller(s, v);
     movePlayer(s, next);
     const fled = v.room !== next;
     check('A 高警觉者被推门惊动会跑', fled, fled ? '跑到了 ' + v.room : '留在原地');
@@ -758,7 +729,6 @@ function caseDefaultWindow(): void {
   const next = openNeighbor(s.playerRoom);
   v.room = next;
   v.alert = 66;
-  faceKiller(s, v);
   movePlayer(s, next);
   const bolted = v.room !== next;
   check('D 不打卡牌就别想轻松追上', bolted, bolted ? '跑向 ' + v.room : '还留在原地');
@@ -817,7 +787,6 @@ function caseUnaware(): void {
   const panicNext = openNeighbor(panic.playerRoom);
   alarmed.room = panicNext;
   alarmed.alert = 66;
-  faceKiller(panic, alarmed);
   movePlayer(panic, panicNext);
   check('E 高警觉者进入房间后仍会立即逃跑',
     alarmed.room !== panicNext && alarmed.alert >= 75,
@@ -1887,7 +1856,7 @@ function caseNpcChapterOne(): void {
   witness.alert = 0;
   check('尸体：击杀后房间留下尸体', corpse.corpseRooms.includes(victim.room));
   withRandomSource(() => 0.99, () => endTurn(corpse));
-  check('尸体：幸存者看见尸体会提高警戒', witness.alert > 0, `alert=${witness.alert}`);
+  check('尸体：幸存者看见尸体会提高警戒', witness.alert >= 40, `alert=${witness.alert}`);
 
   const shots = newGame();
   const shooter = shots.people.find((person) => person.role === 'police')!;
@@ -2102,7 +2071,6 @@ function caseNpcLocksAndPersistentTrails(): void {
     trapped.hp = 4;
     trapped.hidden = false;
     trapped.alert = 78;
-    faceKiller(breach, trapped);
     breach.roomLocks[breachRoom] = 3;
     breach.nurseBlinkTargeting = true;
     breach.energy = 4;
@@ -2153,7 +2121,6 @@ function caseNpcLocksAndPersistentTrails(): void {
     walker.sneaky = true;
     walker.fear = 0;
     walker.movesThisTurn = 0;
-    faceKiller(tracks, walker);
     tracks.trails = [];
     tracks.energy = 9;
     movePlayer(tracks, next);
@@ -2518,7 +2485,7 @@ let layoutDoorMarkerFailures = 0;
 for (let seed = 1; seed <= 40; seed += 1) {
   withRandomSource(createSeededRandom(seed), () => buildLayout());
   layoutCounts.add(ROOMS.length);
-  if (ROOMS.length !== 16) layoutCountFailures += 1;
+  if (ROOMS.length < 23 || ROOMS.length > 33) layoutCountFailures += 1;
   const rects = ROOMS.map((room) => room.rect);
   for (let i = 0; i < rects.length; i += 1) {
     for (let j = i + 1; j < rects.length; j += 1) {
@@ -2562,7 +2529,7 @@ buildLayout();
 check('不规则地图：40 组随机布局无房间重叠', layoutOverlapFailures === 0, `overlap=${layoutOverlapFailures}`);
 check('不规则地图：所有门都位于真实共边处', layoutAdjacencyFailures === 0, `invalid doors=${layoutAdjacencyFailures}`);
 check('不规则地图：每条可通行邻接边都有门形标记位置', layoutDoorMarkerFailures === 0, `missing door markers=${layoutDoorMarkerFailures}`);
-check('室内不规则地图：每局固定 16 个房间节点', layoutCountFailures === 0 && layoutCounts.size === 1 && layoutCounts.has(16), `counts=${[...layoutCounts].sort((a,b)=>a-b).join(',')}`);
+check('不规则地图：每局 23–33 个房间且数量会随机变化', layoutCountFailures === 0 && layoutCounts.size > 1, `counts=${[...layoutCounts].sort((a,b)=>a-b).join(',')}`);
 check('不规则地图：每局房间保持全图连通', layoutConnectivityFailures === 0, `disconnected maps=${layoutConnectivityFailures}`);
 check('不规则地图：后院始终只有车库一个入口', layoutGardenFailures === 0, `invalid garden exits=${layoutGardenFailures}`);
 check('不规则地图：每局至少出现三种房间尺寸', layoutSizeVarietyFailures === 0, `low-variety maps=${layoutSizeVarietyFailures}`);
@@ -3040,7 +3007,6 @@ function caseHexPhonesAndAlarm(): void {
   cornered.room = face.playerRoom;
   cornered.alert = 0;
   cornered.hp = 4;
-  faceKiller(face, cornered);
   endTurn(face);
   check('同房间：幸存者会立刻警觉并逃跑',
     cornered.alert >= 55,

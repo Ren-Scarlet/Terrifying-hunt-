@@ -86,7 +86,7 @@ export function createGame(
 ): GameState {
   // 先生成空间布局，再应用本局场地主题；菜单插画与实际地图使用同一个 mapId。
   const ground = getHuntingGround(mapId);
-  buildLayout(ground.layoutStyle, ground.id);
+  buildLayout(ground.layoutStyle);
   applyHuntingGround(ground.id);
 
   const killerId = KILLER_MAP[killer] ? killer : '迈克尔·迈尔斯';
@@ -140,7 +140,6 @@ export function createGame(
     frenzy: 0,
     trails: [],
     playerRoom: ENTRY_ROOM,
-    playerLocalPosition: { x: 50, y: 50 },
     lastPlayerRoom: ENTRY_ROOM,
     lookingAround: false,
     // 与场景初始朝向一致：开局面向画面下方

@@ -1,4 +1,3 @@
-import { ROOM_MAP, doorMarkerPosition } from '../../game/rooms';
 import type { RoomId } from '../../game/types';
 
 export type MatKind =
@@ -419,53 +418,4 @@ export const PROPS: Record<RoomId, Prop[]> = {
     { k: 'puddle', x: 0.46, y: 0.56, w: 0.24, h: 0.18 },
   ],
 };
-
-/**
- * 家具布局随随机门网进行二次校验：每个门洞内侧保留连续通行廊道。
- * 与门廊相交的实心家具整件移除，避免视觉上堵门、碰撞上也无法通过。
- */
-const BLOCKING_PROP_KINDS = new Set<PropKind>([
-  'bed', 'wardrobe', 'desk', 'chair', 'shelf', 'counter', 'fridge', 'stove',
-  'table', 'fireplace', 'stairs', 'car', 'boiler', 'pipes', 'crate',
-  'tree', 'bush', 'fence', 'tires', 'bench', 'plant', 'sheet',
-]);
-
-export function propsForRoom(roomId: RoomId): Prop[] {
-  const props = PROPS[roomId] ?? [];
-  const room = ROOM_MAP[roomId];
-  if (roomId === 'garden' && room?.name === '哈登菲尔德街道') return [];
-  if (!room || room.rect.width <= 0 || room.rect.height <= 0 || !room.neighbors.length) return props;
-
-  const doorLanes = room.neighbors.flatMap((neighborId) => {
-    const door = doorMarkerPosition(roomId, neighborId);
-    if (!door) return [];
-    const x = (door.left - room.rect.left) / room.rect.width;
-    const y = (door.top - room.rect.top) / room.rect.height;
-    if (door.orientation === 'vertical') {
-      // 入口向内保留约四成房深的通道；不把房间中心整条走廊清空，家具仍可形成绕行路线。
-      return [{ left: x < 0.5 ? 0 : 0.58, right: x < 0.5 ? 0.42 : 1, top: Math.max(0, y - 0.17), bottom: Math.min(1, y + 0.17) }];
-    }
-    return [{ left: Math.max(0, x - 0.17), right: Math.min(1, x + 0.17), top: y < 0.5 ? 0 : 0.58, bottom: y < 0.5 ? 0.42 : 1 }];
-  });
-
-  return props.filter((prop) => {
-    if (!BLOCKING_PROP_KINDS.has(prop.k)) return true;
-    const angle = Math.abs((prop.rot ?? 0) * Math.PI / 180);
-    const width = Math.abs(prop.w * Math.cos(angle)) + Math.abs(prop.h * Math.sin(angle));
-    const height = Math.abs(prop.h * Math.cos(angle)) + Math.abs(prop.w * Math.sin(angle));
-    const halfW = width / 2;
-    const halfH = height / 2;
-    return !doorLanes.some((lane) => {
-      const overlapsLane =
-        prop.x + halfW > lane.left && prop.x - halfW < lane.right &&
-        prop.y + halfH > lane.top && prop.y - halfH < lane.bottom;
-      // 只清理主体实际落在门廊内的家具；大桌子边缘经过门廊不等于堵门，
-      // 仍应保留可绕行的室内障碍，避免把房间家具全部删空。
-      const centerInLane =
-        prop.x > lane.left && prop.x < lane.right &&
-        prop.y > lane.top && prop.y < lane.bottom;
-      return overlapsLane && centerInLane;
-    });
-  });
-}
 

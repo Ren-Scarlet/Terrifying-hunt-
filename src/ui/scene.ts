@@ -1,15 +1,14 @@
-import { isLocked, isRoomVisible } from '../game/engine';
-import { isGlobalMapView } from './immersive';
+import { isLocked, isRoomExplored } from '../game/engine';
 import { ROOMS, ROOM_MAP, ROOM_EDGE_GAP_TOLERANCE } from '../game/rooms';
-import { BULBS, propsForRoom, ROOM_AMBIENT, ROOM_MATERIAL, ROOM_TINT, WINDOWS, type Bulb, type MatKind, type Prop, type WindowLight } from './scene/config';
+import { BULBS, PROPS, ROOM_AMBIENT, ROOM_MATERIAL, ROOM_TINT, WINDOWS, type Bulb, type MatKind, type Prop, type WindowLight } from './scene/config';
 import type { GameState, RoomId } from '../game/types';
 
 /**
  * 程序化场景层（俯视角现实主义恐怖场景）。
  *
  * DOM 仍然负责房间名、人物头像和点击热区；地面材质、墙体厚度、家具、血迹、
- * 光照与雾气全部画在 Canvas 上，叠在 DOM 房间下面。Canvas 与 DOM 共用同一套
- * 房间 rect 百分比，交互热区会随地图模板一起变化，不会与视觉场景错位。
+ * 光照与雾气全部画在 Canvas 上，叠在 DOM 房间下面。ROOMS 里的 rect 百分比
+ * 一个都没动，交互位置和以前完全一致。
  *
  * 三层画布：
  *   static  整栋房屋（地面 / 家具 / 墙体 / 门窗 / 血迹）—— 尺寸变化或战局变脏时重绘
@@ -17,7 +16,8 @@ import type { GameState, RoomId } from '../game/types';
  *   main    静态图 + 黑暗层 + 加色光 + 尘埃              —— 逐帧
  *
  * 关键点：整栋房子当成一个连续的实体来画（地基阴影只画一次、外墙与隔墙是
- * 同一块墙体），而不是十几个各自带阴影的方块——室内图呈现一栋建筑，街区图呈现独立住宅群。
+ * 同一块墙体），而不是十个各自带阴影的方块——否则无论材质多细，都会读成
+ * "十张漂浮的卡牌"。
  */
 
 import { rng, texture, tileFill } from './scene/materials';
@@ -136,15 +136,13 @@ function gapToNeighbor(id: RoomId, side: Door['side'], v: View): number {
 }
 
 /**
- * 建筑群实体轮廓：每个房间的矩形按边向外扩——朝邻居的边扩到缝隙中线（正好
+ * 房屋实体轮廓：每个房间的矩形按边向外扩——朝邻居的边扩到缝隙中线（正好
  * 把两个房间之间的空隙填满），朝屋外的边扩出墙厚。所有矩形合并成一块连续
  * 的墙体，房屋才是一个整体，而不是十个各自带阴影的方块。
  */
-function houseMass(v: View, wall: number, mapId?: string): Path2D {
+function houseMass(v: View, wall: number): Path2D {
   const p = new Path2D();
   for (const room of ROOMS) {
-    // 哈登菲尔德的 garden 节点是室外马路，不属于建筑墙体。
-    if (mapId === 'lampkin' && room.id === 'garden') continue;
     const r = rectOf(room.id, v);
     const l = hasNeighborOn(room.id, 'left') ? gapToNeighbor(room.id, 'left', v) / 2 + 0.8 : wall;
     const rt = hasNeighborOn(room.id, 'right') ? gapToNeighbor(room.id, 'right', v) / 2 + 0.8 : wall;
@@ -355,20 +353,12 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
       c.beginPath();
       c.rect(r.x, r.y, r.w, r.h);
       c.clip();
-      const isHaddonfieldStreet = state.mapId === 'lampkin' && room.id === 'garden';
-      if (isHaddonfieldStreet) {
-        // 兰普金的 garden 节点不再是草地，而是贯穿地图的住宅街道。
-        tileFill(c, texture('concrete'), r, i + 1);
-        c.fillStyle = 'rgba(22,25,28,.82)';
-        c.fillRect(r.x, r.y, r.w, r.h);
-      } else {
-        tileFill(c, texture(mat), r, i + 1);
-        // 环境色：统一压低饱和度，同时给每个房间不同的冷暖
-        c.globalCompositeOperation = 'multiply';
-        c.fillStyle = ROOM_TINT[room.id];
-        c.fillRect(r.x, r.y, r.w, r.h);
-        c.globalCompositeOperation = 'source-over';
-      }
+      tileFill(c, texture(mat), r, i + 1);
+      // 环境色：统一压低饱和度，同时给每个房间不同的冷暖
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = ROOM_TINT[room.id];
+      c.fillRect(r.x, r.y, r.w, r.h);
+      c.globalCompositeOperation = 'source-over';
       // 房角的灰与污渍
       const rand = rng(i * 31 + 7);
       for (let s = 0; s < 4; s++) {
@@ -393,53 +383,6 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
       g2.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = g2;
       c.fillRect(r.x, r.y, r.w * 0.14, r.h);
-
-      if (isHaddonfieldStreet) {
-        // 住宅大马路的双侧路缘与断续中心线。
-        c.save();
-        c.strokeStyle = 'rgba(188,176,142,.42)';
-        c.lineWidth = Math.max(1.2, r.w * 0.012);
-        c.beginPath();
-        c.moveTo(r.x + r.w * 0.12, r.y);
-        c.lineTo(r.x + r.w * 0.12, r.y + r.h);
-        c.moveTo(r.x + r.w * 0.88, r.y);
-        c.lineTo(r.x + r.w * 0.88, r.y + r.h);
-        c.stroke();
-        c.strokeStyle = 'rgba(216,190,118,.48)';
-        c.lineWidth = Math.max(1, r.w * 0.008);
-        c.setLineDash([r.h * 0.035, r.h * 0.028]);
-        c.beginPath();
-        c.moveTo(r.x + r.w * 0.5, r.y);
-        c.lineTo(r.x + r.w * 0.5, r.y + r.h);
-        c.stroke();
-        c.restore();
-      }
-
-      // 两栋住宅的门廊边各摆南瓜灯，形成哈登菲尔德的标志性街景。
-      if (state.mapId === 'lampkin' && ['hall', 'study', 'garage', 'workshop'].includes(room.id)) {
-        const facesRight = room.id === 'hall' || room.id === 'study';
-        const px = facesRight ? r.x + r.w * 0.86 : r.x + r.w * 0.14;
-        const py = r.y + r.h * 0.78;
-        c.save();
-        c.translate(px, py);
-        c.fillStyle = 'rgba(0,0,0,.35)';
-        c.beginPath();
-        c.ellipse(1, 4, r.w * 0.045, r.h * 0.035, 0, 0, Math.PI * 2);
-        c.fill();
-        c.fillStyle = '#b95d20';
-        c.beginPath();
-        c.ellipse(0, 0, r.w * 0.045, r.h * 0.04, 0, 0, Math.PI * 2);
-        c.fill();
-        c.strokeStyle = 'rgba(65,35,18,.75)';
-        c.lineWidth = 1;
-        c.beginPath();
-        c.moveTo(-r.w * 0.02, 0);
-        c.lineTo(r.w * 0.02, 0);
-        c.stroke();
-        c.fillStyle = '#52613a';
-        c.fillRect(-1, -r.h * 0.05, 2, r.h * 0.05);
-        c.restore();
-      }
       c.restore();
     });
   }
@@ -449,7 +392,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
   function paintStructure(c: Ctx): void {
     const { w, h } = view;
     const wall = wallThick();
-    const mass = houseMass(view, wall, state.mapId);
+    const mass = houseMass(view, wall);
 
     c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     c.clearRect(0, 0, w, h);
@@ -503,7 +446,6 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 墙脚：靠房间一侧压一道暗边，墙和地面才咬得上
     for (const room of ROOMS) {
-      if (state.mapId === 'lampkin' && room.id === 'garden') continue;
       const r = rectOf(room.id, view);
       c.strokeStyle = 'rgba(0,0,0,.5)';
       c.lineWidth = 1.6;
@@ -578,7 +520,6 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
   /** 灯具本体：画在地面上的一个亮点 + 金属罩 */
   function paintFixtures(c: Ctx): void {
     for (const room of ROOMS) {
-      if (room.id !== state.playerRoom) continue;
       const bulbs = BULBS[room.id];
       if (!bulbs) continue;
       const r = rectOf(room.id, view);
@@ -741,7 +682,6 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
   /** 墙脚投射到地面上的接触阴影 + 踢脚线 */
   function paintWallShading(c: Ctx): void {
     for (const room of ROOMS) {
-      if (state.mapId === 'lampkin' && room.id === 'garden') continue;
       const r = rectOf(room.id, view);
       const depth = Math.min(14, Math.min(r.w, r.h) * 0.095);
       const strips: [Rect, [number, number, number, number]][] = [
@@ -784,8 +724,8 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     paintYard(c);
 
-    // 所有建筑作为整体轮廓投影：室内图是一栋建筑，兰普金则是四栋独立住宅。
-    const mass = houseMass(view, wallThick(), state.mapId);
+    // 整栋房屋只投一次影：这是"十张卡"与"一栋房子"的分界
+    const mass = houseMass(view, wallThick());
     c.save();
     c.shadowColor = 'rgba(0,0,0,.92)';
     c.shadowBlur = 30;
@@ -803,9 +743,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
       c.beginPath();
       c.rect(r.x, r.y, r.w, r.h);
       c.clip();
-      if (!(state.mapId === 'lampkin' && room.id === 'garden')) {
-        propsForRoom(room.id).forEach((p, j) => drawProp(c, p, r, i * 130 + j * 17 + 5));
-      }
+      PROPS[room.id].forEach((p, j) => drawProp(c, p, r, i * 130 + j * 17 + 5));
       c.restore();
     });
 
@@ -894,7 +832,6 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
   }
 
   function drawFrame(now: number): void {
-    const globalMapView = isGlobalMapView();
     if (staticDirty || view.w < 10) paintStatic();
     const t = (now - startTime) / 1000;
     const { w, h } = view;
@@ -913,7 +850,6 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 每个房间的基础环境光：没有灯也要能读出地面材质
     for (const room of ROOMS) {
-      if (!globalMapView && !isRoomVisible(state, room.id)) continue;
       const r = rectOf(room.id, view);
       cutLight(d, r.x + r.w / 2, r.y + r.h / 2, Math.max(r.w, r.h) * 0.72, ROOM_AMBIENT[room.id]);
     }
@@ -921,7 +857,6 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     // 灯泡
     const lampPulse = new Map<RoomId, number>();
     for (const room of ROOMS) {
-      if (!globalMapView && !isRoomVisible(state, room.id)) continue;
       const bulbs = BULBS[room.id];
       if (!bulbs) continue;
       const r = rectOf(room.id, view);
@@ -944,7 +879,6 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 月光
     for (const room of ROOMS) {
-      if (!globalMapView && !isRoomVisible(state, room.id)) continue;
       const wins = WINDOWS[room.id];
       if (!wins) continue;
       const r = rectOf(room.id, view);
@@ -970,9 +904,8 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     );
     if (lightning > 0) {
       for (const room of ROOMS) {
-        if (!globalMapView && !isRoomVisible(state, room.id)) continue;
         const wins = WINDOWS[room.id];
-        if (!wins?.length) continue;
+        if (!wins?.length || !isRoomExplored(state, room.id)) continue;
         const r = rectOf(room.id, view);
         for (const win of wins) {
           const horizontal = win.side === 'top' || win.side === 'bottom';
@@ -989,9 +922,8 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     // The DOM player marker is centered on this exact room center. Move the
     // flashlight emitter a short distance toward the facing edge so the beam
     // appears to leave the killer, rather than starting underneath the portrait.
-    const localPlayer = state.playerLocalPosition ?? { x: 50, y: 50 };
-    const markerX = pr.x + pr.w * clamp(localPlayer.x, 0, 100) / 100;
-    const markerY = pr.y + pr.h * clamp(localPlayer.y, 0, 100) / 100;
+    const markerX = pr.x + pr.w / 2;
+    const markerY = pr.y + pr.h / 2;
     const torchOffset = Math.min(pr.w, pr.h) * 0.06;
     const px = markerX + Math.cos(facing) * torchOffset;
     const py = markerY + Math.sin(facing) * torchOffset;
@@ -1091,9 +1023,15 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 警察所在房间：冷白手电
     const police = state.people.find((p) => p.role === 'police');
-    if (police && (globalMapView || isRoomVisible(state, police.room))) {
+    if (police) {
       const rr = rectOf(police.room, view);
       cutLight(d, rr.x + rr.w / 2, rr.y + rr.h / 2, Math.min(rr.w, rr.h) * 0.66, 0.55);
+    }
+
+    // 玩家房间：可进入的相邻房间微亮，读得出来往哪走
+    for (const nid of ROOM_MAP[state.playerRoom].neighbors) {
+      const nr = rectOf(nid, view);
+      cutLight(d, nr.x + nr.w / 2, nr.y + nr.h / 2, Math.max(nr.w, nr.h) * 0.4, 0.16);
     }
 
     /* —— 贴回画面 —— */
@@ -1101,16 +1039,14 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     ctx.drawImage(refs.darkCv, 0, 0, w, h);
 
     /* —— 战争迷雾：没进过的房间只留一个轮廓，里面的家具和人不给看 —— */
-    if (!globalMapView) {
-      for (const room of ROOMS) {
-        if (isRoomVisible(state, room.id)) continue;
-        const r = rectOf(room.id, view);
-        ctx.fillStyle = 'rgba(2,3,5,.96)';
-        ctx.fillRect(r.x, r.y, r.w, r.h);
-        ctx.strokeStyle = 'rgba(126,120,108,.10)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-      }
+    for (const room of ROOMS) {
+      if (isRoomExplored(state, room.id)) continue;
+      const r = rectOf(room.id, view);
+      ctx.fillStyle = 'rgba(4,5,6,.88)';
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeStyle = 'rgba(126,120,108,.10)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
     }
 
     /* —— 加色光 —— */
@@ -1118,7 +1054,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 灯泡暖光
     for (const room of ROOMS) {
-      if (!globalMapView && !isRoomVisible(state, room.id)) continue;
+      if (!isRoomExplored(state, room.id)) continue;
       const bulbs = BULBS[room.id];
       if (!bulbs) continue;
       const r = rectOf(room.id, view);
@@ -1137,7 +1073,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 月光冷调 + 窗棂影
     for (const room of ROOMS) {
-      if (!globalMapView && !isRoomVisible(state, room.id)) continue;
+      if (!isRoomExplored(state, room.id)) continue;
       const wins = WINDOWS[room.id];
       if (!wins) continue;
       const r = rectOf(room.id, view);
@@ -1263,7 +1199,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
   // lighting layer is intentionally capped at 30fps to leave headroom for input,
   // DOM updates and smooth camera transforms on mid-range devices.
   let lastDrawTime = 0;
-  const frameInterval = window.matchMedia('(pointer: coarse)').matches ? 1000 / 30 : 1000 / 60;
+  const frameInterval = 1000 / 30;
   function loop(now: number): void {
     if (now - lastDrawTime >= frameInterval) {
       drawFrame(now);
@@ -1274,10 +1210,6 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
   function update(next: GameState): void {
     state = next;
-    if (next.playerFacing) {
-      const nextFacing = Math.atan2(next.playerFacing.y, next.playerFacing.x);
-      if (Number.isFinite(nextFacing)) facing = nextFacing;
-    }
     if (next.playerRoom !== lastRoom) {
       const a = rectOf(lastRoom, view);
       const b = rectOf(next.playerRoom, view);

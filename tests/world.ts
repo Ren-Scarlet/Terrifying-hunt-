@@ -7,7 +7,7 @@
  * 运行：npm run check
  */
 import { STARTING_DECK } from '../src/game/data/cards';
-import { ROOM_MAP, ROOMS } from '../src/game/rooms';
+import { ROOM_MAP } from '../src/game/rooms';
 import { createGame } from '../src/game/setup';
 import {
   cabinetRoomsFor,
@@ -21,7 +21,6 @@ import {
 } from '../src/game/world/roomState';
 import { canMoveTo, moveBlockReason, moveCost } from '../src/game/world/movement';
 import { phoneWorks, workingPhones } from '../src/game/world/phones';
-import { isLocalMovementBlocked, isLocalPointBlocked, isLocalSegmentBlocked } from '../src/game/world/roomGeometry';
 
 let pass = 0;
 let fail = 0;
@@ -107,20 +106,6 @@ check('其他地图不额外开放这三间',
   !['guestroom'].some((room) => midwichRooms.includes(room as never)),
   `rooms=${midwichRooms.join(',')}`);
 
-/* ---------------- 房间家具碰撞与视线 ---------------- */
-
-check('餐厅桌子占据真实碰撞空间', isLocalPointBlocked('dining', { x: 50, y: 50 }),
-  'table center should block');
-check('旧出生点若与家具重叠，可以沿边缘逐步走出',
-  !isLocalMovementBlocked('dining', { x: 50, y: 50 }, { x: 50, y: 45 }),
-  'movement should permit gradual escape from overlap');
-check('不能沿直线穿过餐桌', isLocalMovementBlocked('dining', { x: 10, y: 50 }, { x: 90, y: 50 }),
-  'cross-table movement should be blocked');
-check('餐桌会遮挡两侧人物之间的视线', isLocalSegmentBlocked('dining', { x: 10, y: 50 }, { x: 90, y: 50 }),
-  'table should block LOS');
-check('空旷位置仍可正常移动', !isLocalMovementBlocked('dining', { x: 10, y: 10 }, { x: 20, y: 10 }),
-  'open floor should remain walkable');
-
 /* ---------------- 电话 ---------------- */
 
 const phoneGame = createGame(STARTING_DECK, undefined, '设陷者');
@@ -169,14 +154,6 @@ moveGame.myersStalking = true;
 check('迈尔斯尾随模式：走一步要 2 点', moveCost(moveGame, nextRoom) === 2,
   `cost=${moveCost(moveGame, nextRoom)}`);
 moveGame.myersStalking = false;
-
-/* ---------------- 地图结构 ---------------- */
-
-check('哈登菲尔德为四栋住宅 + 一条主路，共 21 个空间节点',
-  game.mapId === 'lampkin' && ROOMS.length === 21 && ROOM_MAP.garden.neighbors.length === 4,
-  `map=${game.mapId} rooms=${ROOMS.length} streetLinks=${ROOM_MAP.garden.neighbors.length}`);
-createGame(STARTING_DECK, undefined, '设陷者', 'midwich');
-check('室内地图压缩为单栋建筑的 16 个房间节点', ROOMS.length === 16, `rooms=${ROOMS.length}`);
 
 console.log(`\n世界查询 ${pass} 通过 / ${fail} 失败`);
 if (fail > 0) process.exitCode = 1;

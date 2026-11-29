@@ -159,7 +159,7 @@ export const HUNTING_GROUNDS: HuntingGround[] = [
     name: '兰普金街',
     file: '320px-IconMap_Sub_Street.webp',
     layoutStyle: 'wide',
-    description: '万圣节夜晚的哈登菲尔德住宅街区：一条大马路贯穿街道，两侧是带门廊与南瓜灯的独栋住宅，每栋住宅由五个房间组成。',
+    description: '万圣节夜晚的住宅街区，独栋住宅、车库与庭院组成猎场。',
     ruleName: '邻里警觉',
     ruleDescription: '尸体与异常动静会传播得更远，最多两间房外的邻居也可能察觉。',
     rooms: {
@@ -177,7 +177,7 @@ export const HUNTING_GROUNDS: HuntingGround[] = [
       basement: { name: '地下室', desc: '旧锅炉和储物箱堆在墙边，楼梯通往客厅。' },
       laundry: { name: '洗衣房', desc: '洗衣机还在转，后窗通向狭窄小巷。' },
       garage: { name: '独立车库', desc: '汽车停在半开的车库门后，工具柜靠着墙。' },
-      garden: { name: '哈登菲尔德街道', desc: '一条安静的住宅大马路贯穿街区，道路两侧分布着四栋独立住宅，门廊挂着万圣节装饰，南瓜灯在夜色里忽明忽暗。' },
+      garden: { name: '后院', desc: '南瓜灯照亮篱笆和草坪，邻居家的窗户清晰可见。' },
       foyer: { name: '前门廊', desc: '门垫上堆着糖果包装，门外有万圣节装饰。' },
       library: { name: '家庭书房', desc: '书架挡住窗户，桌上摊开着一本旧相册。' },
       wine: { name: '地下储藏室', desc: '酒架与旧纸箱挤在一起，墙角有一扇小门。' },

@@ -6,12 +6,12 @@
  */
 import { roomDistance } from '../../navigation';
 import { roomName } from '../../missions';
-import { randomOf } from '../../random';
+import { random, randomOf } from '../../random';
 import { ROOM_MAP } from '../../rooms';
 import type { GameState, Person } from '../../types';
 import { nextStepToward } from '../../world/pathfinding';
 import { phoneWorks } from '../../world/phones';
-import { cabinetRoomsFor, isLocked, isRoomLit, peopleInRoom } from '../../world/roomState';
+import { cabinetRoomsFor, isRoomLit, peopleInRoom } from '../../world/roomState';
 import { decide, type ActionKind, type DecisionContext } from './behavior';
 import { type ChaseState, afterFlee, canFlee, createChaseState, tickChase } from './chase';
 import { CHASE } from './chase';
@@ -59,10 +59,17 @@ function buildContext(state: GameState, person: Person): DecisionContext {
   };
 }
 
-/** 日常移动：只在当前房间内活动，不会因为闲逛而跨房间。 */
-function dailyMove(_state: GameState, person: Person): boolean {
-  // 日常活动只在当前房间内发生。NPC 不会因为随机闲逛就跨房间，
-  // 只有追逐、逃跑、救援、求生目标等明确事件才允许改变 room。
+/** 日常移动：大部分时间只是原地做自己的事，偶尔走一间；别自己走进玩家怀里 */
+function dailyMove(state: GameState, person: Person): boolean {
+  if (random() < 0.18) {
+    const options = ROOM_MAP[person.room].neighbors.filter((room) =>
+      room !== state.playerRoom && !state.barricades.includes(room));
+    if (options.length) {
+      person.room = randomOf(options);
+      person.activity = randomOf(ACTIVITIES);
+      return true;
+    }
+  }
   person.activity = randomOf(ACTIVITIES);
   return true;
 }
