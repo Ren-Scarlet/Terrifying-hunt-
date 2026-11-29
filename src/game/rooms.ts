@@ -308,7 +308,7 @@ export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 
       { left: 0, top: 5, width: 5, height: 6 },
       { left: 5, top: 5, width: 6, height: 8 },
       { left: 11, top: 5, width: 2, height: 6 },
-      { left: 2, top: 11, width: 5, height: 7 },
+      { left: 0, top: 11, width: 5, height: 7 },
       { left: 7, top: 13, width: 6, height: 5 },
     ],
     wide: [
@@ -316,7 +316,7 @@ export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 
       { left: 0, top: 3, width: 7, height: 4 },
       { left: 7, top: 3, width: 8, height: 5 },
       { left: 15, top: 3, width: 5, height: 4 },
-      { left: 2, top: 7, width: 7, height: 4 },
+      { left: 0, top: 7, width: 7, height: 4 },
       { left: 9, top: 8, width: 9, height: 3 },
     ],
     branching: [
