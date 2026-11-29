@@ -1,4 +1,5 @@
-import { isLocked, isRoomExplored } from '../game/engine';
+import { isLocked } from '../game/engine';
+import { isGlobalMapView } from './immersive';
 import { ROOMS, ROOM_MAP, ROOM_EDGE_GAP_TOLERANCE } from '../game/rooms';
 import { BULBS, propsForRoom, ROOM_AMBIENT, ROOM_MATERIAL, ROOM_TINT, WINDOWS, type Bulb, type MatKind, type Prop, type WindowLight } from './scene/config';
 import type { GameState, RoomId } from '../game/types';
@@ -483,7 +484,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     }
     // 窗洞：外墙上的细长缺口
     for (const room of ROOMS) {
-      if (room.id !== state.playerRoom) continue;
+      if (!globalMapView && room.id !== state.playerRoom) continue;
       const wins = WINDOWS[room.id];
       if (!wins) continue;
       const r = rectOf(room.id, view);
@@ -890,6 +891,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
   }
 
   function drawFrame(now: number): void {
+    const globalMapView = isGlobalMapView();
     if (staticDirty || view.w < 10) paintStatic();
     const t = (now - startTime) / 1000;
     const { w, h } = view;
@@ -1084,7 +1086,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 警察所在房间：冷白手电
     const police = state.people.find((p) => p.role === 'police');
-    if (police && police.room === state.playerRoom) {
+    if (police && (globalMapView || police.room === state.playerRoom)) {
       const rr = rectOf(police.room, view);
       cutLight(d, rr.x + rr.w / 2, rr.y + rr.h / 2, Math.min(rr.w, rr.h) * 0.66, 0.55);
     }
@@ -1094,14 +1096,16 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     ctx.drawImage(refs.darkCv, 0, 0, w, h);
 
     /* —— 战争迷雾：没进过的房间只留一个轮廓，里面的家具和人不给看 —— */
-    for (const room of ROOMS) {
-      if (room.id === state.playerRoom) continue;
-      const r = rectOf(room.id, view);
-      ctx.fillStyle = 'rgba(2,3,5,.96)';
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-      ctx.strokeStyle = 'rgba(126,120,108,.10)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    if (!globalMapView) {
+      for (const room of ROOMS) {
+        if (room.id === state.playerRoom) continue;
+        const r = rectOf(room.id, view);
+        ctx.fillStyle = 'rgba(2,3,5,.96)';
+        ctx.fillRect(r.x, r.y, r.w, r.h);
+        ctx.strokeStyle = 'rgba(126,120,108,.10)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+      }
     }
 
     /* —— 加色光 —— */
