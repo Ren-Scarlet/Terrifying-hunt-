@@ -15,7 +15,7 @@ import { myersStalkGain } from '../npc/awareness';
 import { playerIsHidden } from '../npc/ai/predicates';
 import type { GameState, Person, RoomId } from '../types';
 import { cabinetRoomsFor, npcPeople as npcs } from '../world/roomState';
-import { localPointForPerson } from '../world/perception';
+import { localPointForPerson, playerCanSeePerson } from '../world/perception';
 import { isLocalSegmentBlocked } from '../world/roomGeometry';
 import type { NpcHost } from '../npc/ai/host';
 
