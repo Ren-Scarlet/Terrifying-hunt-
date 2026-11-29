@@ -390,7 +390,7 @@ export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 
     treeAdj[b].push(a);
   });
 
-  // 出口位于建筑外围，但不再强制与某个“后院”房间绑定。
+  // 出口位于建筑外围，但不再强制与某个特定室外房间绑定。
   const centerDistances = depthFrom(centerIndex);
   const exitCandidates = regions.map((_, index) => index)
     .filter((index) => treeAdj[index].length === 1 && index !== centerIndex);
