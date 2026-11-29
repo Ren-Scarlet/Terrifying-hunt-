@@ -48,6 +48,8 @@ let hudHidden = false;
 let handOpen = true;
 /** 手机端只在首次进入对局时套用「跟随 + 放大」视角，之后交给玩家用顶部按钮切换。 */
 let mobileCameraReady = false;
+
+export function isGlobalMapView(): boolean { return globalView; }
 let intelPanelPosition: { left: number; top: number } | null = null;
 
 function bindIntelPanelDrag(): void {
