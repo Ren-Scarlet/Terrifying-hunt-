@@ -1757,7 +1757,6 @@ app.addEventListener('pointerdown', (event) => {
   const target = (event.target as HTMLElement).closest<HTMLElement>('[data-bloodweb-hold]');
   if (!target || target.hasAttribute('disabled') || !bloodwebOpen) return;
   stopBloodwebHold();
-  target.setPointerCapture?.(event.pointerId);
   bloodwebHoldDelay = window.setTimeout(() => {
     bloodwebHoldDelay = 0;
     if (!buyBloodwebLevel(true)) {
