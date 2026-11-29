@@ -21,7 +21,9 @@ import type { NpcHost } from '../npc/ai/host';
 
 function visibleMyersStalkTargets(host: NpcHost, state: GameState) {
   // 只排除无法观察的目标；正在逃跑但仍在视野里的幸存者也可以被观察。
-  return npcs(state).filter((person) => person.hp > 0 && !person.hidden && person.role !== 'police' && host.isPersonVisible(state, person));
+  return npcs(state).filter((person) => person.hp > 0 && !person.hidden && person.role !== 'police'
+    && (person.room === state.playerRoom || ROOM_MAP[state.playerRoom].neighbors.includes(person.room))
+    && host.isPersonVisible(state, person));
 }
 
 function trapPlacementBlockReason(host: NpcHost, state: GameState): string | null {
@@ -415,7 +417,7 @@ export function usePower(host: NpcHost, state: GameState, powerId: string): bool
       // 无法侦测状态下仍可积累尾随值，但不会因此增加警戒或生成察觉对白。
       if (!playerIsHidden(state)) {
         person.alert = Math.min(100, person.alert + 15);
-        person.activity = '感觉有人在远处持续盯着自己';
+        person.activity = person.alert >= 75 ? '察觉到持续尾随，准备逃离观察' : '感觉有人在远处持续盯着自己';
         person.dialogue = randomOf(['我总觉得有人在看着我……', '那边是不是有个人影？', '不能一直待在这里，我得换个地方。']);
       } else {
         person.activity = '仍未察觉杀手的存在';
