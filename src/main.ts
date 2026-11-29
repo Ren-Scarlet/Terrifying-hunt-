@@ -142,14 +142,12 @@ let bloodwebKiller: string | null = null;
 let bloodwebOffers: BloodwebOffer[] | null = null;
 let bloodwebHoldDelay = 0;
 let bloodwebHoldRepeat = 0;
-let bloodwebHoldPointerId: number | null = null;
 
 function stopBloodwebHold(): void {
   if (bloodwebHoldDelay) window.clearTimeout(bloodwebHoldDelay);
   if (bloodwebHoldRepeat) window.clearInterval(bloodwebHoldRepeat);
   bloodwebHoldDelay = 0;
   bloodwebHoldRepeat = 0;
-  bloodwebHoldPointerId = null;
 }
 
 /** 平面图下方的场景画布 */
@@ -1759,7 +1757,6 @@ app.addEventListener('pointerdown', (event) => {
   const target = (event.target as HTMLElement).closest<HTMLElement>('[data-bloodweb-hold]');
   if (!target || target.hasAttribute('disabled') || !bloodwebOpen) return;
   stopBloodwebHold();
-  bloodwebHoldPointerId = event.pointerId;
   target.setPointerCapture?.(event.pointerId);
   bloodwebHoldDelay = window.setTimeout(() => {
     bloodwebHoldDelay = 0;
