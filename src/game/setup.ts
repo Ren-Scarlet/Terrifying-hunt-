@@ -318,8 +318,9 @@ export function createGame(
     return upper ? (left ? '左上' : '右上') : (left ? '左下' : '右下');
   };
   const livingPeople = state.people.filter((person) => person.role !== 'police' && person.hp > 0);
+  const remotePeople = livingPeople.filter((person) => !state.explored.includes(person.room));
   if (livingPeople.length) {
-    const source = randomOf(livingPeople);
+    const source = randomOf(remotePeople.length ? remotePeople : livingPeople);
     log(state, `【狩猎信号】${quadrantOf(source.room)}区域传来一声短促的碰撞声，随后又安静下来。`);
   }
   const breakerSignal = [...state.powerCircuits].sort((a, b) => {
