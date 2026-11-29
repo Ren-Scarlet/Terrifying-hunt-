@@ -16,6 +16,7 @@ import { ESCAPE_ROOMS, BASE_AP, SABOTAGE_COST, POSSESS_TURNS, SURVIVOR_MAX_HP, S
 import { drawCards } from './deck';
 import { executeOps } from './effects/runtime';
 import { createGame } from './setup';
+import { playerCanSeePerson } from './world/perception';
 export { drawCards } from './deck';
 export { createGame } from './setup';
 export { BASE_AP, SABOTAGE_COST, POSSESS_TURNS, SURVIVOR_MAX_HP, SURVIVOR_INJURED_HP, BLEEDOUT_TURNS, ALARM_MAX, HAND_LIMIT, FRENZY_THRESHOLD, FRENZY_AP_BONUS, SEARCH_COST, LOOK_COST, ATTACK_COST, PANIC_HOPS_ON_HIT, QTE_EXECUTION_THRESHOLD, QTE_PERFECT_BONUS } from './constants';
@@ -520,7 +521,8 @@ export function isRoomExplored(state: GameState, room: RoomId): boolean {
 export function isPersonVisible(state: GameState, person: Person): boolean {
   if (person.hidden) return person.trackedTurns > 0;
   if (person.trackedTurns > 0) return true;
-  return isRoomVisible(state, person.room);
+  if (!isRoomVisible(state, person.room)) return false;
+  return playerCanSeePerson(state, person);
 }
 
 /** 玩家"知道"的人：至少见过一次 */
