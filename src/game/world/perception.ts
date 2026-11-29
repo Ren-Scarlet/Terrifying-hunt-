@@ -1,6 +1,5 @@
 import { KILLER_MAP } from '../killers';
 import { modifierValue } from '../modifiers';
-import { isLocalSegmentBlocked } from './roomGeometry';
 import { hasLocalLineOfSight } from './obstacles';
 /**
  * 房间内部感知模型。
@@ -41,7 +40,7 @@ function withinCone(origin: LocalPoint, target: LocalPoint, facing: LocalPoint, 
 export function playerCanSeePerson(state: GameState, person: Person): boolean {
   if (person.room !== state.playerRoom) return true;
   const player = state.playerLocalPosition ?? { x: 50, y: 50 };
-  const target = personLocalPoint(person.room, person.id, Math.max(0, personIndex(state, person)));
+  const target = localPointForPerson(state, person);
   return withinCone(player, target, state.playerFacing ?? { x: 1, y: 0 }, 78, 55)
     && hasLocalLineOfSight(person.room, player, target);
 }
@@ -51,13 +50,12 @@ export function survivorCanSeePlayer(state: GameState, person: Person): boolean 
   if (person.room !== state.playerRoom || person.hidden) return false;
   const effects = person.statusEffects ?? {};
   if ((effects.blind ?? 0) > 0 || (effects.oblivious ?? 0) > 0) return false;
-  const index = personIndex(state, person);
   const origin = localPointForPerson(state, person);
   const player = state.playerLocalPosition ?? { x: 50, y: 50 };
   let hash = 0;
   for (const ch of person.id) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
   const angle = (hash % 360) * Math.PI / 180;
-  const facing = person.facing ?? { x: Math.cos(angle), y: Math.sin(angle) };
+  const facing = state.survivorFacing?.[person.id] ?? { x: Math.cos(angle), y: Math.sin(angle) };
   return withinCone(origin, player, facing, 78, 52)
     && hasLocalLineOfSight(person.room, origin, player);
 }
