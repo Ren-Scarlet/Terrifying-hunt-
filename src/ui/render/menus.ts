@@ -319,16 +319,17 @@ export function renderBloodweb(
             <b>${cost} 血点</b>
           </div>
           <span>现有 <b>${credits}</b> 血点</span>
-          <button class="btn primary" data-action="bloodweb-level" ${canAfford ? '' : 'disabled'}>${canAfford ? `花 ${cost} 血点升级` : '血点不够'}</button>
+          <button class="btn primary" data-action="bloodweb-level" ${canAfford && !offers ? '' : 'disabled'}>${offers ? '先领取本级配件' : canAfford ? `花 ${cost} 血点升级` : '血点不够'}</button>
+          <button class="btn ghost bloodweb-hold-upgrade" data-bloodweb-hold ${canAfford ? '' : 'disabled'}>按住连续升级 · 自动随机领取</button>
         </div>
         ${offers
-          ? `<div class="bloodweb-offers">${offers.map((offer, index) => `
+          ? `<div class="bloodweb-offers"><p class="bloodweb-pick-hint">请选择一件配件，领取后才能继续普通升级</p>${offers.map((offer, index) => `
               <button class="bloodweb-offer ${offer.kind}" data-action="bloodweb-pick" data-index="${index}">
                 <small>配件</small>
                 <b>${escape(offer.name)}</b>
                 <span>${escape(offer.desc)}</span>
               </button>`).join('')}</div>`
-          : '<p class="bloodweb-empty">花血点升一级，下面会随机出现该杀手的 3 件配件，选一件进库存。每位杀手等级独立，血点想给谁花就给谁花。</p>'}
+          : '<p class="bloodweb-empty">普通升级会出现 3 件随机配件，选择 1 件领取。长按连续升级会自动随机领取每一级的配件。</p>'}
         <div class="bloodweb-note">价格随等级上升：1 级 500，10 级 800，20 级 1,200，30 级 1,600，50 级 2,500，75 级 3,500，99 级 5,000。</div>
         <div class="bloodweb-note">每 100 级自动转生（等级回 1、转生 +1）；每累计 30 级把该杀手一张专属卡放进公共池，其他杀手也能构筑。</div>
         <div class="actions">
