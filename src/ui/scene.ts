@@ -1030,7 +1030,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     for (const room of ROOMS) {
       if (isRoomVisible(state, room.id)) continue;
       const r = rectOf(room.id, view);
-      ctx.fillStyle = 'rgba(4,5,6,.88)';
+      ctx.fillStyle = 'rgba(2,3,5,.97)';
       ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.strokeStyle = 'rgba(126,120,108,.10)';
       ctx.lineWidth = 1;
