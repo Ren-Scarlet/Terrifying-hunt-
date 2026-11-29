@@ -4028,8 +4028,8 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
     rgba(221, 178, 117, .08) 110deg,
     transparent 110deg 360deg
   );
-  mask-image: radial-gradient(circle, #000 0 12%, transparent 100%);
-  -webkit-mask-image: radial-gradient(circle, #000 0 12%, transparent 100%);
+  mask-image: radial-gradient(circle, #000 0 90%, transparent 100%);
+  -webkit-mask-image: radial-gradient(circle, #000 0 90%, transparent 100%);
 }
 #app.immersive-game .player-marker .killer-face.marker,
 #app.immersive-game .player-marker > span { position: relative; z-index: 1; }
