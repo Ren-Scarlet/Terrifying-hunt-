@@ -44,7 +44,7 @@ kbd{background:#202a35;border:1px solid #465362;border-bottom-width:2px;padding:
 <header><div><h1>暗夜杀机 / 房间内自由移动测试</h1><small>独立原型 · 不修改正式游戏</small></div><span class="pill">测试版 01</span></header>
 <main>
 <section class="panel stage">
- <div class="topline"><div><div class="roomname" id="roomName">大厅</div><div class="sub" id="roomDesc">房间内可自由移动；通过门进入相邻房间。</div></div><div class="sub" id="roomCount">地图：8 个房间</div></div>
+ <div class="topline"><div><div class="roomname" id="roomName">大厅</div><div class="sub" id="roomDesc">房间内可自由移动；通过门进入相邻房间。</div></div><div class="sub" id="roomCount">地图：10 个房间</div></div>
  <div class="room" id="room">
   <div class="furniture" style="left:13%;top:18%;width:19%;height:13%"></div>
   <div class="furniture" style="right:12%;bottom:16%;width:24%;height:10%"></div>
@@ -105,7 +105,7 @@ order.forEach(id=>{const b=document.createElement("button");b.textContent=rooms[
 }
 function blocked(x,y){return x<3||x>97||y<3||y>97;}
 function move(dt){let dx=0,dy=0;if(keys.has("w")||keys.has("arrowup"))dy--;if(keys.has("s")||keys.has("arrowdown"))dy++;if(keys.has("a")||keys.has("arrowleft"))dx--;if(keys.has("d")||keys.has("arrowright"))dx++;if(!dx&&!dy)return;const len=Math.hypot(dx,dy);dx/=len;dy/=len;const speed=27*dt,nx=state.x+dx*speed,ny=state.y+dy*speed;
-const near=(side)=>{const d=rooms[state.room].doors[side];if(!d)return false;const p=doorPoint(side,d.pos);return side==="n"?ny<=1&&Math.abs(nx-p.x)<8:side==="s"?ny>=99&&Math.abs(nx-p.x)<8:side==="w"?nx<=1&&Math.abs(ny-p.y)<8:nx>=99&&Math.abs(ny-p.y)<8;};
+const near=(side)=>{const d=rooms[state.room].doors[side];if(!d)return false;const p=doorPoint(side,d.pos);return side==="n"?ny<=3.5&&Math.abs(nx-p.x)<9:side==="s"?ny>=96.5&&Math.abs(nx-p.x)<9:side==="w"?nx<=3.5&&Math.abs(ny-p.y)<9:nx>=96.5&&Math.abs(ny-p.y)<9;};
 if(near("n")){enterDoor("n",rooms[state.room].doors.n);return;}if(near("s")){enterDoor("s",rooms[state.room].doors.s);return;}if(near("w")){enterDoor("w",rooms[state.room].doors.w);return;}if(near("e")){enterDoor("e",rooms[state.room].doors.e);return;}
 let tx=nx,ty=ny;
 if(tx<3||tx>97)tx=state.x;if(ty<3||ty>97)ty=state.y;
