@@ -1064,9 +1064,9 @@ export function noteToPlayer(state: GameState, text: string): void {
 function updateFrenzy(state: GameState, from: RoomId, to: RoomId): void {
   // 正式追逐只认同一目标的连续脚印；其他幸存者的路线不能混算。
   const targetId = state.chaseTargetId ?? state.chaseCandidateId;
-  const onTrail = !!targetId && visibleTrails(state).some((t) =>
-    t.personId === targetId && t.room === from && t.to === to,
-  );
+  const matchingTrails = visibleTrails(state).filter((t) => t.personId === targetId);
+  const onTrail = !!targetId && matchingTrails.some((t) => t.room === from && t.to === to);
+  if (targetId) log(state, `[追踪诊断] ${targetId} ${from}->${to}；候选脚印=${matchingTrails.map((t) => `${t.room}->${t.to}`).join(',')}`);
   if (onTrail) {
     if (!state.chaseTargetId) {
       state.chaseTargetId = targetId;
