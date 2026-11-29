@@ -1654,6 +1654,26 @@ function caseHighValueTarget(): void {
 }
 caseHighValueTarget();
 
+function caseBloodSacrificeReward(): void {
+  const game = newGame();
+  const target = game.people.find((person) => person.role !== 'police')!;
+  target.bloodSacrifice = true;
+  target.highValue = false;
+  target.room = game.playerRoom;
+  target.hidden = false;
+  target.hp = 0;
+  target.downedTurns = 0;
+  game.energy = 4;
+  check('血祭品：人物芯片明确标记特殊身份', personChip(target).includes('blood-sacrifice'));
+  check('血祭品：人物档案说明献祭奖励', personDetailHtml(game, target.id).includes(`${BLOOD.sacrificeKill} 血点`));
+  const ok = executeDownedPerson(game, target.id);
+  check('血祭品：击杀后额外获得专属血点奖励',
+    ok && game.bloodPointLines.some((line) => line.label.includes('血祭品献祭') && line.value === BLOOD.sacrificeKill));
+  check('尸体：击杀后生成可绘制的尸体标记',
+    game.corpseMarkers.some((body) => body.personId === target.id && body.room === game.playerRoom));
+}
+caseBloodSacrificeReward();
+
 function caseExecutionTexts(): void {
   const entries = executionTextEntries();
   check('处决文本：数据已加载且 id 唯一',
