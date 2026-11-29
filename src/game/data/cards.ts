@@ -218,7 +218,7 @@ export const CARDS: CardDef[] = [
 
   {
     id: 'marked_strike',
-    name: '追猎处刑',
+    name: '追猎突袭',
     cost: 1,
     type: 'attack',
     desc: '只能攻击当前房间内被追踪的幸存者。命中后附加流血 2 回合与深度伤口 1 回合。',
