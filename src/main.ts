@@ -354,12 +354,21 @@ function nextRoomInDirection(key: string): RoomId | null {
   const current = ROOM_MAP[game.playerRoom].rect;
   const cx = current.left + current.width / 2;
   const cy = current.top + current.height / 2;
+  const position = game.playerLocalPosition ?? { x: 50, y: 50 };
   const candidates = ROOM_MAP[game.playerRoom].neighbors.map((id) => {
     const rect = ROOM_MAP[id].rect;
     const dx = rect.left + rect.width / 2 - cx;
     const dy = rect.top + rect.height / 2 - cy;
     const length = Math.hypot(dx, dy) || 1;
-    return { id, score: (dx / length) * direction.x + (dy / length) * direction.y };
+    const door = doorMarkerPosition(game.playerRoom, id);
+    let doorDistance = 100;
+    if (door) {
+      const localX = (door.left - current.left) / current.width * 100;
+      const localY = (door.top - current.top) / current.height * 100;
+      doorDistance = door.orientation === 'vertical' ? Math.abs(position.y - localY) : Math.abs(position.x - localX);
+    }
+    const directionScore = (dx / length) * direction.x + (dy / length) * direction.y;
+    return { id, score: directionScore - doorDistance * 0.0025 };
   }).sort((a, b) => b.score - a.score);
   return candidates[0] && candidates[0].score > 0.25 ? candidates[0].id : null;
 }
