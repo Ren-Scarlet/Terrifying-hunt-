@@ -140,6 +140,18 @@ let rogueGame = false;
 let bloodwebOpen = false;
 let bloodwebKiller: string | null = null;
 let bloodwebOffers: BloodwebOffer[] | null = null;
+let bloodwebHoldDelay = 0;
+let bloodwebHoldRepeat = 0;
+let bloodwebHoldPointerId: number | null = null;
+
+function stopBloodwebHold(): void {
+  if (bloodwebHoldDelay) window.clearTimeout(bloodwebHoldDelay);
+  if (bloodwebHoldRepeat) window.clearInterval(bloodwebHoldRepeat);
+  bloodwebHoldDelay = 0;
+  bloodwebHoldRepeat = 0;
+  bloodwebHoldPointerId = null;
+}
+
 /** 平面图下方的场景画布 */
 let scene: SceneHandle | null = null;
 /** 上一次的击杀数与暴露度：用来判断这一手是得手还是暴露了 */
@@ -1742,6 +1754,27 @@ registry.register('通用', {
     if (key === 'interfaceScale' || key === 'fontScale' || key === 'mapScale') cycleDisplaySetting(key);
   },
 });
+
+app.addEventListener('pointerdown', (event) => {
+  const target = (event.target as HTMLElement).closest<HTMLElement>('[data-bloodweb-hold]');
+  if (!target || target.hasAttribute('disabled') || !bloodwebOpen) return;
+  stopBloodwebHold();
+  bloodwebHoldPointerId = event.pointerId;
+  target.setPointerCapture?.(event.pointerId);
+  bloodwebHoldDelay = window.setTimeout(() => {
+    bloodwebHoldDelay = 0;
+    if (!buyBloodwebLevel(true)) {
+      stopBloodwebHold();
+      return;
+    }
+    bloodwebHoldRepeat = window.setInterval(() => {
+      if (!buyBloodwebLevel(true)) stopBloodwebHold();
+    }, 170);
+  }, 320);
+});
+window.addEventListener('pointerup', stopBloodwebHold);
+window.addEventListener('pointercancel', stopBloodwebHold);
+window.addEventListener('blur', stopBloodwebHold);
 
 app.addEventListener('click', (event) => {
   const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action]');
