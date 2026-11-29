@@ -2015,9 +2015,10 @@ app.addEventListener('pointermove', (event: PointerEvent) => {
 // 触屏/鼠标点击当前房间空地即可走到该位置；不改变手机端既有布局。
 app.addEventListener('click', (event) => {
   if (!game || !inGame() || game.phase !== 'playing') return;
-  if ((event.target as HTMLElement).closest('[data-action]')) return;
+  const clicked = event.target as HTMLElement;
+  if (clicked.closest('[data-action], .room-features, .room-feature, .feature-anchor, .totem-anchor, .map-person-wrap, .person-chip, .global-tv, .map-door-marker, .room-people')) return;
   if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting || game.hand.length > 6) return;
-  const room = (event.target as HTMLElement).closest<HTMLElement>('.room.current');
+  const room = clicked.closest<HTMLElement>('.room.current');
   if (!room) return;
   const rect = room.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
