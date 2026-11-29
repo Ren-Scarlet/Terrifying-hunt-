@@ -161,6 +161,9 @@ let localSpottedIds = new Set<string>();
 let lastSurvivorMotionAt = 0;
 let lastMouseAttackAt = 0;
 const survivorWanderTargets = new Map<string, { x: number; y: number }>();
+type SurvivorRenderLocation = { room: RoomId; point: { x: number; y: number } };
+const lastRenderedSurvivorLocations = new Map<string, SurvivorRenderLocation>();
+let lastRenderedSurvivorGame: GameState | null = null;
 let lastShownExecutionSeq = 0;
 
 const app = document.getElementById('app')!;
@@ -635,14 +638,129 @@ function startHeldMovement(): void {
   heldMoveFrame = window.requestAnimationFrame(movementFrame);
 }
 
+function snapshotSurvivorRenderLocations(): void {
+  if (!game) {
+    lastRenderedSurvivorLocations.clear();
+    lastRenderedSurvivorGame = null;
+    return;
+  }
+  if (lastRenderedSurvivorGame !== game) {
+    lastRenderedSurvivorLocations.clear();
+    lastRenderedSurvivorGame = game;
+  }
+  lastRenderedSurvivorLocations.clear();
+  for (const person of game.people) {
+    if (person.role === 'police' || person.hp <= 0 || person.hidden) continue;
+    const point = game.survivorLocalPositions?.[person.id] ?? localPointForPerson(game, person);
+    lastRenderedSurvivorLocations.set(person.id, { room: person.room, point: { ...point } });
+  }
+}
+
+function animateSurvivorRoomChanges(
+  floorplan: HTMLElement,
+  oldChips: Map<string, HTMLElement>,
+): void {
+  if (!game) return;
+  for (const person of game.people) {
+    if (person.role === 'police' || person.hp <= 0 || person.hidden) continue;
+    const previous = lastRenderedSurvivorLocations.get(person.id);
+    if (!previous || previous.room === person.room) continue;
+    const door = doorMarkerPosition(previous.room, person.room);
+    if (!door) continue;
+
+    const fromRect = ROOM_MAP[previous.room].rect;
+    const toRect = ROOM_MAP[person.room].rect;
+    const toCenterX = toRect.left + toRect.width / 2;
+    const toCenterY = toRect.top + toRect.height / 2;
+    const fromCenterX = fromRect.left + fromRect.width / 2;
+    const fromCenterY = fromRect.top + fromRect.height / 2;
+    const entry = door.orientation === 'vertical'
+      ? {
+          x: toCenterX < fromCenterX ? 92 : 8,
+          y: Math.max(8, Math.min(92, (door.top - toRect.top) / toRect.height * 100)),
+        }
+      : {
+          x: Math.max(8, Math.min(92, (door.left - toRect.left) / toRect.width * 100)),
+          y: toCenterY < fromCenterY ? 92 : 8,
+        };
+    const safeEntry = findNearestWalkablePoint(person.room, entry, 1.3);
+    game.survivorLocalPositions ??= {};
+    game.survivorLocalPositions[person.id] = safeEntry;
+
+    const from = {
+      x: fromRect.left + fromRect.width * previous.point.x / 100,
+      y: fromRect.top + fromRect.height * previous.point.y / 100,
+    };
+    const to = {
+      x: toRect.left + toRect.width * safeEntry.x / 100,
+      y: toRect.top + toRect.height * safeEntry.y / 100,
+    };
+
+    const chip = oldChips.get(person.id)?.cloneNode(true) as HTMLElement | undefined;
+    const marker = document.createElement('div');
+    marker.className = 'survivor-transit-marker';
+    if (chip) {
+      chip.removeAttribute('data-person-id');
+      chip.removeAttribute('data-action');
+      chip.querySelectorAll('[data-action]').forEach((node) => node.remove());
+      chip.style.position = 'relative';
+      chip.style.left = 'auto';
+      chip.style.top = 'auto';
+      chip.style.margin = '0';
+      chip.style.pointerEvents = 'none';
+      marker.appendChild(chip);
+    } else {
+      marker.classList.add('fallback');
+      marker.textContent = person.name.slice(0, 1);
+    }
+
+    const destinationChip = Array.from(floorplan.querySelectorAll<HTMLElement>('.person-chip[data-person-id]'))
+      .find((node) => node.dataset.personId === person.id);
+    const destinationWrap = destinationChip?.closest<HTMLElement>('.map-person-wrap');
+    if (destinationWrap) {
+      destinationWrap.style.left = `clamp(34px, ${safeEntry.x.toFixed(1)}%, calc(100% - 34px))`;
+      destinationWrap.style.top = `clamp(34px, ${safeEntry.y.toFixed(1)}%, calc(100% - 34px))`;
+    }
+    if (destinationChip) destinationChip.style.visibility = 'hidden';
+
+    marker.style.left = `${from.x}%`;
+    marker.style.top = `${from.y}%`;
+    floorplan.appendChild(marker);
+    window.requestAnimationFrame(() => {
+      marker.style.left = `${door.left}%`;
+      marker.style.top = `${door.top}%`;
+    });
+    window.setTimeout(() => {
+      marker.style.left = `${to.x}%`;
+      marker.style.top = `${to.y}%`;
+    }, 330);
+    window.setTimeout(() => {
+      marker.remove();
+      if (destinationChip?.isConnected) destinationChip.style.visibility = '';
+    }, 680);
+  }
+}
+
 function renderMarkupPreservingMap(html: string): void {
+  if (lastRenderedSurvivorGame !== game) {
+    lastRenderedSurvivorLocations.clear();
+    lastRenderedSurvivorGame = game;
+  }
   const previousViewport = app.querySelector<HTMLElement>('.map-viewport');
   const previousFloorplan = previousViewport?.querySelector<HTMLElement>('.floorplan') ?? null;
   const previousCanvas = previousFloorplan?.querySelector<HTMLCanvasElement>('.floorplan-canvas') ?? null;
+  const oldChips = new Map<string, HTMLElement>();
+  previousFloorplan?.querySelectorAll<HTMLElement>('.person-chip[data-person-id]').forEach((chip) => {
+    const id = chip.dataset.personId;
+    if (id) oldChips.set(id, chip.cloneNode(true) as HTMLElement);
+  });
 
   app.innerHTML = html;
 
-  if (!previousViewport || !previousFloorplan || !previousCanvas) return;
+  if (!previousViewport || !previousFloorplan || !previousCanvas) {
+    snapshotSurvivorRenderLocations();
+    return;
+  }
   const nextViewport = app.querySelector<HTMLElement>('.map-viewport');
   const nextFloorplan = nextViewport?.querySelector<HTMLElement>('.floorplan');
   if (!nextViewport || !nextFloorplan) return;
@@ -664,6 +782,10 @@ function renderMarkupPreservingMap(html: string): void {
   previousViewport.className = nextViewport.className;
   previousViewport.replaceChildren(previousFloorplan, ...freshViewportNodes);
   nextViewport.replaceWith(previousViewport);
+
+  // NPC 跨房间时沿“旧位置 → 门洞 → 新房间门内”分段移动，不再在房间切换时瞬间跳点。
+  animateSurvivorRoomChanges(previousFloorplan, oldChips);
+  snapshotSurvivorRenderLocations();
 }
 
 
