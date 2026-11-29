@@ -273,7 +273,7 @@ const ROOM_LINKS_BY_GROUND: Record<LayoutGround, Array<[RoomId, RoomId]>> = {
   lampkin: [['hall','foyer'],['hall','corridor'],['corridor','bedroom'],['corridor','nursery'],['corridor','guestroom'],['bedroom','bathroom'],['kitchen','dining'],['dining','hall'],['stairwell','basement'],['basement','workshop'],['workshop','storage'],['laundry','basement'],['conservatory','balcony']],
 };
 
-export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 'lampkin'): string {
+export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround = 'lampkin'): string {
   // 地图主题不仅改房间名称，也改变画布比例和门网密度。
   const dimensions: Record<LayoutStyle, [number, number]> = {
     tall: [13, 18],
@@ -530,4 +530,4 @@ export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 
 }
 
 // 模块加载时先铺一套，保证在 createGame 之前访问 ROOM_MAP 也不会炸
-buildLayout('wide', 'lampkin');
+buildLayout('street', 'lampkin');
