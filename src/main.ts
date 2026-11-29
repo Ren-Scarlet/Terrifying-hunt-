@@ -444,9 +444,12 @@ function performHeldMovement(key: string): boolean {
     x: (door.left - currentRect.left) / currentRect.width * 100,
     y: (door.top - currentRect.top) / currentRect.height * 100,
   };
-  const atDoor = door.orientation === 'vertical'
+  const directionMatchesDoor = (key === 'a' || key === 'd')
+    ? door.orientation === 'vertical'
+    : door.orientation === 'horizontal';
+  const atDoor = directionMatchesDoor && (door.orientation === 'vertical'
     ? Math.abs(position.y - doorLocal.y) <= 14 && (key === 'a' ? position.x <= 16 : position.x >= 84)
-    : Math.abs(position.x - doorLocal.x) <= 14 && (key === 'w' ? position.y <= 16 : position.y >= 84);
+    : Math.abs(position.x - doorLocal.x) <= 14 && (key === 'w' ? position.y <= 16 : position.y >= 84));
   if (!atDoor) return false;
   const previousRoom = game.playerRoom;
   if (!movePlayer(game, nextRoom)) return false;
