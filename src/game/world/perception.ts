@@ -1,16 +1,64 @@
 /**
- * 玩家的"被察觉半径"：0 = 完全潜行，1 = 同屋才会发现，2 = 隔一格也能察觉。
- *
- * 这是从旧的 `fearRadius` 字段换过来的：不再把半径存在对局状态里，
- * 而是由「杀手基础值 + 配件修正 + 当前潜行状态」当场算出来。
+ * 房间内部的轻量感知模型。
+ * 坐标统一为房间内 0–100 百分比；玩家坐标由移动系统维护，
+ * 幸存者坐标由稳定的人物槽位生成，避免每次渲染时位置跳动。
  */
-import { KILLER_MAP } from '../killers';
-import { modifierValue } from '../modifiers';
-import type { GameState } from '../types';
+import type { GameState, Person, RoomId } from '../types';
 
-export function perceptionRadius(state: GameState): number {
-  if (state.stealthActions > 0) return 0;
-  if (state.killer === '迈克尔·迈尔斯' && state.myersStalking) return 0;
-  const base = KILLER_MAP[state.killer]?.fearRadius ?? 1;
-  return Math.max(0, Math.min(2, base + modifierValue(state, 'fearRadius')));
+export interface LocalPoint {
+  x: number;
+  y: number;
+}
+
+export function personLocalPoint(roomId: RoomId, personId: string, index: number): LocalPoint {
+  let hash = 0;
+  for (const ch of roomId + personId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const x = 42 + (hash % 18) + (index % 3) * 3;
+  const y = 52 + ((hash >> 9) % 13) + Math.floor(index / 3) * 4;
+  return { x: Math.min(61, x), y: Math.min(66, y) };
+}
+
+function personIndex(state: GameState, person: Person): number {
+  return state.people.filter((p) => p.room === person.room && p.role !== 'police')
+    .findIndex((p) => p.id === person.id);
+}
+
+function withinCone(origin: LocalPoint, target: LocalPoint, facing: LocalPoint, range: number, halfAngleDegrees: number): boolean {
+  const dx = target.x - origin.x;
+  const dy = target.y - origin.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance < 0.001) return true;
+  if (distance > range) return false;
+  const facingLength = Math.hypot(facing.x, facing.y) || 1;
+  const dot = (dx * facing.x + dy * facing.y) / (distance * facingLength);
+  return dot >= Math.cos(halfAngleDegrees * Math.PI / 180);
+}
+
+/** 玩家在当前房间内能否直接看见某名幸存者（约 110° 视野）。 */
+export function playerCanSeePerson(state: GameState, person: Person): boolean {
+  if (person.room !== state.playerRoom) return true;
+  const player = state.playerLocalPosition ?? { x: 50, y: 50 };
+  const index = personIndex(state, person);
+  const target = personLocalPoint(person.room, person.id, Math.max(0, index));
+  return withinCone(player, target, state.playerFacing ?? { x: 1, y: 0 }, 78, 55);
+}
+
+/** 幸存者是否能看见同屋的屠夫；各人有稳定但不同的初始朝向。 */
+export function survivorCanSeePlayer(state: GameState, person: Person): boolean {
+  if (person.room !== state.playerRoom || person.hidden) return false;
+  const effects = person.statusEffects ?? {};
+  if ((effects.blind ?? 0) > 0 || (effects.oblivious ?? 0) > 0) return false;
+  const index = personIndex(state, person);
+  const origin = personLocalPoint(person.room, person.id, Math.max(0, index));
+  const player = state.playerLocalPosition ?? { x: 50, y: 50 };
+  let hash = 0;
+  for (const ch of person.id) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
+  const angle = (hash % 360) * Math.PI / 180;
+  const facing = { x: Math.cos(angle), y: Math.sin(angle) };
+  return withinCone(origin, player, facing, 78, 52);
+}
+
+/** 供 UI 与 AI 共用，避免人物图标位置和视野判定各算各的。 */
+export function localPointForPerson(state: GameState, person: Person): LocalPoint {
+  return personLocalPoint(person.room, person.id, Math.max(0, personIndex(state, person)));
 }
