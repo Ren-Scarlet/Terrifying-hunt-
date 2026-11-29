@@ -268,7 +268,7 @@ function caseLayoutTemplateAndExecutionText(): void {
       success: true,
     });
     check('地点处决文案：' + method.name + '能按地点 ID 命中并替换幸存者姓名',
-      !!scene.description && scene.description.includes(victimName) && !scene.description.includes('{victim}'),
+      !!scene.description && scene.description.includes(victimName) && !scene.description.includes('{victim}') && scene.title.includes(method.name),
       scene.title);
   }
 }
