@@ -137,7 +137,7 @@ function gapToNeighbor(id: RoomId, side: Door['side'], v: View): number {
 }
 
 /**
- * 房屋实体轮廓：每个房间的矩形按边向外扩——朝邻居的边扩到缝隙中线（正好
+ * 建筑群实体轮廓：每个房间的矩形按边向外扩——朝邻居的边扩到缝隙中线（正好
  * 把两个房间之间的空隙填满），朝屋外的边扩出墙厚。所有矩形合并成一块连续
  * 的墙体，房屋才是一个整体，而不是十个各自带阴影的方块。
  */
@@ -785,7 +785,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     paintYard(c);
 
-    // 整栋房屋只投一次影：这是"十张卡"与"一栋房子"的分界
+    // 所有建筑作为整体轮廓投影：室内图是一栋建筑，兰普金则是四栋独立住宅。
     const mass = houseMass(view, wallThick(), state.mapId);
     c.save();
     c.shadowColor = 'rgba(0,0,0,.92)';
