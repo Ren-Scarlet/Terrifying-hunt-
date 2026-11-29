@@ -1,5 +1,6 @@
 import { KILLER_MAP } from '../killers';
 import { modifierValue } from '../modifiers';
+import { isLocalSegmentBlocked } from './roomGeometry';
 import { hasLocalLineOfSight } from './obstacles';
 /**
  * 房间内部感知模型。
@@ -51,7 +52,7 @@ export function survivorCanSeePlayer(state: GameState, person: Person): boolean 
   const effects = person.statusEffects ?? {};
   if ((effects.blind ?? 0) > 0 || (effects.oblivious ?? 0) > 0) return false;
   const index = personIndex(state, person);
-  const origin = personLocalPoint(person.room, person.id, Math.max(0, index));
+  const origin = localPointForPerson(state, person);
   const player = state.playerLocalPosition ?? { x: 50, y: 50 };
   let hash = 0;
   for (const ch of person.id) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
@@ -63,7 +64,8 @@ export function survivorCanSeePlayer(state: GameState, person: Person): boolean 
 
 /** 供 UI 与 AI 共用，避免人物图标位置和视野判定各算各的。 */
 export function localPointForPerson(state: GameState, person: Person): LocalPoint {
-  return personLocalPoint(person.room, person.id, Math.max(0, personIndex(state, person)));
+  return state.survivorLocalPositions?.[person.id]
+    ?? personLocalPoint(person.room, person.id, Math.max(0, personIndex(state, person)));
 }
 
 /** 杀手基础被察觉半径：0 潜行、1 同屋、2 相邻房间。 */
