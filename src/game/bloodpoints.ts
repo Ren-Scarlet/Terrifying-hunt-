@@ -57,6 +57,8 @@ export const BLOOD = {
   killerTask: 500,
   /** 随机高价值目标 */
   highValueKill: 1500,
+  /** 血祭品：献祭这名特殊目标时的额外奖励 */
+  sacrificeKill: 1200,
 } as const;
 
 export interface AwardOptions {
