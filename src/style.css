@@ -2490,13 +2490,22 @@ button, .room-hit, .hand-row { touch-action: manipulation; }
   animation: mapEventIn .25s ease-out both;
 }
 .map-event.latest { color: #f0d4bd; border-left-color: #b65a43; }
-.room-feature.corpse { display: inline-flex; align-items: center; gap: 4px; }
-.corpse-portrait {
-  width: 23px; height: 23px; object-fit: cover; object-position: center 28%;
-  filter: grayscale(1) contrast(1.18) brightness(.78);
-  border: 1px solid #a8a39a; border-radius: 2px;
-  box-shadow: 0 1px 4px #000b;
+.room-feature.corpse {
+  display: inline-flex; align-items: center; justify-content: flex-start; gap: 7px;
+  width: auto; min-width: 0; height: auto; padding: 2px 4px;
+  background: transparent; border: 0; box-shadow: none;
 }
+.corpse-figure {
+  position: relative; display: inline-block; flex: 0 0 58px;
+  width: 58px; height: 28px; overflow: visible;
+  filter: drop-shadow(0 2px 2px #000c);
+}
+.corpse-figure i { position: absolute; display: block; background: linear-gradient(180deg, #77766f, #343632 72%, #1b1d1b); }
+.corpse-head { left: 2px; top: 6px; width: 13px; height: 13px; border-radius: 48% 45% 42% 50%; }
+.corpse-torso { left: 13px; top: 8px; width: 29px; height: 10px; border-radius: 45% 35% 40% 35%; transform: rotate(-7deg); }
+.corpse-arm { left: 17px; top: 16px; width: 20px; height: 4px; border-radius: 5px; transform: rotate(24deg); background: #4b4b45 !important; }
+.corpse-legs { left: 37px; top: 8px; width: 19px; height: 6px; border-radius: 3px 7px 7px 3px; transform: rotate(-12deg); background: #292c29 !important; }
+.corpse-count { color: #c5bdb0; font-size: 10px; font-weight: 700; white-space: nowrap; text-shadow: 0 1px 3px #000; }
 .map-event.sound-clue { color: #c6d2c5; border-left-color: #7e9a82; background: linear-gradient(90deg, #101713ed, #101713c9); }
 .map-event.sound-clue b { color: #d7e6cf; letter-spacing: .5px; }
 .map-event-feed.quiet { opacity: .72; }
@@ -4082,3 +4091,10 @@ button, .room-hit, .hand-row { touch-action: manipulation; }
 .escape-gate-banner b { font-size: 12px; letter-spacing: .08em; }
 .escape-gate-banner span { color: #d8c18a; font-size: 11px; }
 @keyframes gateBannerPulse { 0%,100% { border-color: rgba(255,214,108,.55); } 50% { border-color: rgba(255,235,160,1); } }
+
+/* 尸体剪影在普通地图布局中也必须脱离通用设施方框。 */
+#app .floorplan .room-features .room-feature.corpse {
+  display: inline-flex; width: auto; min-width: 0; height: auto; min-height: 0;
+  padding: 2px 4px; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none;
+}
