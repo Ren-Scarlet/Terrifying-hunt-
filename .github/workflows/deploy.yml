@@ -1,12 +1,12 @@
 # 正式站、/preview/ 与 /mobile-preview/ 共用 Pages 部署。
-# feature/formal-room-movement-vision-powers 或 smooth-mouse-aimed-movement 推送时，仅将该正式源码分支发布到现有 /preview/ 路径；根目录仍固定来自 main。
+# 自由移动/房间视野修复分支推送时，仅将该分支发布到 /preview/；根目录仍固定来自 main。
 # 合并到 main 后，根目录与 /preview/ 都自动切回正式 main 源码。
 
 name: Build and deploy GitHub Pages
 
 on:
   push:
-    branches: [main, feature/formal-room-movement-vision-powers, fix/smooth-mouse-aimed-movement]
+    branches: [main, feature/formal-room-movement-vision-powers, fix/smooth-mouse-aimed-movement, fix/room-door-clearance-red-cone-focus]
   workflow_dispatch:
 
 concurrency:
@@ -32,7 +32,7 @@ jobs:
           path: mobile-source
 
       - name: Checkout formal integration preview source
-        if: github.ref == 'refs/heads/fix/smooth-mouse-aimed-movement'
+        if: github.ref == 'refs/heads/fix/smooth-mouse-aimed-movement' || github.ref == 'refs/heads/fix/room-door-clearance-red-cone-focus'
         uses: actions/checkout@v4
         with:
           ref: fix/smooth-mouse-aimed-movement
