@@ -1,4 +1,4 @@
-import { isLocked } from '../game/engine';
+import { isLocked, isRoomVisible } from '../game/engine';
 import { isGlobalMapView } from './immersive';
 import { ROOMS, ROOM_MAP, ROOM_EDGE_GAP_TOLERANCE } from '../game/rooms';
 import { BULBS, propsForRoom, ROOM_AMBIENT, ROOM_MATERIAL, ROOM_TINT, WINDOWS, type Bulb, type MatKind, type Prop, type WindowLight } from './scene/config';
@@ -914,7 +914,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 每个房间的基础环境光：没有灯也要能读出地面材质
     for (const room of ROOMS) {
-      if (!globalMapView && room.id !== state.playerRoom) continue;
+      if (!globalMapView && !isRoomVisible(state, room.id)) continue;
       const r = rectOf(room.id, view);
       cutLight(d, r.x + r.w / 2, r.y + r.h / 2, Math.max(r.w, r.h) * 0.72, ROOM_AMBIENT[room.id]);
     }
@@ -1092,7 +1092,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 警察所在房间：冷白手电
     const police = state.people.find((p) => p.role === 'police');
-    if (police && (globalMapView || police.room === state.playerRoom)) {
+    if (police && (globalMapView || isRoomVisible(state, police.room))) {
       const rr = rectOf(police.room, view);
       cutLight(d, rr.x + rr.w / 2, rr.y + rr.h / 2, Math.min(rr.w, rr.h) * 0.66, 0.55);
     }
@@ -1104,7 +1104,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     /* —— 战争迷雾：没进过的房间只留一个轮廓，里面的家具和人不给看 —— */
     if (!globalMapView) {
       for (const room of ROOMS) {
-        if (room.id === state.playerRoom) continue;
+        if (isRoomVisible(state, room.id)) continue;
         const r = rectOf(room.id, view);
         ctx.fillStyle = 'rgba(2,3,5,.96)';
         ctx.fillRect(r.x, r.y, r.w, r.h);
