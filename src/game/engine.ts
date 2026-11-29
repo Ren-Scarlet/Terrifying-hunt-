@@ -574,10 +574,10 @@ export function visibleDisturbances(state: GameState): GameState['disturbances']
   );
 }
 
-function pushTrail(state: GameState, room: RoomId, to: RoomId, blood: boolean): void {
+function pushTrail(state: GameState, room: RoomId, to: RoomId, blood: boolean, personId?: string): void {
   if (room === to) return;
-  if (state.trails.some((t) => t.turn === state.turn && t.room === room && t.to === to)) return;
-  state.trails.push({ room, to, turn: state.turn, clock: state.trailClock, blood });
+  if (state.trails.some((t) => t.turn === state.turn && t.room === room && t.to === to && t.personId === personId)) return;
+  state.trails.push({ room, to, turn: state.turn, clock: state.trailClock, blood, personId });
   if (state.trails.length > 80) state.trails.splice(0, state.trails.length - 80);
 }
 
@@ -587,7 +587,7 @@ function recordTrails(state: GameState, before: Map<string, RoomId>): void {
     const from = before.get(p.id);
     if (!from || from === p.room) return;
     // 所有实际移动都会留下可追踪的脚印；潜行只压低声音，不再让路线凭空消失。
-    pushTrail(state, from, p.room, p.hp <= SURVIVOR_INJURED_HP || p.bleed > 0);
+    pushTrail(state, from, p.room, p.hp <= SURVIVOR_INJURED_HP || p.bleed > 0, p.id);
     if (!isQuietMove(state, p)) addDisturbance(state, p.room);
     // 只有幸存者「走进/走到」乌鸦房间时才惊起它们；屠夫进门、原地反应都不算。
     if ((state.crows ?? []).includes(p.room)) crowAlertFor(state, p);
@@ -700,6 +700,13 @@ function afterPlayerAction(state: GameState): void {
     if (!target || target.hp <= 0 || target.hidden || roomDistance(state.playerRoom, target.room) > 2) {
       state.chaseTargetId = null;
       state.chaseTurns = 0;
+    }
+  }
+  if (state.chaseCandidateId) {
+    const candidate = state.people.find((person) => person.id === state.chaseCandidateId);
+    if (!candidate || candidate.hp <= 0 || candidate.hidden
+      || !visibleTrails(state).some((trail) => trail.personId === candidate.id)) {
+      state.chaseCandidateId = null;
     }
   }
   checkScourgeShrine(state);
@@ -826,13 +833,6 @@ export function runOps(state: GameState, ops: Op[]): void {
       chasedId = chased ?? null;
       try {
         npcOnPlayerEnter(current);
-        const seen = npcs(current).find((person) =>
-          person.hp > 0 && !person.hidden && person.room === current.playerRoom,
-        );
-        if (seen) {
-          current.chaseTargetId = seen.id;
-          current.chaseTurns = 0;
-        }
       } finally { chasedId = null; }
     },
     scoutRoom, npcs, peopleInRoom, standing, nextStepToward,
@@ -910,6 +910,7 @@ function interruptPlayer(state: GameState, reason: string, actorId: string): voi
   state.frenzy = 0;
   state.frenzyStreak = 0;
   state.chaseTargetId = null;
+  state.chaseCandidateId = null;
   state.chaseTurns = 0;
   log(state, reason);
   log(state, '你眼前一花，下一回合少 1 点行动点——他们趁这一下动了。');
@@ -1061,8 +1062,18 @@ export function noteToPlayer(state: GameState, text: string): void {
  * 只有持续跟着脚印走才攒杀戮；随便走、或者只是走到某个碰巧有脚印的房间，都不算。
  */
 function updateFrenzy(state: GameState, from: RoomId, to: RoomId): void {
-  const onTrail = visibleTrails(state).some((t) => t.room === from && t.to === to);
+  // 正式追逐只认同一目标的连续脚印；其他幸存者的路线不能混算。
+  const targetId = state.chaseTargetId ?? state.chaseCandidateId;
+  const onTrail = !!targetId && visibleTrails(state).some((t) =>
+    t.personId === targetId && t.room === from && t.to === to,
+  );
   if (onTrail) {
+    if (!state.chaseTargetId) {
+      state.chaseTargetId = targetId;
+      state.chaseCandidateId = null;
+      state.chaseTurns = 1;
+      log(state, `【追逐开始】你沿着${state.people.find((person) => person.id === targetId)?.name ?? '幸存者'}留下的脚印追了上去！`);
+    }
     const before = state.frenzy;
     state.frenzyStreak += 1;
     state.frenzy = clamp(state.frenzy + FRENZY_GAIN, 0, FRENZY_MAX);
@@ -1076,6 +1087,11 @@ function updateFrenzy(state: GameState, from: RoomId, to: RoomId): void {
   } else {
     state.frenzyStreak = 0;
     state.frenzy = Math.max(0, state.frenzy - FRENZY_LOSS);
+    // 走错路线立即结束正式追逐；候选目标可在脚印过期前重新追上。
+    if (state.chaseTargetId) {
+      state.chaseTargetId = null;
+      state.chaseTurns = 0;
+    }
   }
 }
 
