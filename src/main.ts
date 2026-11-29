@@ -435,7 +435,7 @@ function syncLocalVision(): void {
         }
         baseAngle = survivorWanderAngles.get(person.id)!;
       }
-      const step = person.alert >= 75 ? 2.5 : fleeing ? 1.8 : 0.85;
+      const step = person.alert >= 75 ? 2.6 : fleeing ? 2.0 : 1.45;
       const offsets = fleeing ? [-1.2, -0.72, -0.34, 0, 0.34, 0.72, 1.2] : [0, -0.55, 0.55, -1.05, 1.05];
       const nearbyPeople = localPeople.filter((other) => other.id !== person.id && other.hp > 0 && !other.hidden);
       const candidates = offsets.map((offset) => {
