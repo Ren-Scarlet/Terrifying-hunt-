@@ -564,17 +564,21 @@ const NOISE_LABELS = [
 
 /** 有人经过：不靠技能也能得到的方向提示 */
 function addDisturbance(state: GameState, room: RoomId): void {
-  // 同一间屋隔两次行动才再报一次，免得玩家每动一下都刷一条乌鸦叫
+  // 动静不是每次移动都能被杀手捕捉：潜行、地毯、隔墙与环境噪声都会让线索漏掉。
+  // 以本局随机源判定，保证测试与对局回放可复现。
+  if (random() > 0.68) return;
   if (state.disturbances.some((d) => d.room === room && state.trailClock - d.clock <= 2)) return;
   const label = randomOf(NOISE_LABELS);
   state.disturbances.push({ room, turn: state.turn, clock: state.trailClock, label });
   if (state.disturbances.length > 24) state.disturbances.splice(0, state.disturbances.length - 24);
-  log(state, `${roomName(room)}那边${label}——刚有人经过。`);
 }
 
-/** 还能听见的动静：短线索，走两步就断 */
+/** 还能听见的动静：短线索；未探索房间不会直接在地图上标出精确位置。 */
 export function visibleDisturbances(state: GameState): GameState['disturbances'] {
-  return state.disturbances.filter((d) => state.trailClock - d.clock <= DISTURBANCE_WINDOW);
+  return state.disturbances.filter((d) =>
+    state.trailClock - d.clock <= DISTURBANCE_WINDOW &&
+    (state.explored.includes(d.room) || d.room === state.playerRoom),
+  );
 }
 
 function pushTrail(state: GameState, room: RoomId, to: RoomId, blood: boolean): void {
