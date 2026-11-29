@@ -1345,7 +1345,7 @@ function createGameActions(): ActionTable {
       const killsBefore = game.kills;
       if (personId && throwHuntressHatchet(game, personId)) {
         const hitId = game.lastAttackedId ?? personId;
-        const hitSurvivor = game.people.some((person) => person.id === hitId && person.role !== 'police');
+        const hitSurvivor = Boolean(SURVIVOR_MAP[hitId]);
         pendingHatchetTarget = hitId;
         pendingMapAttackTarget = hitId;
         pendingMapAttackGhost = ghosts.get(hitId) ?? null;
