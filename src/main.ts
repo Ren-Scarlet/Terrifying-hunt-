@@ -206,12 +206,9 @@ function showLatestExecutionScene(): void {
   }
   // 桌面端：处决文案做成画面底部字幕，留在房间里会被房名、描述和头像压住（图3）。
   // 手机端仍是紧凑卡片，直接跟随房间，避免与手机 HUD 叠在一起。
-  if (app.classList.contains('mobile-game-active')) {
-    overlay.append(bubble);
-  } else {
-    bubble.classList.add('execution-scene-caption');
-    app.appendChild(bubble);
-  }
+  bubble.classList.add('execution-scene-caption');
+  if (app.classList.contains('mobile-game-active')) bubble.classList.add('execution-scene-caption-mobile');
+  app.appendChild(bubble);
   window.setTimeout(() => overlay.remove(), 4600);
   window.setTimeout(() => bubble.remove(), 4600);
 }
