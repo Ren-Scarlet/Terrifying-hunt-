@@ -2359,8 +2359,8 @@ function caseNewPerkSystem(): void {
   shrine.hand = [{ uid: 'test-shrine', defId: 'scourge_shrine' }];
   shrine.energy = 6;
   const shrinePlayed = playCard(shrine, 'test-shrine');
-  check('鬼魔神龛：0费布置，当前房间有人时触发并侦查相邻房间',
-    shrinePlayed && shrineTarget.fear >= 35 && (shrineTarget.revealedActions ?? 0) >= 3 && shrine.scourgeShrineRoom === null && Object.keys(shrine.scouted).length > 0);
+  check('鬼魔神龛：0费布置，只作用于当前房间，不侦查相邻房间',
+    shrinePlayed && shrineTarget.fear >= 35 && (shrineTarget.revealedActions ?? 0) >= 3 && shrine.scourgeShrineRoom === null && Object.keys(shrine.scouted).length === 0);
 
   const fear = createGame(['distressing'], undefined, '迈克尔·迈尔斯');
   const adjacentRoom = ROOM_MAP[fear.playerRoom].neighbors[0];
