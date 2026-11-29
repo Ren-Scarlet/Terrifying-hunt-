@@ -210,7 +210,7 @@ export interface AccessoryDef {
   iconPath?: string;
 }
 
-export type PersonRole = 'target' | 'civilian';
+export type PersonRole = 'target' | 'civilian' | 'police';
 
 /** 幸存者道具：修理箱 / 手电筒 / 医疗箱 */
 export type SurvivorItem = 'repair' | 'flashlight' | 'medkit';
