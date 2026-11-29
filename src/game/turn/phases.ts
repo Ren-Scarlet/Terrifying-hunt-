@@ -16,10 +16,10 @@ function clamp(value: number, min: number, max: number): number {
 }
 /** 打电话的人真的把消息送出去了吗 */
 export function callPhase(host: NpcHost, state: GameState): void {
-  if (!workingPhones(state).length) return;
-  if (alarmSuppressed(state)) return;
+  if (!workingPhones(state).length || alarmSuppressed(state)) return;
+  // 每名幸存者的这次通话完成后会改写 activity，因此同一通电话不会重复结算；不同幸存者的独立通话各算一个事件。
   npcs(state)
-    .filter((p) => p.hp > 0 && phoneWorks(state, p.room) && /电话|求救/.test(p.activity))
+    .filter((person) => person.hp > 0 && phoneWorks(state, person.room) && /电话|求救/.test(person.activity))
     .forEach((person) => host.finishCall(state, person, '电话'));
 }
 
@@ -57,7 +57,6 @@ export function escapePhase(host: NpcHost, state: GameState): void {
     }
     state.people = state.people.filter((p) => p.id !== person.id);
     state.escaped += 1;
-    host.addAlarm(state, 10);
     host.log(state, `${person.name} 成功逃离。`);
     if (person.marked) {
       host.log(state, `任务目标 ${person.name} 已经逃离，契约立即失败。`);

@@ -20,6 +20,19 @@ import { ambushActive, effectiveFearRadius, playerIsHidden, wantsToLeave } from 
 /** 幸存者亲眼目击的事件类型 */
 export type NpcWitnessedEvent = 'attack' | 'murder' | 'abduction';
 
+const killerSightActive = new WeakSet<GameState>();
+
+function updateKillerSight(host: NpcHost, state: GameState, visible: boolean): void {
+  if (!visible) {
+    killerSightActive.delete(state);
+    return;
+  }
+  if (!killerSightActive.has(state)) {
+    killerSightActive.add(state);
+    host.addAlarm(state, 3);
+  }
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
@@ -28,7 +41,14 @@ function clamp(value: number, min: number, max: number): number {
  * 否则当场警觉并开始逃；看不见时只因为动静起疑。
  */
 export function sameRoomKillerReact(host: NpcHost, state: GameState, armed: boolean): void {
-  if (!armed || playerIsHidden(state)) return;
+  if (playerIsHidden(state)) { updateKillerSight(host, state, false); return; }
+  if (!armed) return;
+  const visible = effectiveFearRadius(state) > 0 && npcs(state).some((person) => {
+    const effects = person.statusEffects ?? {};
+    return person.hp > 0 && person.room === state.playerRoom && !person.hidden && isRoomLit(state, person.room)
+      && (effects.blind ?? 0) <= 0 && (effects.oblivious ?? 0) <= 0;
+  });
+  updateKillerSight(host, state, visible);
   for (const person of npcs(state)) {
     if (state.result) break;
     if (person.hp <= 0 || person.room !== state.playerRoom) continue;
@@ -118,6 +138,14 @@ export function npcWitnessEvent(host: NpcHost,
       !person.hidden &&
       person.room === room,
   );
+  const attackVictim = event === 'attack' ? state.people.find((person) => person.id === subjectId && person.role !== 'police') : undefined;
+  const victimSawAttack = !!attackVictim && attackVictim.room === room && !attackVictim.hidden
+    && (attackVictim.statusEffects?.blind ?? 0) <= 0 && (attackVictim.statusEffects?.oblivious ?? 0) <= 0;
+  const bystanderSawAttack = witnesses.some((person) =>
+    (person.statusEffects?.blind ?? 0) <= 0 && (person.statusEffects?.oblivious ?? 0) <= 0,
+  );
+  if (!witnesses.length && !(event === 'attack' && victimSawAttack && isRoomLit(state, room))) return 0;
+  if (event === 'attack' && isRoomLit(state, room) && (victimSawAttack || bystanderSawAttack)) host.addAlarm(state, 5);
   if (!witnesses.length) return 0;
 
   const supernatural = KILLER_MAP[state.killer]?.school === 'supernatural';
@@ -178,11 +206,20 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
   const ambush = ambushActive(state);
   const before = host.snapshotRooms(state);
   const here = peopleInRoom(state, state.playerRoom).filter(
-    (p) => p.hp > 0,
+    (p) => p.hp > 0 && p.role !== 'police',
   );
+  // 玩家进入新房间，开始一段新的目击事件；与上个房间的可见状态分开计数。
+  updateKillerSight(host, state, false);
+  const canSeeKiller = !hidden && effectiveFearRadius(state) > 0 && here.some((person) => {
+    const effects = person.statusEffects ?? {};
+    return !person.hidden && isRoomLit(state, person.room)
+      && (effects.blind ?? 0) <= 0 && (effects.oblivious ?? 0) <= 0;
+  });
+  updateKillerSight(host, state, canSeeKiller);
 
   // 恐惧范围为 0 时，幸存者无法侦测玩家；迈尔斯可在同屋静默尾随。
   if (effectiveFearRadius(state) === 0) {
+    updateKillerSight(host, state, false);
     here.forEach((person) => { person.activity = '没有察觉到你的存在'; });
     return;
   }

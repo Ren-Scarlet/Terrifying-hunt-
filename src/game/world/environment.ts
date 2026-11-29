@@ -9,8 +9,15 @@ import { random, randomOf } from '../random';
 import { ROOMS, ROOM_MAP } from '../rooms';
 import type { GameState, RoomId } from '../types';
 import { workingPhones } from './phones';
-import { npcPeople as npcs } from './roomState';
+import { isRoomLit, npcPeople as npcs } from './roomState';
 import type { NpcHost } from '../npc/ai/host';
+
+function flickerCircuit(host: NpcHost, state: GameState, circuit: GameState['powerCircuits'][number], turns: number): void {
+  const occupants = npcs(state).filter((person) => person.hp > 0 && circuit.affectedRooms.includes(person.room));
+  const wasLit = occupants.some((person) => isRoomLit(state, person.room));
+  circuit.flickerTurns = turns;
+  if (wasLit && occupants.some((person) => !isRoomLit(state, person.room))) host.addAlarm(state, 3);
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -40,7 +47,7 @@ function triggerCommonEvent(host: NpcHost, state: GameState): boolean {
     const circuits = state.powerCircuits.filter((circuit) => !circuit.broken && (circuit.flickerTurns ?? 0) <= 0);
     if (!circuits.length) return false;
     const circuit = randomOf(circuits);
-    circuit.flickerTurns = 2;
+    flickerCircuit(host, state, circuit, 2);
     state.noiseRoom = circuit.breakerRoom;
     state.disturbances.push({ room: circuit.breakerRoom, turn: state.turn, clock: state.trailClock, label: '电闸发出爆响' });
     const affected = npcs(state).filter((person) => person.hp > 0 && circuit.affectedRooms.includes(person.room));
@@ -181,7 +188,7 @@ export function triggerEnvironmentalEvent(host: NpcHost, state: GameState): void
     );
     if (circuits.length) {
       const circuit = randomOf(circuits);
-      circuit.flickerTurns = 1;
+      flickerCircuit(host, state, circuit, 1);
       host.log(state, `【环境事件】${circuit.name}的灯光突然闪烁，整片区域陷入短暂黑暗。`);
       return;
     }

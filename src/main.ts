@@ -94,6 +94,7 @@ import { mountFloorplanScene, type SceneHandle } from './ui/scene';
 import { playHeartbeat, playSfx, playStep, playSurvivorHit, playSurvivorDeath, preloadAudio, setMusic, toggleMute, unlockAudio } from './ui/audio';
 import type { SfxName } from './ui/audio';
 import { currentMenuMap, rollMenuMap } from './ui/mapArt';
+import type { HuntingGroundId } from './game/maps';
 import { ActionRegistry, type ActionContext, type ActionTable } from './ui/actions';
 import { applyTuneChange, createAdminActions } from './ui/adminActions';
 import { createMenuActions } from './ui/menuActions';
@@ -469,7 +470,7 @@ function render(): void {
   } else if (view.panel === 'admin') {
     html = renderAdmin();
   } else if (view.panel === 'accessories') {
-    html = renderAccessoryLoadout(save, session.accessoryDraft, session.pendingRun !== null);
+    html = renderAccessoryLoadout(save, session.accessoryDraft, session.pendingRun !== null, session.pendingMapId, session.pendingRun === 'free');
   } else if (view.panel === 'deck') {
     html = renderDeckEditor(session.editorDeck, save.unlockedCards, save.killer ?? '迈克尔·迈尔斯', save.sharedCards ?? []);
   } else if (view.panel === 'achievements') {
@@ -910,7 +911,7 @@ function afterAction(): void {
 }
 
 
-function startGame(freeHunt = false, loadout: string[] = []): void {
+function startGame(freeHunt = false, loadout: string[] = [], mapId: HuntingGroundId | 'random' = 'random'): void {
   rogueGame = false;
   playedDeathLogMessages.clear();
   knownSurvivorIds = new Set();
@@ -929,7 +930,7 @@ function startGame(freeHunt = false, loadout: string[] = []): void {
   const killer = save.killer ?? '迈克尔·迈尔斯';
   const mission = freeHunt ? generateFreeHunt() : generateMission(killer);
   chaseMusicUntil = 0;
-  game = createGame(save.deck, mission, killer, currentMenuMap().id, loadout);
+  game = createGame(save.deck, mission, killer, mapId === 'random' ? currentMenuMap().id : mapId, loadout);
   showGame();
   lastKills = game.kills;
   lastWanted = game.wanted;

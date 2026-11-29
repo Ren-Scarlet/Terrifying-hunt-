@@ -71,7 +71,8 @@ export function breakDoor(host: NpcHost, state: GameState, room: RoomId): boolea
     person.alert = clamp(person.alert + 24, 0, 100);
     person.fear = clamp(person.fear + 12, 0, 100);
   });
-  host.addAlarm(state, 5);
+  const witnesses = npcs(state).filter((person) => person.room === room && person.hp > 0);
+  if (witnesses.length) host.addAlarm(state, 5);
   awardBlood(state, 'control', `破坏木门 · ${roomName(room)}`, BLOOD.breakDoor, { key: `door:${room}`, limit: 1 });
   state.attackReady = true;
   host.afterPlayerAction(state);

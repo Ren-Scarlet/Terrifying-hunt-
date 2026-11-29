@@ -11,7 +11,7 @@ import { ROOM_MAP } from '../../rooms';
 import type { GameState, Person } from '../../types';
 import { nextStepToward } from '../../world/pathfinding';
 import { phoneWorks } from '../../world/phones';
-import { cabinetRoomsFor, isRoomLit, peopleInRoom } from '../../world/roomState';
+import { cabinetRoomsFor, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
 import { decide, type ActionKind, type DecisionContext } from './behavior';
 import { type ChaseState, afterFlee, canFlee, createChaseState, tickChase } from './chase';
 import { CHASE } from './chase';
@@ -37,6 +37,16 @@ function chaseOf(state: GameState, person: Person): ChaseState {
 function buildContext(state: GameState, person: Person): DecisionContext {
   const here = peopleInRoom(state, person.room);
   const chase = chaseOf(state, person);
+  const brokenCircuits = state.powerCircuits.filter((circuit) => circuit.broken);
+  const repairer = brokenCircuits.length
+    ? npcs(state)
+      .filter((candidate) => candidate.hp > 0 && !candidate.hidden && candidate.alert < 75 && candidate.fear < 60 && candidate.blockedTurns <= 0 && candidate.room !== state.playerRoom && state.chaseTargetId !== candidate.id)
+      .sort((a, b) => {
+        const da = Math.min(...brokenCircuits.map((circuit) => roomDistance(a.room, circuit.breakerRoom)));
+        const db = Math.min(...brokenCircuits.map((circuit) => roomDistance(b.room, circuit.breakerRoom)));
+        return da - db || a.id.localeCompare(b.id);
+      })[0]
+    : undefined;
   return {
     alert: person.alert,
     fear: person.fear,
@@ -46,6 +56,7 @@ function buildContext(state: GameState, person: Person): DecisionContext {
     startled: (person.startleTurns ?? 0) > 0,
     chased: state.chaseTargetId === person.id,
     phoneHere: phoneWorks(state, person.room),
+    repairAvailable: repairer?.id === person.id,
     totemHere: state.totems.includes(person.room),
     tvHere: state.tvRooms.includes(person.room) && !state.tvClosed.includes(person.room),
     allyDownedHere: here.some((other) => other.id !== person.id && other.role !== 'police' && other.hp <= 0),
@@ -134,6 +145,8 @@ function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKi
       return true;
     case 'call':
       return host.tryCall(state, person);
+    case 'repair':
+      return host.repairBreaker(state, person);
     case 'totem':
       return removeTotem(host, state, person);
     case 'tv': {
