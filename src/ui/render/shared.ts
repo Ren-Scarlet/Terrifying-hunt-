@@ -215,7 +215,7 @@ export function personChip(person: Person, attackable = false, carryable = false
     targetMode === 'hatchet'
       ? ' · 点击投掷狩猎飞斧'
       : person.role === 'police'
-          ? ' · 警察：不能攻击，他会循着现场追你'
+          ? (attackable ? ' · 持枪警察：可以攻击，击倒后将停止开枪' : ' · 持枪警察：固定驻守，不会巡逻')
           : attackable
             ? ' · 点击对他挥刀'
             : '';
