@@ -1,3 +1,4 @@
+import { ROOM_MAP, doorMarkerPosition } from '../../game/rooms';
 import type { RoomId } from '../../game/types';
 
 export type MatKind =
@@ -418,4 +419,41 @@ export const PROPS: Record<RoomId, Prop[]> = {
     { k: 'puddle', x: 0.46, y: 0.56, w: 0.24, h: 0.18 },
   ],
 };
+
+/**
+ * 家具布局随随机门网进行二次校验：每个门洞内侧保留连续通行廊道。
+ * 与门廊相交的实心家具整件移除，避免视觉上堵门、碰撞上也无法通过。
+ */
+const BLOCKING_PROP_KINDS = new Set<PropKind>([
+  'bed', 'wardrobe', 'desk', 'chair', 'shelf', 'counter', 'fridge', 'stove',
+  'table', 'fireplace', 'stairs', 'car', 'boiler', 'pipes', 'crate',
+  'tree', 'bush', 'fence', 'tires', 'bench', 'plant', 'sheet',
+]);
+
+export function propsForRoom(roomId: RoomId): Prop[] {
+  const props = PROPS[roomId] ?? [];
+  const room = ROOM_MAP[roomId];
+  if (!room || room.rect.width <= 0 || room.rect.height <= 0 || !room.neighbors.length) return props;
+
+  const doorLanes = room.neighbors.flatMap((neighborId) => {
+    const door = doorMarkerPosition(roomId, neighborId);
+    if (!door) return [];
+    const x = (door.left - room.rect.left) / room.rect.width;
+    const y = (door.top - room.rect.top) / room.rect.height;
+    if (door.orientation === 'vertical') {
+      return [{ left: x < 0.5 ? 0 : 0.76, right: x < 0.5 ? 0.24 : 1, top: Math.max(0, y - 0.13), bottom: Math.min(1, y + 0.13) }];
+    }
+    return [{ left: Math.max(0, x - 0.13), right: Math.min(1, x + 0.13), top: y < 0.5 ? 0 : 0.76, bottom: y < 0.5 ? 0.24 : 1 }];
+  });
+
+  return props.filter((prop) => {
+    if (!BLOCKING_PROP_KINDS.has(prop.k)) return true;
+    const halfW = prop.w / 2;
+    const halfH = prop.h / 2;
+    return !doorLanes.some((lane) =>
+      prop.x + halfW > lane.left && prop.x - halfW < lane.right &&
+      prop.y + halfH > lane.top && prop.y - halfH < lane.bottom,
+    );
+  });
+}
 
