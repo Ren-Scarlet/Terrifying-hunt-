@@ -149,7 +149,8 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
         parts.push(`<button type="button" class="room-feature execution-site execution-action ${state.executionSiteHint === roomId ? 'nearest' : ''} ${exhausted ? 'exhausted' : ''}" data-action="execute-special" data-method="${method.id}" ${canExecuteHere && !exhausted ? '' : 'disabled'} title="${escape(hint)}"><img class="execution-site-icon" src="${uiIcon('executionSite')}" alt="" aria-hidden="true" onerror="this.style.display='none'"><b>${escape(method.name)}</b><small>${siteUses}/3</small></button>`); 
       });
     } else {
-      parts.push(`<span class="room-feature execution-site ${state.executionSiteHint === roomId ? 'nearest' : ''}" title="地点处决地点：${executionSites.map((method) => escape(method.name)).join(' / ')}"><img class="execution-site-icon" src="${uiIcon('executionSite')}" alt="" aria-hidden="true" onerror="this.style.display='none'"><b>处决点 ${executionSites.length}</b></span>`);
+      const siteUses = state.executionSiteUses?.[roomId] ?? 0;
+      parts.push(`<span class="room-feature execution-site ${state.executionSiteHint === roomId ? 'nearest' : ''} ${siteUses >= 3 ? 'exhausted' : ''}" title="地点处决地点：${executionSites.map((method) => escape(method.name)).join(' / ')} · 已使用 ${siteUses}/3 次"><img class="execution-site-icon" src="${uiIcon('executionSite')}" alt="" aria-hidden="true" onerror="this.style.display='none'"><b>处决点 ${executionSites.length} · ${siteUses}/3</b></span>`);
     }
   }
   if ((state.crows ?? []).includes(roomId) && state.explored.includes(roomId)) {
