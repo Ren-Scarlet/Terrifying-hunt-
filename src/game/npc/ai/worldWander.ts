@@ -1,12 +1,12 @@
-import type { GameState, Person, RoomId } from '../types';
-import { doorMarkerPosition, ROOM_MAP } from '../rooms';
+import type { GameState, Person, RoomId } from '../../types';
+import { doorMarkerPosition, ROOM_MAP } from '../../rooms';
 import {
   findLocalPath,
   findNearestWalkablePoint,
   isLocalMovementBlocked,
   isLocalPointBlocked,
   type LocalPoint,
-} from '../../game/world/roomGeometry';
+} from '../../world/roomGeometry';
 
 type WanderState = {
   mode: 'wander' | 'flee';
@@ -274,7 +274,7 @@ export function advanceSurvivorWorldMovement(
     stepAlongPath(game, person, state, stepSize);
     const current = game.survivorLocalPositions[person.id];
 
-    if (state.route.length > 1) {
+    if (state.route.length > 1 && state.path.length > 0) {
       const nextRoom = state.route[1];
       const doorGoal = state.path[state.path.length - 1];
       if (Math.hypot(current.x - doorGoal.x, current.y - doorGoal.y) <= 4.2) {
