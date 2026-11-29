@@ -53,7 +53,7 @@ import {
 } from './game/engine';
 import { applyAlertEvent } from './game/npc/ai/model';
 import { localPointForPerson, survivorCanSeePlayer } from './game/world/perception';
-import { isLocalPointBlocked, isLocalMovementBlocked } from './game/world/obstacles';
+import { isLocalPointBlocked, isLocalMovementBlocked } from './game/world/roomGeometry';
 import { playerIsHidden } from './game/npc/ai/predicates';
 import { applyAchievements } from './game/achievements';
 import type { AchievementDef } from './game/achievements';
@@ -1921,7 +1921,7 @@ app.addEventListener('click', (event) => {
     x: Math.max(8, Math.min(92, (event.clientX - rect.left) / rect.width * 100)),
     y: Math.max(8, Math.min(92, (event.clientY - rect.top) / rect.height * 100)),
   };
-  if (isRoomPointBlocked(game.playerRoom, { x: next.x / 100, y: next.y / 100 }, 0.018)) return;
+  if (isLocalPointBlocked(game.playerRoom, next, 2.8)) return;
   const current = game.playerLocalPosition ?? { x: 50, y: 50 };
   const dx = next.x - current.x;
   const dy = next.y - current.y;
