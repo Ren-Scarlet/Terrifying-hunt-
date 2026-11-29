@@ -16,6 +16,7 @@ import { playerIsHidden } from '../npc/ai/predicates';
 import type { GameState, Person, RoomId } from '../types';
 import { cabinetRoomsFor, npcPeople as npcs } from '../world/roomState';
 import { localPointForPerson } from '../world/perception';
+import { hasLocalLineOfSight } from '../world/obstacles';
 import { isLocalSegmentBlocked } from '../world/roomGeometry';
 import type { NpcHost } from '../npc/ai/host';
 
@@ -130,9 +131,6 @@ export function throwHuntressHatchet(host: NpcHost, state: GameState, targetId: 
     x: playerRoomRect.left + playerRoomRect.width * playerLocal.x / 100,
     y: playerRoomRect.top + playerRoomRect.height * playerLocal.y / 100,
   };
-  const localIndex = (person: Person): number => state.people
-    .filter((p) => p.room === person.room && p.role !== 'police' && !p.hidden)
-    .findIndex((p) => p.id === person.id);
   const globalPoint = (person: Person) => {
     const rect = ROOM_MAP[person.room].rect;
     const local = localPointForPerson(state, person);
@@ -147,8 +145,9 @@ export function throwHuntressHatchet(host: NpcHost, state: GameState, targetId: 
   const lengthSquared = dx * dx + dy * dy;
   const length = Math.sqrt(lengthSquared) || 1;
   state.playerFacing = { x: dx / length, y: dy / length };
+  const targetLocal = localPointForPerson(state, aimedTarget);
   const blockedByFurniture = aimedTarget.room === state.playerRoom
-    && isLocalSegmentBlocked(state.playerRoom, playerLocal, { x: localPointForPerson(state, aimedTarget).x, y: localPointForPerson(state, aimedTarget).y });
+    && !hasLocalLineOfSight(state.playerRoom, playerLocal, targetLocal);
   const hit = blockedByFurniture ? null : state.people
     .filter((person) => person.role !== 'police' && person.hp > 0 && !person.hidden && huntressTargetable(host, state, person))
     .map((person) => {
