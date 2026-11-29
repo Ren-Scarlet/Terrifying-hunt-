@@ -443,8 +443,14 @@ function render(): void {
             : 'bgm';
   const chasing = !!game?.chaseTargetId;
   if (chasing) chaseMusicUntil = Date.now() + 3200;
-  const keepChaseMusic = !!game && Date.now() < chaseMusicUntil;
-  setMusic(view.screen === 'menu' || !game ? 'menu' : keepChaseMusic ? chaseTrack : 'bgm');
+  const keepChaseMusic = view.screen === 'game' && game?.phase === 'playing' && Date.now() < chaseMusicUntil;
+  // 结算画面停止追击曲与对局环境曲，不沿用上一局追击状态。
+  if (view.screen === 'result' || game?.phase === 'gameover') {
+    chaseMusicUntil = 0;
+    setMusic(null);
+  } else {
+    setMusic(view.screen === 'menu' || !game ? 'menu' : keepChaseMusic ? chaseTrack : 'bgm');
+  }
   let html = '';
   // 面板最多只有一个（viewState 保证互斥），因此这里不需要再比较哪个布尔量优先。
   if (view.panel === 'workshop') {
