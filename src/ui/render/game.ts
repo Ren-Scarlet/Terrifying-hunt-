@@ -510,7 +510,6 @@ export function renderGame(state: GameState, killer: KillerProfile): string {
 function roomActionsHtml(state: GameState, roomId: RoomId): string {
   if (state.phase !== 'playing') return '';
   const here = state.playerRoom === roomId;
-  const adjacent = ROOM_MAP[state.playerRoom].neighbors.includes(roomId);
   const actions: string[] = [];
 
   if (here && state.carriedCorpseId) {
