@@ -19,7 +19,7 @@ import type { NpcHost } from '../npc/ai/host';
 
 function visibleMyersStalkTargets(host: NpcHost, state: GameState) {
   // 只排除无法观察的目标；正在逃跑但仍在视野里的幸存者也可以被观察。
-  return npcs(state).filter((person) => person.hp > 0 && !person.hidden && person.role !== 'police' && host.isRoomVisible(state, person.room));
+  return npcs(state).filter((person) => person.hp > 0 && !person.hidden && person.role !== 'police' && host.isPersonVisible(state, person));
 }
 
 function trapPlacementBlockReason(host: NpcHost, state: GameState): string | null {
