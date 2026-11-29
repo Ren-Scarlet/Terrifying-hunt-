@@ -297,8 +297,7 @@ function captureAttackGhosts(): Map<string, AttackGhost> {
     const room = chip.closest<HTMLElement>('.room[data-room]');
     if (!id || !room) return;
     const clone = chip.cloneNode(true) as HTMLElement;
-    clone.classList.add('attack-ghost');
-    clone.removeAttribute('data-action');
+    clone.classList.add('attack-ghost');    clone.removeAttribute('data-action');
     clone.removeAttribute('data-person-id');
     clone.removeAttribute('data-attack');
     clone.setAttribute('aria-hidden', 'true');
@@ -422,17 +421,34 @@ function syncLocalVision(): void {
       const dy = current.y - (game.playerLocalPosition?.y ?? 50);
       const length = Math.hypot(dx, dy) || 1;
       const away = { x: dx / length, y: dy / length };
-      const side = { x: -away.y, y: away.x };
-      const candidates = [away, { x: away.x + side.x * 0.8, y: away.y + side.y * 0.8 }, { x: away.x - side.x * 0.8, y: away.y - side.y * 0.8 }];
-      const step = person.alert >= 75 ? 3.4 : 2.2;
-      const next = candidates.map((dir) => {
-        const size = Math.hypot(dir.x, dir.y) || 1;
-        return { x: Math.max(8, Math.min(92, current.x + dir.x / size * step)), y: Math.max(8, Math.min(92, current.y + dir.y / size * step)), dir };
-      }).find((point) => !isLocalPointBlocked(person.room, { x: point.x, y: point.y }, 1.2));
-      if (next) {
+      const step = person.alert >= 75 ? 2.8 : 1.9;
+      // 以远离杀手为主方向，向两侧展开多个候选角度；使用整段扫掠碰撞，
+      // 避免 NPC 每次只检查落点、结果直接穿过家具或卡在家具边缘抖动。
+      const angles = [-1.45, -1.0, -0.58, 0, 0.58, 1.0, 1.45];
+      const nearbyPeople = localPeople.filter((other) => other.id !== person.id && other.hp > 0);
+      const candidates = angles.map((angle) => {
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        const dir = { x: away.x * cos - away.y * sin, y: away.x * sin + away.y * cos };
+        const point = {
+          x: Math.max(8, Math.min(92, current.x + dir.x * step)),
+          y: Math.max(8, Math.min(92, current.y + dir.y * step)),
+        };
+        const blocked = isLocalMovementBlocked(person.room, current, point, 1.5);
+        const crowdDistance = nearbyPeople.reduce((nearest, other) => {
+          const otherPoint = game!.survivorLocalPositions?.[other.id] ?? localPointForPerson(game!, other);
+          return Math.min(nearest, Math.hypot(point.x - otherPoint.x, point.y - otherPoint.y));
+        }, 100);
+        const playerDistance = Math.hypot(point.x - (game!.playerLocalPosition?.x ?? 50), point.y - (game!.playerLocalPosition?.y ?? 50));
+        const score = playerDistance + Math.min(crowdDistance, 12) * 0.28 - Math.abs(angle) * 0.7;
+        return { ...point, dir, blocked, score };
+      }).filter((point) => !point.blocked)
+        .sort((a, b) => b.score - a.score);
+      const next = candidates[0];
+      if (next && Math.hypot(next.x - current.x, next.y - current.y) > 0.1) {
         game.survivorLocalPositions![person.id] = { x: next.x, y: next.y };
         game.survivorFacing![person.id] = { x: next.dir.x, y: next.dir.y };
-        person.activity = '在房间内躲避并拉开距离';
+        person.activity = '绕开障碍并与屠夫保持距离';
       }
     }
   }
@@ -598,7 +614,6 @@ function renderMarkupPreservingMap(html: string): void {
   previousViewport.replaceChildren(previousFloorplan, ...freshViewportNodes);
   nextViewport.replaceWith(previousViewport);
 }
-
 
 type DisplayScale = 'standard' | 'large' | 'xlarge';
 type DisplaySettings = { interfaceScale: DisplayScale; fontScale: DisplayScale; mapScale: DisplayScale };
@@ -897,8 +912,7 @@ function syncScene(): void {
       scene = null;
     }
     document.body.classList.remove('danger');
-    return;
-  }
+    return;  }
   scene = mountFloorplanScene(host, game);
 
   const here = game.playerRoom;
@@ -1197,8 +1211,7 @@ function rogueNextFloor(offer: RogueOffer | null): void {
 /** 肉鸽：中途结束 / 失败，清掉进度。 */
 function endRogue(): void {
   rogueOffers = null;
-  save = { ...save, rogue: null };
-  writeSave(save);
+  save = { ...save, rogue: null };  writeSave(save);
   render();
 }
 
@@ -1497,7 +1510,6 @@ function createGameActions(): ActionTable {
       drawCardAction(currentGame());
       afterAction();
     },
-
     move: ({ target }) => {
       const game = currentGame();
       const room = target.dataset.room as RoomId | undefined;
@@ -1797,8 +1809,7 @@ registry.register('配件工坊', {
     render();
     void verifyGitHubToken(token)
       .then((login) => { workshopState.status = '已授权：' + login + '，可以点发布了'; })
-      .catch((error: unknown) => { workshopState.status = '验证失败：' + (error instanceof Error ? error.message : '未知错误'); })
-      .finally(() => render());
+      .catch((error: unknown) => { workshopState.status = '验证失败：' + (error instanceof Error ? error.message : '未知错误'); })      .finally(() => render());
   },
   'workshop-publish': () => {
     const list = customAccessoriesForPublish();
@@ -2097,8 +2108,7 @@ document.addEventListener('change', (event) => {
       if (workshopState.editing) workshopState.editing.iconData = String(reader.result);
       render();
     };
-    reader.readAsDataURL(file);
-    return;
+    reader.readAsDataURL(file);    return;
   }
   if (el.id === 'wsImportInput' && el.files?.[0]) {
     const reader = new FileReader();
