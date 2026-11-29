@@ -575,7 +575,7 @@ function movementFrame(now: number): void {
   if (length > 0) {
     dx /= length;
     dy /= length;
-    game.playerFacing = { x: dx, y: dy };
+    // 移动方向与瞄准方向分离：WASD 不再抢写鼠标控制的朝向。
     const position = game.playerLocalPosition ?? (game.playerLocalPosition = { x: 50, y: 50 });
     const speed = 27;
     const rawX = position.x + dx * speed * dt;
