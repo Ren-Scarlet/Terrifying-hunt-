@@ -34,7 +34,6 @@ export function attackBlockReason(host: NpcHost, state: GameState, targetId?: st
   if (targetId) {
     const picked = state.people.find((p) => p.id === targetId);
     if (!picked) return '这个人已经不在现场了';
-    if (picked.role === 'police' && state.policeAssaulted) return '警员已经倒下，别再看了';
     if (picked.room !== state.playerRoom) return '他不在这间屋里';
     if (picked.hidden) return '他躲起来了，先搜索这间屋子';
     if (picked.hp <= 0) return '目标已经倒地，请使用「处决」按钮';
@@ -42,10 +41,9 @@ export function attackBlockReason(host: NpcHost, state: GameState, targetId?: st
   if (!state.attackReady) return '刀还没收回来：先挪一步或出一张牌';
   if (state.energy < costOverride) return `需要 ${costOverride} 点行动点`;
   if (host.findVictim(state, state.playerRoom, Infinity, false, targetId)) return '';
-  const downedHere = peopleInRoom(state, state.playerRoom).some((p) => p.role !== 'police' && p.hp <= 0);
+  const downedHere = peopleInRoom(state, state.playerRoom).some((p) => p.hp <= 0);
   if (downedHere) return '当前房间只有倒地目标，请使用「处决」按钮';
-  const onlyPolice = peopleInRoom(state, state.playerRoom).some((p) => p.role === 'police');
-  return onlyPolice ? '屋里只有警察——他不能攻击，别在他眼皮底下动手' : '这间屋子里没有站立目标';
+  return '这间屋子里没有站立目标';
 }
 
 export function canAttack(host: NpcHost, state: GameState, targetId?: string): boolean {
@@ -191,11 +189,11 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   const alone = npcs(state).every((person) =>
     person.id === target.id || person.room !== state.playerRoom || person.hp <= 0,
   );
-  const ambushStrike = ambushActive(state) && target.role !== 'police' && target.alert < 100 && alone;
+  const ambushStrike = ambushActive(state) && target.alert < 100 && alone;
   // 难逃一死：警报拉满（最终危机）之后才生效；图腾被拆光也会失效。
   const noedActive = state.hexNoedActive && state.alarm >= ALARM_MAX && state.totems.length > 0;
   state.energy -= attackCost;
-  if (state.killer === '护士' && state.nurseFollowUp && target.role !== 'police') {
+  if (state.killer === '护士' && state.nurseFollowUp) {
     state.huntCounters.nurseBlinkAttacks += 1;
     state.nurseFollowUp = false;
     state.nurseFatiguePending = false;
@@ -204,16 +202,6 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   }
   state.attackReady = false;
   state.lastAttackedId = target.id;
-  if (target.role === 'police') {
-    state.policeAssaulted = true;
-    state.heatTurn = state.turn;
-    state.policeLock = 1;
-    target.alert = 100;
-    target.fear = Math.max(target.fear, 40);
-    host.addWanted(state, 6);
-    host.addAlarm(state, 12);
-    host.log(state, '你居然对警员动了刀——暴露度暴涨 +72，警察会立刻咬住你。');
-  }
   host.log(
     state,
     target.hp <= 0
