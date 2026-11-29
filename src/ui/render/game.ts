@@ -977,7 +977,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
           <div class="play-status"><b>${escape(guidanceTitle)}</b><span> · ${escape(guidanceDetail)}</span></div>
         </div>
 
-        <div class="hint">W A S D 房间移动　E 交互　G 放下<br>方向键镜头　F 跟随　0 全局　＋ / − 缩放　T 任务　H 隐藏界面</div>
+        <div class="hint">W A S D 房间内移动／抵达门口跨房间（1 AP）　E 交互　G 放下<br>方向键镜头　F 跟随　0 全局　滚轮／＋／− 缩放　T 任务　H 隐藏界面</div>
         <div class="bottom-hud" id="bottomHud">
           <div class="action-pill">
             <div class="hand-actions">
