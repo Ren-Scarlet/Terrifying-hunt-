@@ -4,7 +4,7 @@
  * 判定与执行放在一起，是因为两者共用同一套目标选择规则；
  * 界面只读判定，真正改世界的是下面这些执行函数。
  */
-import { ALARM_MAX, ATTACK_COST, QTE_EXECUTION_THRESHOLD, QTE_PERFECT_BONUS, SURVIVOR_MAX_HP } from '../constants';
+import { ALARM_MAX, QTE_EXECUTION_THRESHOLD, QTE_PERFECT_BONUS, SURVIVOR_MAX_HP } from '../constants';
 import { getExecutionMethod, createExecutionScene } from '../execution';
 import { modifierValue } from '../modifiers';
 import { random } from '../random';
