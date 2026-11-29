@@ -4,6 +4,7 @@
  */
 import { CARD_MAP, CARDS, STARTING_DECK, deckCardsForKiller } from '../src/game/data/cards';
 import { localPointForPerson, perceptionRadius } from '../src/game/world/perception';
+import { advanceSurvivorWorldMovement } from '../src/game/npc/ai/worldWander';
 import { findLocalPath, findNearestWalkablePoint, isLocalPointBlocked, isLocalMovementBlocked, isLocalSegmentBlocked } from '../src/game/world/roomGeometry';
 import { PROPS } from '../src/ui/scene/config';
 import { ACTIVE_KILLERS, KILLERS, STARTER_KILLERS } from '../src/game/data/killers';
@@ -180,6 +181,40 @@ check('房间导航：所有相邻房间的门内出生点均能绕开家具走�
   }
   return true;
 })());
+/** 全地图 NPC：低警戒漫游会穿门，高警戒逃跑会离开屠夫所在房间。 */
+check('NPC 自主活动：低警戒幸存者会沿真实门洞跨房间漫游', (() => {
+  const state = newGame();
+  const walker = state.people.find((person) => person.role !== 'police' && person.hp > 0)!;
+  state.people.forEach((person) => { if (person.id !== walker.id) person.hidden = true; });
+  walker.hidden = false;
+  walker.blockedTurns = 0;
+  walker.alert = 0;
+  walker.room = state.playerRoom;
+  state.survivorLocalPositions = { [walker.id]: { x: 50, y: 50 } };
+  const startingRoom = walker.room;
+  let crossed = false;
+  for (let tick = 1; tick <= 90 && !crossed; tick += 1) {
+    crossed = advanceSurvivorWorldMovement(state, tick * 500, () => 0.23);
+  }
+  return crossed && walker.room !== startingRoom &&
+    !isLocalPointBlocked(walker.room, state.survivorLocalPositions?.[walker.id] ?? { x: 50, y: 50 }, 1.3);
+})());
+check('NPC 自主活动：高警戒幸存者会离开屠夫所在房间', (() => {
+  const state = newGame();
+  const runner = state.people.find((person) => person.role !== 'police' && person.hp > 0)!;
+  state.people.forEach((person) => { if (person.id !== runner.id) person.hidden = true; });
+  runner.hidden = false;
+  runner.blockedTurns = 0;
+  runner.alert = 85;
+  runner.room = state.playerRoom;
+  state.survivorLocalPositions = { [runner.id]: { x: 50, y: 50 } };
+  for (let tick = 1; tick <= 120 && runner.room === state.playerRoom; tick += 1) {
+    advanceSurvivorWorldMovement(state, tick * 500, () => 0.17);
+  }
+  return runner.room !== state.playerRoom &&
+    state.survivorLocalPositions?.[runner.id] !== undefined;
+})());
+
 /** 家具边缘切向移动不能被当成继续挤入家具；这是“贴家具发黏”的回归。 */
 check('房间碰撞：贴着家具边缘平行移动不会被误判为阻挡', (() => {
   for (const room of ROOMS) {
