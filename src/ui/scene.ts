@@ -1014,7 +1014,9 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 门洞：玩家能走过去的门，门框附近透一点冷光
     const myDoors = doorHoles(view).filter(
-      (hole) => hole.room === state.playerRoom || hole.other === state.playerRoom,
+      (hole) =>
+        (hole.room === state.playerRoom && isRoomVisible(state, hole.other)) ||
+        (hole.other === state.playerRoom && isRoomVisible(state, hole.room)),
     );
     for (const hole of myDoors) {
       const horizontalWall = hole.side === 'left' || hole.side === 'right';
