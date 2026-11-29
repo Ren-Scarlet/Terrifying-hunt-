@@ -549,11 +549,31 @@ function movementFrame(now: number): void {
     let nextX = Math.max(8, Math.min(92, rawX));
     let nextY = Math.max(8, Math.min(92, rawY));
     if (isLocalMovementBlocked(game.playerRoom, position, { x: nextX, y: nextY })) {
-      const xOnly = { x: nextX, y: position.y };
-      const yOnly = { x: position.x, y: nextY };
-      if (!isLocalMovementBlocked(game.playerRoom, position, xOnly)) nextY = position.y;
-      else if (!isLocalMovementBlocked(game.playerRoom, position, yOnly)) nextX = position.x;
-      else { nextX = position.x; nextY = position.y; }
+      const slideDistance = speed * dt;
+      const xOnly = { x: Math.max(8, Math.min(92, position.x + Math.sign(dx) * slideDistance)), y: position.y };
+      const yOnly = { x: position.x, y: Math.max(8, Math.min(92, position.y + Math.sign(dy) * slideDistance)) };
+      const xBlocked = !isLocalMovementBlocked(game.playerRoom, position, xOnly);
+      const yBlocked = !isLocalMovementBlocked(game.playerRoom, position, yOnly);
+      if (xBlocked && !yBlocked) {
+        // 碰到家具侧面时沿墙滑行，保持完整切向速度，不再因对角分量被削掉而显得减速。
+        nextX = xOnly.x;
+        nextY = position.y;
+      } else if (yBlocked && !xBlocked) {
+        nextX = position.x;
+        nextY = yOnly.y;
+      } else if (xBlocked && yBlocked) {
+        // 斜向擦过家具角时选择主要移动轴，避免两轴都被判定为阻挡而原地发黏。
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          nextX = xOnly.x;
+          nextY = position.y;
+        } else {
+          nextX = position.x;
+          nextY = yOnly.y;
+        }
+      } else {
+        nextX = position.x;
+        nextY = position.y;
+      }
     }
     if (Math.abs(nextX - position.x) + Math.abs(nextY - position.y) > 0.001) {
       setLocalPlayerPosition(nextX, nextY, now);
