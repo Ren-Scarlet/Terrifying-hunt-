@@ -69,6 +69,8 @@ import { addLevel, bloodwebCost, progressOf, rollBloodweb, syncSharedCards } fro
 import type { BloodwebOffer } from './game/progress';
 import type { RogueOffer, RogueRun } from './game/rogue';
 import { CABINET_ROOMS, ROOM_MAP, doorMarkerPosition } from './game/rooms';
+import { roomDistance } from './game/navigation';
+import { nextStepToward } from './game/world/pathfinding';
 import { SURVIVOR_MAP } from './game/survivors';
 import type { ExecutionMethodId } from './game/execution';
 import type { GameState, RoomId, SaveData } from './game/types';
@@ -161,6 +163,9 @@ let localSpottedIds = new Set<string>();
 let lastSurvivorMotionAt = 0;
 let lastMouseAttackAt = 0;
 const survivorWanderTargets = new Map<string, { x: number; y: number }>();
+const survivorRoomMoveAt = new Map<string, number>();
+let survivorRoomChangePending = false;
+let lastSurvivorRoomRenderAt = 0;
 let lastShownExecutionSeq = 0;
 
 const app = document.getElementById('app')!;
@@ -488,9 +493,60 @@ function syncLocalVision(): void {
   });
 }
 
-// 即使玩家停在原地观察，幸存者也会继续走动；不触发整页重绘。
+function tickSurvivorRoomRoutines(now: number): void {
+  if (!game) return;
+  for (const person of game.people) {
+    if (person.role === 'police' || person.hp <= 0 || person.hidden || person.blockedTurns > 0) continue;
+    // 正在执行明确任务、救援、治疗或躲藏的幸存者不会为了闲逛中断手头工作。
+    if (/电话|电闸|修复|维修|翻找|包扎|救援|拖|图腾|报警|反锁|柜子|倒地|被按|被杀手|治疗|逃生点/.test(person.activity)) continue;
+    const dueAt = survivorRoomMoveAt.get(person.id);
+    if (dueAt === undefined) {
+      survivorRoomMoveAt.set(person.id, now + 4500 + Math.random() * 6500);
+      continue;
+    }
+    if (now < dueAt) continue;
+
+    const avoidPlayer = !playerIsHidden(game) || person.alert >= 40;
+    const options = ROOM_MAP[person.room].neighbors.filter((next) => {
+      if (game!.barricades.includes(next)) return false;
+      const avoid = avoidPlayer ? [game!.playerRoom] : [];
+      return nextStepToward(game!, person.room, next, avoid, true) === next;
+    });
+    const currentDistance = roomDistance(person.room, game.playerRoom);
+    const saferOptions = person.alert >= 40
+      ? options.filter((next) => roomDistance(next, game!.playerRoom) > currentDistance)
+      : options;
+    const choices = saferOptions.length ? saferOptions : options;
+    if (choices.length) {
+      const nextRoom = choices[Math.floor(Math.random() * choices.length)];
+      person.room = nextRoom;
+      if (game.survivorLocalPositions) delete game.survivorLocalPositions[person.id];
+      survivorWanderTargets.delete(person.id);
+      person.activity = person.alert >= 40 ? '沿走廊逃离' : '正在房间间走动';
+      survivorRoomChangePending = true;
+    }
+    const delay = person.alert >= 75
+      ? 4200 + Math.random() * 1800
+      : person.alert >= 40
+        ? 6200 + Math.random() * 2600
+        : 10500 + Math.random() * 8500;
+    survivorRoomMoveAt.set(person.id, now + delay);
+  }
+
+  // 合并短时间内多名 NPC 的房间变化，避免连续重绘 HUD。
+  if (survivorRoomChangePending && now - lastSurvivorRoomRenderAt >= 1000) {
+    survivorRoomChangePending = false;
+    lastSurvivorRoomRenderAt = now;
+    render();
+  }
+}
+
+// 即使玩家停在原地观察，幸存者也会继续在房间内走动，并按日常路线穿过房门。
 window.setInterval(() => {
-  if (game && inGame() && game.phase === 'playing') syncLocalVision();
+  if (!game || !inGame() || game.phase !== 'playing') return;
+  const now = Date.now();
+  tickSurvivorRoomRoutines(now);
+  syncLocalVision();
 }, 180);
 
 function setLocalPlayerPosition(x: number, y: number, now: number): void {
