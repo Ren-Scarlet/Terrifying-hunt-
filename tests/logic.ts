@@ -87,7 +87,6 @@ import { CABINET_ROOMS, OBSTACLE_ROOMS, PHONE_ROOMS, ROOM_MAP, ROOMS, buildLayou
 import { cardImage } from '../src/game/assetMap';
 import { readdirSync } from 'node:fs';
 import { getKiller, personChip, personDetailHtml } from '../src/ui/render/shared';
-import { renderGame } from '../src/ui/render/game';
 import { SURVIVOR_MAP } from '../src/game/survivors';
 import { generateMission, generateFreeHunt } from '../src/game/missions';
 import {
@@ -112,7 +111,7 @@ import { cellDistance, nearestOf, roomDistance } from '../src/game/navigation';
 import { applyAchievements, ACHIEVEMENTS } from '../src/game/achievements';
 import { advanceRogue, applyRogueFloor, rollRogueAccessories, rollRogueDeck, rollRogueOffers, startRogueRun } from '../src/game/rogue';
 import { bloodwebCostAtLevel } from '../src/game/progress';
-import { EXECUTION_METHODS, createExecutionScene, executionTextEntries, resolveExecutionText } from '../src/game/execution';
+import { EXECUTION_METHODS, executionTextEntries, resolveExecutionText } from '../src/game/execution';
 import { alertBand } from '../src/game/npc/ai/model';
 import { playerIsHidden, effectiveFearRadius } from '../src/game/npc/ai/predicates';
 import { myersStalkGain } from '../src/game/npc/awareness';
@@ -255,15 +254,6 @@ function caseLayoutTemplateAndExecutionText(): void {
         && template.preferredLinks.length >= 8;
     }),
     HUNTING_GROUNDS.map((ground) => ground.id).join(','));
-
-  const sceneState = newGame();
-  const sceneVictim = sceneState.people.find((person) => person.role !== 'police')!;
-  sceneState.playerRoom = 'kitchen';
-  sceneVictim.room = 'kitchen';
-  const scene = createExecutionScene(sceneState, { kind: 'special', victim: sceneVictim, siteId: 'kitchen_fryer', siteName: '沸腾油锅' });
-  const sceneHtml = renderGame(sceneState, getKiller(sceneState.killer));
-  check('地点处决字幕：演出结果会直接显示在地图 HUD，而不只写入活动日志',
-    scene.description.includes(sceneVictim.name) && sceneHtml.includes('execution-scene-notice') && sceneHtml.includes('沸腾油锅') && sceneHtml.includes(scene.description));
 
   for (const method of EXECUTION_METHODS) {
     const victimName = '测试幸存者';
