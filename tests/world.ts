@@ -170,5 +170,13 @@ check('迈尔斯尾随模式：走一步要 2 点', moveCost(moveGame, nextRoom)
   `cost=${moveCost(moveGame, nextRoom)}`);
 moveGame.myersStalking = false;
 
+/* ---------------- 地图结构 ---------------- */
+
+check('哈登菲尔德为四栋住宅 + 一条主路，共 21 个空间节点',
+  game.mapId === 'lampkin' && ROOMS.length === 21 && ROOM_MAP.garden.neighbors.length === 4,
+  `map=${game.mapId} rooms=${ROOMS.length} streetLinks=${ROOM_MAP.garden.neighbors.length}`);
+createGame(STARTING_DECK, undefined, '设陷者', 'midwich');
+check('室内地图压缩为单栋建筑的 16 个房间节点', ROOMS.length === 16, `rooms=${ROOMS.length}`);
+
 console.log(`\n世界查询 ${pass} 通过 / ${fail} 失败`);
 if (fail > 0) process.exitCode = 1;
