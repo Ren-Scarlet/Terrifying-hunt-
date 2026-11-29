@@ -7,6 +7,7 @@
 import { SURVIVOR_INJURED_HP } from '../../constants';
 import { roomName } from '../../missions';
 import { roomDistance } from '../../navigation';
+import { nextStepToward } from '../../world/pathfinding';
 import { random, randomOf } from '../../random';
 import { ROOM_MAP } from '../../rooms';
 import type { GameState, Person } from '../../types';
@@ -53,11 +54,39 @@ export function fleeAway(
   if (!options.length) return false;
   const from = roomName(person.room);
   const fromId = person.room;
-  const best = options
-    .map((r) => ({ r, d: roomDistance(r, state.playerRoom) }))
-    .sort((a, b) => b.d - a.d);
-  const top = best[0]?.d ?? 0;
-  person.room = randomOf(best.filter((b) => b.d >= top - 1).map((b) => b.r));
+
+  // 高警觉或最终危机时，不再随机朝「更远一点」的房间乱跑：锁定一个出口，沿 BFS 最短路持续前进。
+  let destination: (typeof options)[number] | null = null;
+  if (mayExit && state.escapeRooms.length) {
+    const targets = state.escapeRooms.filter((room) => room !== person.room && !isLocked(state, room));
+    const target = person.escapeTargetRoom && targets.includes(person.escapeTargetRoom)
+      ? person.escapeTargetRoom
+      : [...targets].sort((a, b) => roomDistance(person.room, a) - roomDistance(person.room, b) || a.localeCompare(b))[0];
+    if (target) {
+      const route = nextStepToward(state, person.room, target, [state.playerRoom, ...(person.lastFleeRoom ? [person.lastFleeRoom] : [])]);
+      const fallbackRoute = route ?? nextStepToward(state, person.room, target, [state.playerRoom]);
+      if (fallbackRoute && options.includes(fallbackRoute)) {
+        destination = fallbackRoute;
+        person.escapeTargetRoom = target;
+      } else {
+        person.escapeTargetRoom = undefined;
+      }
+    }
+  }
+
+  // 被追但尚未决定逃生时，优先选择远离杀手的路；上一格会被暂时排除，防止 A→B→A 折返。
+  if (!destination) {
+    const forwardOptions = options.filter((room) => room !== person.lastFleeRoom);
+    const candidates = forwardOptions.length ? forwardOptions : options;
+    destination = [...candidates].sort((a, b) =>
+      roomDistance(b, state.playerRoom) - roomDistance(a, state.playerRoom) ||
+      (a === state.lastPlayerRoom ? 1 : 0) - (b === state.lastPlayerRoom ? 1 : 0) ||
+      a.localeCompare(b),
+    )[0];
+  }
+  if (!destination) return false;
+  person.lastFleeRoom = fromId;
+  person.room = destination;
   person.alert = Math.max(0, person.alert - 12);
   person.activity = '夺路而逃';
   // 被追逐时有机会抹掉脚印；潜行者只降低声响，不一定藏脚印。

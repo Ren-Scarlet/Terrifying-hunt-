@@ -35,7 +35,12 @@ export type RoomId =
   | 'greenhouse_annex'
   | 'loading_dock'
   | 'billiard_room'
-  | 'observatory';
+  | 'observatory'
+  | 'street_exit_west'
+  | 'street_west'
+  | 'street_center'
+  | 'street_east'
+  | 'street_exit_east';
 
 export type CardType = 'attack' | 'skill' | 'tactic' | 'setup';
 
@@ -303,6 +308,10 @@ export interface Person {
   lastHeardFrom?: string;
   lastHeardRoom?: RoomId;
   lastHeardTurn?: number;
+  /** 逃跑时上一次离开的房间，避免下一步立即折返。 */
+  lastFleeRoom?: RoomId;
+  /** 警报全面爆发或主动逃生时锁定的目标出口，沿路径持续前进。 */
+  escapeTargetRoom?: RoomId;
   /** 玩家最后一次看到他的房间与回合，用于地图上的"最后已知位置" */
   lastSeenRoom: RoomId;
   lastSeenTurn: number;

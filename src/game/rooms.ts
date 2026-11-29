@@ -36,6 +36,11 @@ const CORE_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
   { id: 'stairwell', name: '楼梯间', desc: '拐角处的灯坏了，每一步都在楼上回响一次。' },
   { id: 'chapel', name: '小礼拜堂', desc: '长凳整齐排着，蜡烛还烧着，像有人刚离开。' },
   { id: 'balcony', name: '阳台', desc: '栏杆外能看见整条街，也更早看见警灯。' },
+  { id: 'street_exit_west', name: '西侧街道出口', desc: '通往住宅区外侧的道路出口，警报解除前闸门紧闭。' },
+  { id: 'street_west', name: '中央马路·西段', desc: '贯穿住宅区的柏油路西段，路灯下散落着万圣节装饰。' },
+  { id: 'street_center', name: '中央马路·中段', desc: '整条街的中心路段，路面标线与停靠车辆形成醒目的十字区域。' },
+  { id: 'street_east', name: '中央马路·东段', desc: '通往住宅东侧的柏油路，路边停着几辆无人认领的汽车。' },
+  { id: 'street_exit_east', name: '东侧街道出口', desc: '通往住宅区另一侧的道路出口，警报解除前闸门紧闭。' },
 ];
 
 /** 以下额外房间仅为旧存档与旧卡牌配置兼容保留，不会加入当前主题地图。 */

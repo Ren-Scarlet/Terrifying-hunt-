@@ -18,6 +18,8 @@ export interface LayoutTemplate {
   style: LayoutStyle;
   dimensions: [number, number];
   footprint: LayoutRegion[];
+  /** 固定地标房间：不参与 BSP 切分，保留精确位置与相邻关系。 */
+  fixedRooms?: Array<{ room: RoomId; region: LayoutRegion }>;
   roomOrder: RoomId[];
   preferredLinks: Array<[RoomId, RoomId]>;
   extraDoorCount: number;
@@ -77,17 +79,19 @@ export const LAYOUT_TEMPLATES = {
     preferredLinks: [['hall','foyer'],['hall','corridor'],['corridor','bedroom'],['corridor','nursery'],['corridor','guestroom'],['corridor','study'],['study','library'],['library','wine'],['stairwell','basement'],['basement','workshop'],['laundry','storage'],['kitchen','dining'],['chapel','foyer']],
   },
   lampkin: {
-    style: 'street', dimensions: [22, 12], extraDoorCount: 4,
+    style: 'street', dimensions: [22, 16], extraDoorCount: 4,
     footprint: [
-      { left: 4, top: 0, width: 14, height: 3 },
-      { left: 0, top: 3, width: 7, height: 4 },
-      { left: 7, top: 3, width: 8, height: 4 },
-      { left: 15, top: 3, width: 7, height: 4 },
-      { left: 0, top: 7, width: 6, height: 5 },
-      { left: 7, top: 7, width: 8, height: 5 },
-      { left: 15, top: 7, width: 7, height: 5 },
+      { left: 0, top: 0, width: 22, height: 7 },
+      { left: 0, top: 9, width: 22, height: 7 },
     ],
-    roomOrder: ['attic','nursery','bedroom','guestroom','bathroom','balcony','foyer','hall','corridor','study','library','dining','kitchen','conservatory','exit','workshop','storage','laundry','stairwell','basement','wine','chapel','garage'],
-    preferredLinks: [['hall','foyer'],['hall','corridor'],['corridor','bedroom'],['corridor','nursery'],['corridor','guestroom'],['bedroom','bathroom'],['kitchen','dining'],['dining','hall'],['stairwell','basement'],['basement','workshop'],['workshop','storage'],['laundry','basement'],['conservatory','balcony']],
+    fixedRooms: [
+      { room: 'street_exit_west', region: { left: 0, top: 7, width: 3, height: 2 } },
+      { room: 'street_west', region: { left: 3, top: 7, width: 5, height: 2 } },
+      { room: 'street_center', region: { left: 8, top: 7, width: 6, height: 2 } },
+      { room: 'street_east', region: { left: 14, top: 7, width: 5, height: 2 } },
+      { room: 'street_exit_east', region: { left: 19, top: 7, width: 3, height: 2 } },
+    ],
+    roomOrder: ['attic','nursery','bedroom','guestroom','bathroom','balcony','foyer','hall','corridor','study','library','dining','kitchen','conservatory','exit','workshop','storage','laundry','stairwell','basement','wine','chapel','garage','street_exit_west','street_west','street_center','street_east','street_exit_east'],
+    preferredLinks: [['street_exit_west','street_west'],['street_west','street_center'],['street_center','street_east'],['street_east','street_exit_east'],['hall','foyer'],['hall','corridor'],['corridor','bedroom'],['corridor','nursery'],['corridor','guestroom'],['bedroom','bathroom'],['kitchen','dining'],['dining','hall'],['stairwell','basement'],['basement','workshop'],['workshop','storage'],['laundry','basement'],['conservatory','balcony']],
   },
 } satisfies Record<string, LayoutTemplate>;

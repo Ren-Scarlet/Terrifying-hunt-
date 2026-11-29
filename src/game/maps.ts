@@ -10,6 +10,8 @@ export interface HuntingGround {
   name: string;
   file: string;
   layoutStyle: LayoutStyle;
+  /** 地图固定的双逃生点；未配置的地图沿用自动选取的最远房间对。 */
+  escapeRooms?: [RoomId, RoomId];
   description: string;
   ruleName: string;
   ruleDescription: string;
@@ -160,7 +162,8 @@ export const HUNTING_GROUNDS: HuntingGround[] = [
     name: '兰普金街',
     file: '320px-IconMap_Sub_Street.webp',
     layoutStyle: 'street',
-    description: '万圣节夜晚的住宅街区，独栋住宅、车辆库房与街道出口组成猎场。',
+    escapeRooms: ['street_exit_west', 'street_exit_east'],
+    description: '万圣节夜晚的住宅街区。地图中央固定贯穿一条分段柏油马路，两端各有一个逃生出口；道路两侧的住宅、车库与庭院仍保留局内变化。',
     ruleName: '邻里警觉',
     ruleDescription: '尸体与异常动静会传播得更远，最多两间房外的邻居也可能察觉。',
     rooms: {
@@ -187,6 +190,11 @@ export const HUNTING_GROUNDS: HuntingGround[] = [
       stairwell: { name: '楼梯间', desc: '木楼梯连接两层，任何急促脚步都会传到客厅。' },
       chapel: { name: '社区礼拜室', desc: '长椅和烛台整齐排列，后门通往小巷。' },
       balcony: { name: '前廊平台', desc: '站在这里可以观察整条住宅街，也容易被邻居看见。' },
+      street_exit_west: { name: '西侧逃生出口', desc: '住宅区西端的道路闸门，警报全面爆发后会开放。' },
+      street_west: { name: '中央马路·西段', desc: '柏油路从西侧住宅群之间穿过，路灯下散落着南瓜灯碎片。' },
+      street_center: { name: '中央马路·中段', desc: '兰普金街的中心路段，褪色的车道线与废弃汽车构成地图地标。' },
+      street_east: { name: '中央马路·东段', desc: '柏油路向东延伸，路边的邮箱与节日装饰在夜色里若隐若现。' },
+      street_exit_east: { name: '东侧逃生出口', desc: '住宅区东端的道路闸门，警报全面爆发后会开放。' },
     },
   },
 ];

@@ -27,6 +27,7 @@ import { CARD_MAP } from './cards';
 import type { Cond, Dest, Op, Who } from './effect';
 import { KILLER_MAP } from './killers';
 import { generateMission, roomName } from './missions';
+import { getHuntingGround } from './maps';
 import {
   BLOOD,
   awardBlood,
@@ -394,7 +395,11 @@ function activateEmergency(state: GameState): void {
   if (state.emergencyActive || state.result) return;
   state.emergencyActive = true;
   const supernatural = KILLER_MAP[state.killer]?.school === 'supernatural';
-  if (state.escapeRooms.length !== 2) state.escapeRooms = farthestRoomPair();
+  if (state.escapeRooms.length !== 2) {
+    state.escapeRooms = getHuntingGround(state.mapId).escapeRooms
+      ? [...getHuntingGround(state.mapId).escapeRooms!]
+      : farthestRoomPair();
+  }
   for (const person of npcs(state)) {
     if (person.hp <= 0) continue;
     person.alert = Math.max(person.alert, 85);
