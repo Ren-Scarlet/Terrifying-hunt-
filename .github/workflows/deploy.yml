@@ -6,7 +6,7 @@ name: Build and deploy GitHub Pages
 
 on:
   push:
-    branches: [main, feature/formal-room-movement-vision-powers]
+    branches: [main, feature/formal-room-movement-vision-powers, fix/smooth-mouse-aimed-movement]
   workflow_dispatch:
 
 concurrency:
