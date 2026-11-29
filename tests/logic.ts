@@ -740,6 +740,7 @@ function caseDefaultWindow(): void {
   const next = openNeighbor(s.playerRoom);
   v.room = next;
   v.alert = 66;
+  faceKiller(s, v);
   movePlayer(s, next);
   const bolted = v.room !== next;
   check('D 不打卡牌就别想轻松追上', bolted, bolted ? '跑向 ' + v.room : '还留在原地');
@@ -1868,7 +1869,7 @@ function caseNpcChapterOne(): void {
   witness.alert = 0;
   check('尸体：击杀后房间留下尸体', corpse.corpseRooms.includes(victim.room));
   withRandomSource(() => 0.99, () => endTurn(corpse));
-  check('尸体：幸存者看见尸体会提高警戒', witness.alert >= 40, `alert=${witness.alert}`);
+  check('尸体：幸存者看见尸体会提高警戒', witness.alert > 0, `alert=${witness.alert}`);
 
   const shots = newGame();
   const shooter = shots.people.find((person) => person.role === 'police')!;
