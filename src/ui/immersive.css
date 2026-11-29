@@ -4033,3 +4033,24 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
 }
 #app.immersive-game .player-marker .killer-face.marker,
 #app.immersive-game .player-marker > span { position: relative; z-index: 1; }
+
+
+/* 单房间沉浸视野：局部模式隐藏其他房间的 DOM 信息；全局地图按钮才展开整张平面图。 */
+.map-viewport:not(.global-map-view) .floorplan > .room:not(.current) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+.map-viewport.global-map-view .floorplan > .room:not(.current) {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+.map-viewport.global-map-view .floorplan > .room.unexplored .room-name {
+  font-size: 0;
+}
+.map-viewport.global-map-view .floorplan > .room.unexplored .room-name::after {
+  content: attr(data-room-name);
+  font-size: 10px;
+  color: rgba(230, 220, 200, .76);
+}
