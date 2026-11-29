@@ -53,7 +53,7 @@ import {
 } from './game/engine';
 import { applyAlertEvent } from './game/npc/ai/model';
 import { localPointForPerson, survivorCanSeePlayer } from './game/world/perception';
-import { isRoomPointBlocked, isLocalPointBlocked, isLocalMovementBlocked, isLocalSegmentBlocked } from './game/world/roomGeometry';
+import { isRoomPointBlocked, isLocalPointBlocked, isLocalMovementBlocked, isLocalSegmentBlocked, findNearestWalkablePoint } from './game/world/roomGeometry';
 import { playerIsHidden } from './game/npc/ai/predicates';
 import { applyAchievements } from './game/achievements';
 import type { AchievementDef } from './game/achievements';
@@ -552,9 +552,10 @@ function tryCrossRoomAtEdge(key: string, x: number, y: number): boolean {
     x: (door.left - nextRect.left) / nextRect.width * 100,
     y: (door.top - nextRect.top) / nextRect.height * 100,
   };
-  game.playerLocalPosition = door.orientation === 'vertical'
+  const doorwayEntry = door.orientation === 'vertical'
     ? { x: key === 'a' ? 92 : 8, y: Math.max(8, Math.min(92, nextDoorLocal.y)) }
     : { x: Math.max(8, Math.min(92, nextDoorLocal.x)), y: key === 'w' ? 92 : 8 };
+  game.playerLocalPosition = findNearestWalkablePoint(nextRoom, doorwayEntry, 2.8);
   noteRoomEntry(previousRoom);
   pendingMapWalk = true;
   playStep();
