@@ -74,6 +74,8 @@ export function fleeAway(
 
 /** 喊叫：同房间的人立刻警觉，隔壁房间的人隔着墙听见 */
 export function shout(host: NpcHost, state: GameState, person: Person, base = 18): void {
+  // 呼喊本身就是一次可被杀手捕捉的声音事件；是否真正听见仍由声音系统判定。
+  host.addDisturbance(state, person.room);
   let learned = 0;
   peopleInRoom(state, person.room)
     .filter((p) => p.id !== person.id && p.role !== 'police' && p.hp > 0)

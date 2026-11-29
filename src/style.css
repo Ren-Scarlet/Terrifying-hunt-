@@ -2485,6 +2485,10 @@ button, .room-hit, .hand-row { touch-action: manipulation; }
   animation: mapEventIn .25s ease-out both;
 }
 .map-event.latest { color: #f0d4bd; border-left-color: #b65a43; }
+.map-event.sound-clue { color: #c6d2c5; border-left-color: #7e9a82; background: linear-gradient(90deg, #101713ed, #101713c9); }
+.map-event.sound-clue b { color: #d7e6cf; letter-spacing: .5px; }
+.map-event-feed.quiet { opacity: .72; }
+.map-event-feed.quiet .map-event { border-left-color: #4b514d; color: #999d98; }
 @keyframes mapEventIn {
   from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
