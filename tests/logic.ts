@@ -2647,9 +2647,10 @@ const branching = ROOMS.find((room) => room.neighbors.length >= 3 && room.neighb
 if (branching) {
   loopPerson.room = branching.id;
   loopPerson.lastFleeRoom = branching.neighbors[0];
-  loopGuard.playerRoom = branching.neighbors.find((id) => id !== loopPerson.lastFleeRoom)!;
+  const previousFleeRoom = loopPerson.lastFleeRoom;
+  loopGuard.playerRoom = branching.neighbors.find((id) => id !== previousFleeRoom)!;
   const moved = aiFleeAway(routeHost, loopGuard, loopPerson, true);
-  check('幸存者逃跑：有其他可走路线时不会立即折返上一间房', moved && loopPerson.room !== loopPerson.lastFleeRoom);
+  check('幸存者逃跑：有其他可走路线时不会立即折返上一间房', moved && loopPerson.room !== previousFleeRoom);
 }
 const pathGuard = newGame();
 const pathStart = ROOM_MAP[pathGuard.playerRoom].neighbors[0];
