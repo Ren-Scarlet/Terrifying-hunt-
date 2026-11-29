@@ -73,7 +73,6 @@ export const EFFECT_OPS: Record<Op['op'], EffectOpMeta> = {
   stun: { label: '玩家眩晕', fields: [['amount', 'num']] },
   discount: { label: '费用减免', fields: [['amount', 'num']] },
   bonusDamage: { label: '攻击加成', fields: [['amount', 'num']] },
-  arrestThreshold: { label: '逮捕阈值', fields: [['amount', 'num']] },
   reveal: { label: '暴露', fields: [] },
   heal: { label: '治疗', fields: [['who', 'who'], ['amount', 'num']] },
   rescue: { label: '救援', fields: [['who', 'who']] },
