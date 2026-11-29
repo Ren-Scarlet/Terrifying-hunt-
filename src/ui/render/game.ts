@@ -330,9 +330,8 @@ function threatRowsHtml(state: GameState): string {
  * 只显示 visibleTrails 里的几段——跟丢了、走得久了，旧的脚印就没了。
  */
 function trailOverlay(state: GameState): string {
-  // 默认只画「当前房间 + 相邻房间」的鞋印：既能看见脚下的痕迹，也能顺着门追到下一间；
-  // 隔了两间以上的痕迹不再透墙显示（引擎里仍保留完整线索给杀戮/追击牌用）。
-  const near = new Set<RoomId>([state.playerRoom, ...ROOM_MAP[state.playerRoom].neighbors]);
+  // 普通视野只画当前房间内的鞋印；跨房间追踪必须依赖专门的线索/能力。
+  const near = new Set<RoomId>([state.playerRoom]);
   const candidates = (state.trailRevealActions > 0
     ? visibleTrails(state)
     : visibleTrails(state).filter((t) => near.has(t.room) || near.has(t.to)))
