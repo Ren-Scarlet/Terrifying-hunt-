@@ -670,6 +670,8 @@ export interface GameState {
   itemBoxes: ItemBox[];
   /** 留下尸体的房间：幸存者进入后会看见 */
   corpseRooms: RoomId[];
+  /** 每具已确认死亡的幸存者尸体头像；与尸体房间分开保存，供地图展示黑白头像。 */
+  corpseMarkers: Array<{ room: RoomId; personId: string; name: string }>;
   /** 警察累计枪击次数；满 3 次跳过玩家一个回合 */
   policeShots: number;
   /** 下一回合被警察压制，无法行动 */
