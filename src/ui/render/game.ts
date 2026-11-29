@@ -102,13 +102,15 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
     parts.push(state.playerRoom === roomId
       ? `<span class="feature-anchor breaker-actions">
           <button type="button" class="room-feature breaker ${circuitAt.broken || circuitAt.enabled === false ? 'broken' : ''}" data-action="toggle-breaker" data-circuit-id="${circuitAt.id}" ${breakerBlocked} title="${breakerTitle}。点击${circuitAt.enabled === false ? '合闸恢复供电' : '拉闸切断供电'}（${BREAKER_SWITCH_COST} AP）">${icon('generator', 'ui-icon tiny')}<b>${circuitAt.enabled === false ? '合闸' : '拉闸'}</b></button>
-          ${circuitAt.broken ? '<span class="feature-action broken">控制箱已毁</span>' : `<button type="button" class="feature-action danger" data-action="sabotage" ${state.energy < SABOTAGE_COST ? 'disabled' : ''} title="永久砸毁${escape(circuitAt.name)}控制箱，使 ${circuitAt.affectedRooms.map(roomName).join('、')} 断电：${SABOTAGE_COST} AP">破坏电闸 · ${SABOTAGE_COST} AP</button>`}
+          ${circuitAt.broken ? '<span class="feature-action broken">控制箱已毁</span>' : `<button type="button" class="feature-action-icon" data-action="sabotage" ${state.energy < SABOTAGE_COST ? 'disabled' : ''} title="永久砸毁${escape(circuitAt.name)}控制箱，使 ${circuitAt.affectedRooms.map(roomName).join('、')} 断电：${SABOTAGE_COST} AP" aria-label="破坏电闸">破坏</button>`}
         </span>`
       : `<span class="room-feature breaker ${circuitAt.broken || circuitAt.enabled === false ? 'broken' : ''}" title="${breakerTitle}">${icon('generator', 'ui-icon tiny')}<b>${circuitAt.broken ? '电闸已毁' : '电闸'}</b></span>`);
   }
   state.itemBoxes.filter((box) => box.room === roomId).forEach((box) => {
     const status = box.broken ? '已被砸烂' : box.charges > 0 ? `还能翻 ${box.charges} 件` : '已被翻空';
-    parts.push(`<span class="room-feature item-box ${box.broken ? 'broken' : ''}" title="道具箱：${status}。幸存者可以翻出修理箱、手电筒或医疗箱；杀手可以砸毁它。">${icon('itemBox', 'ui-icon tiny')}<b>道具箱</b></span>`);
+    parts.push(state.playerRoom === roomId && !box.broken
+      ? `<span class="feature-anchor"><span class="room-feature item-box" title="道具箱：${status}">${icon('itemBox', 'ui-icon tiny')}<b>道具箱</b></span><button type="button" class="feature-action-icon" data-action="destroy-item-box" data-box-id="${box.id}" ${state.energy < SABOTAGE_COST ? 'disabled' : ''} title="砸毁道具箱：${SABOTAGE_COST} AP" aria-label="砸毁道具箱">破坏</button></span>`
+      : `<span class="room-feature item-box ${box.broken ? 'broken' : ''}" title="道具箱：${status}">${icon('itemBox', 'ui-icon tiny')}<b>道具箱</b></span>`);
   });
   if (state.corpseRooms.includes(roomId)) {
     const bodies = state.corpseMarkers.filter((body) => body.room === roomId && !body.hidden && !body.carried);
@@ -131,7 +133,7 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
     if (phoneBroken) {
       parts.push(`<span class="room-feature telephone broken" title="电话已被砸坏：这间屋子没法报警了"><b>电话已坏</b></span>`);
     } else if (state.playerRoom === roomId) {
-      parts.push(`<span class="feature-anchor"><span class="room-feature telephone on" title="这间屋子的电话还能用：幸存者会来这里报警">${icon('phone', 'ui-icon tiny')}<b>电话</b></span><button type="button" class="feature-action" data-action="break-phone" ${state.energy < 1 ? 'disabled' : ''} title="砸坏这间屋子的电话：1 AP">砸坏电话 · 1 AP</button></span>`);
+      parts.push(`<span class="feature-anchor"><span class="room-feature telephone on" title="这间屋子的电话还能用：幸存者会来这里报警">${icon('phone', 'ui-icon tiny')}<b>电话</b></span><button type="button" class="feature-action-icon" data-action="break-phone" ${state.energy < 1 ? 'disabled' : ''} title="砸坏这间屋子的电话：1 AP" aria-label="砸坏电话">破坏</button></span>`);
     }
   }
   const executionSites = executionMethodsAtRoom(roomId);
@@ -155,7 +157,7 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
   }
   if (roomId === EXIT_ROOM) parts.push(`<span class="room-feature escape" title="撤离点：任务完成的撤离位置">${icon('escape', 'ui-icon tiny')}</span>`);
   if (state.playerRoom !== roomId && ROOM_MAP[state.playerRoom].neighbors.includes(roomId) && isLocked(state, roomId)) {
-    parts.push(`<span class="feature-anchor"><span class="room-feature door-lock" title="电子门锁：切断对应区域电力可解除，也可在门外强行破门">🔒<b>电子门锁</b></span><button type="button" class="feature-action" data-action="break-door" data-room="${roomId}" ${state.energy < 1 ? 'disabled' : ''} title="强行撞开这扇电子门锁：1 AP">破门 · 1 AP</button></span>`);
+    parts.push(`<span class="feature-anchor"><span class="room-feature door-lock" title="电子门锁：切断对应区域电力可解除，也可在门外强行破门">🔒<b>电子门锁</b></span><button type="button" class="feature-action-icon" data-action="break-door" data-room="${roomId}" ${state.energy < 1 ? 'disabled' : ''} title="强行撞开这扇电子门锁：1 AP" aria-label="破门">破坏</button></span>`);
   }
   if (state.escapeRooms.includes(roomId)) parts.push(`<span class="room-feature escape-npc" title="警报达到阈值后开放的逃生点">${icon('escape', 'ui-icon tiny')}</span>`);
   // 只有「还在」的图腾才显示；被幸存者拆掉之后直接从地图上消失，避免留一个误导性的“已熄灭”。
@@ -179,7 +181,10 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
     // 相邻可以砸；如果人就在这间屋里（比如被堵在里面），也允许砸开。
     const fixed = !state.barricades.includes(roomId);
     const label = fixed ? '固定木板' : '木板封门';
-    const inner = `<span class="room-feature pallet" title="${fixed ? '固定木板：靠近后可花费 1 AP 砸开' : '幸存者放下的木板：靠近后可花费 1 AP 破坏'}">${icon('obstacle', 'ui-icon tiny')}<b>${label}</b></span>`;
+    const canBreakBoard = state.playerRoom === roomId || ROOM_MAP[state.playerRoom].neighbors.includes(roomId);
+    const inner = canBreakBoard
+      ? `<span class="feature-anchor"><span class="room-feature pallet" title="${fixed ? '固定木板：靠近后可花费 1 AP 砸开' : '幸存者放下的木板：靠近后可花费 1 AP 破坏'}">${icon('obstacle', 'ui-icon tiny')}<b>${label}</b></span><button type="button" class="feature-action-icon" data-action="break-barricade" data-room="${roomId}" ${state.energy < 1 ? 'disabled' : ''} title="破坏木板：1 AP" aria-label="破坏木板">破坏</button></span>`
+      : `<span class="room-feature pallet" title="${fixed ? '固定木板：靠近后可花费 1 AP 砸开' : '幸存者放下的木板：靠近后可花费 1 AP 破坏'}">${icon('obstacle', 'ui-icon tiny')}<b>${label}</b></span>`;
     parts.push(inner);
   }
 
@@ -212,12 +217,12 @@ function doorMarkersHtml(state: GameState): string {
 
 /** 把最近发生的关键行动投射到地图上；完整记录仍保留在情报抽屉。 */
 function mapEventFeedHtml(state: GameState): string {
-  const important = /没能再起来|停止了呼吸|处决了|特殊处决|砸毁了|砸烂了|立即断电|电话线被剪断|封锁了|放下木板|踩中捕兽夹|报警成功|成功逃离|通过出口|已抵达逃生点|地图出现两个逃生点|逃生点开启|被同伴救起|【环境事件】|雷雨|电话突然响起|玻璃碎裂声|灯光突然闪烁|主目标|契约达成|猎杀失败|最终危机/;
+  const important = /录像带|取走了里面的录像带|塞回了.*电视|手电筒|白光正打在你脸上|翻出了|修理箱|医疗箱|恐惧|尸体|柜子|没能再起来|停止了呼吸|处决了|特殊处决|砸毁了|砸烂了|立即断电|电话线被剪断|封锁了|放下木板|踩中捕兽夹|报警成功|成功逃离|通过出口|已抵达逃生点|地图出现两个逃生点|逃生点开启|被同伴救起|【环境事件】|雷雨|电话突然响起|玻璃碎裂声|灯光突然闪烁|主目标|契约达成|猎杀失败|最终危机/;
   const recent = state.log.filter((line) => {
     const match = line.match(/^\[第 (\d+) 回合\]/);
     const turn = match ? Number(match[1]) : state.turn;
     return state.turn - turn <= 2 && important.test(line);
-  }).slice(0, 3).reverse();
+  }).slice(0, 6).reverse();
 
   const heard = state.disturbances
     .filter((disturbance) => state.trailClock - disturbance.clock <= 3)
@@ -508,28 +513,6 @@ function roomActionsHtml(state: GameState, roomId: RoomId): string {
   const adjacent = ROOM_MAP[state.playerRoom].neighbors.includes(roomId);
   const actions: string[] = [];
 
-  const dynamicBoard = state.barricades.includes(roomId);
-  const fixedBoard = OBSTACLE_ROOMS.includes(roomId) && !state.clearedObstacles.includes(roomId) && !state.possessed;
-  if (adjacent && dynamicBoard) {
-    actions.push(`<button class="btn" data-action="break-barricade" data-room="${roomId}" ${state.energy < 1 ? 'disabled' : ''} title="砸碎这扇门上的木板：1 AP">破坏木板 · 1 AP</button>`);
-  }
-  if (adjacent && fixedBoard) {
-    actions.push(`<button class="btn" data-action="break-barricade" data-room="${roomId}" ${state.energy < 1 ? 'disabled' : ''} title="砸开这扇木门：1 AP">破坏木门 · 1 AP</button>`);
-  }
-
-  if (adjacent && isLocked(state, roomId)) {
-    actions.push(`<button class="btn" data-action="break-door" data-room="${roomId}" ${state.energy < 1 ? 'disabled' : ''} title="强行撞开这扇电子门锁：1 AP">破门 · 1 AP</button>`);
-  }
-
-  if (here && phoneWorks(state, roomId)) {
-    actions.push(`<button class="btn" data-action="break-phone" ${state.energy < 1 ? 'disabled' : ''} title="砸坏这间屋子的电话：1 AP">砸坏电话 · 1 AP</button>`);
-  }
-
-  const breakerHere = state.powerCircuits.find((circuit) => circuit.breakerRoom === roomId && !circuit.broken);
-  if (here && breakerHere) {
-    actions.push(`<button class="btn" data-action="sabotage" ${state.energy < SABOTAGE_COST ? 'disabled' : ''} title="砸毁${escape(breakerHere.name)}控制箱，使 ${breakerHere.affectedRooms.map(roomName).join('、')} 永久断电：${SABOTAGE_COST} AP">破坏电闸 · ${SABOTAGE_COST} AP</button>`);
-  }
-
   if (here && state.carriedCorpseId) {
     const body = state.corpseMarkers.find((item) => item.personId === state.carriedCorpseId);
     const hasCabinet = CABINET_ROOMS.includes(roomId) || (state.mapId === 'badham' && ['nursery', 'storage', 'guestroom'].includes(roomId));
@@ -539,11 +522,6 @@ function roomActionsHtml(state: GameState, roomId: RoomId): string {
     const bodies = state.corpseMarkers.filter((body) => body.room === roomId && !body.hidden && !body.carried);
     bodies.forEach((body) => actions.push(`<button class='btn' data-action='carry-corpse' data-person-id='${body.personId}' ${state.energy < 1 ? 'disabled' : ''} title='抱起 ${escape(body.name)} 的尸体：1 AP'>抱起尸体 · ${escape(body.name)}</button>`));
   }
-  const itemBox = state.itemBoxes.find((box) => box.room === roomId && !box.broken);
-  if (here && itemBox) {
-    actions.push(`<button class="btn" data-action="destroy-item-box" data-box-id="${itemBox.id}" ${state.energy < SABOTAGE_COST ? 'disabled' : ''} title="砸毁这间屋子的道具箱，本局无法再从这里翻到道具：${SABOTAGE_COST} AP">砸毁道具箱 · ${SABOTAGE_COST} AP</button>`);
-  }
-
   return actions.length ? `<div class="room-actions">${actions.join('')}</div>` : '';
 }
 
