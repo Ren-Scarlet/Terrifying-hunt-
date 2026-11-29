@@ -2154,7 +2154,7 @@ window.addEventListener('resize', () => publishBottomHudHeight());
 
 // 仅更新当前房间内的 NPC 视野与自由走动；不让未见过的其他房间提前暴露。
 window.setInterval(() => {
-  if (game && inGame()) syncLocalVision();
+  if (game && inGame() && game.phase === 'playing') syncLocalVision();
 }, 120);
 
 installImmersiveKeys();
