@@ -258,7 +258,8 @@ export function syncImmersiveCamera(nextRoot: HTMLElement): void {
       if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
       event.preventDefault();
       event.stopPropagation();
-      root?.querySelector<HTMLButtonElement>('.killer-power-grid .btn.power:not(:disabled)')?.click();
+      const primaryPower = root?.querySelector<HTMLButtonElement>('.killer-power-grid .btn.power');
+      if (primaryPower && !primaryPower.disabled) primaryPower.click();
     }, true);
     root.addEventListener('contextmenu', (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
