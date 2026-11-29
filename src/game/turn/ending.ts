@@ -2,7 +2,7 @@
  * 回合总循环：从"玩家结束回合"到"下一回合开始"的全部结算。
  *
  * 顺序是固定的：主目标检查 → 夜幕 → 图腾余响 → 幸存者行动 → 电话 → 逃生 →
- * 警察 → 目击 → 全局警报增长 → 回合收尾 → 超时判定 → 天亮/环境/补牌。
+ * 目击 → 全局警报增长 → 回合收尾 → 超时判定 → 天亮/环境/补牌。
  * 只通过 NpcHost 调引擎写服务。
  */
 import { FRENZY_AP_BONUS, FRENZY_THRESHOLD, HAND_LIMIT, REACT_MOVE_CAP, WATCH_GAIN } from '../constants';
@@ -14,12 +14,6 @@ import { npcPeople as npcs } from '../world/roomState';
 import type { NpcHost } from '../npc/ai/host';
 export function endTurn(host: NpcHost, state: GameState): void {
   if (state.phase !== 'playing') return;
-  // 上一回合被警察枪击压制：这一回合玩家只能结束回合，NPC 仍正常行动。
-  if (state.playerSkipTurn) {
-    state.playerSkipTurn = false;
-    host.log(state, '你仍被枪声压得不敢抬头，这一回合只能看着他们行动。');
-  }
-
   // 被关闭的电视 2 回合后重新开启。
   state.tvClosed = state.tvClosed.filter((room) => {
     const reopenAt = state.tvClosedAt[room] ?? 0;
@@ -56,9 +50,6 @@ export function endTurn(host: NpcHost, state: GameState): void {
   if (state.result) return;
 
   host.escapePhase(state);
-  if (state.result) return;
-
-  host.policePhase(state);
   if (state.result) return;
 
   host.checkImmediateWin(state);
