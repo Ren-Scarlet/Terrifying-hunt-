@@ -140,6 +140,7 @@ export function createGame(
     frenzy: 0,
     trails: [],
     playerRoom: ENTRY_ROOM,
+    playerLocalPosition: { x: 50, y: 50 },
     lastPlayerRoom: ENTRY_ROOM,
     lookingAround: false,
     // 与场景初始朝向一致：开局面向画面下方
