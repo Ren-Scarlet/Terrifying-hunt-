@@ -1,5 +1,5 @@
 import { CARD_MAP } from '../../game/cards';
-import { personLocalPoint } from '../../game/world/perception';
+import { localPointForPerson, personLocalPoint } from '../../game/world/perception';
 import { ALERT_LABEL, FEAR_LABEL, alertBand, fearBand } from '../../game/npc/ai/model';
 import { characterImage, POWER_RARITY_BG, uiIcon } from '../../game/assetMap';
 import {
@@ -650,7 +650,7 @@ function personSlotStyle(state: GameState, roomId: RoomId, personId: string, ind
                 false,
                 state.huntressAiming ? 'hatchet' : undefined,
                 !isRoomLit(state, p.room),
-                personSlotStyle(room.id, p.id, people.indexOf(p)),
+                personSlotStyle(state, room.id, p.id, people.indexOf(p)),
               )).join('')}
           ${lockedHidden ? '' : (police ? personChip(police) : '')}
           ${lockedHidden ? '' : ghosts.map(() => '<span class="ghost-chip" title="最后确认位置：人可能已经走了">?</span>').join('')}
