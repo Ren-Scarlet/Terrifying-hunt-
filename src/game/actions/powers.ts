@@ -15,7 +15,8 @@ import { myersStalkGain } from '../npc/awareness';
 import { playerIsHidden } from '../npc/ai/predicates';
 import type { GameState, Person, RoomId } from '../types';
 import { cabinetRoomsFor, npcPeople as npcs } from '../world/roomState';
-import { personLocalPoint } from '../world/perception';
+import { localPointForPerson } from '../world/perception';
+import { isLocalSegmentBlocked } from '../world/roomGeometry';
 import type { NpcHost } from '../npc/ai/host';
 
 function visibleMyersStalkTargets(host: NpcHost, state: GameState) {
@@ -134,7 +135,7 @@ export function throwHuntressHatchet(host: NpcHost, state: GameState, targetId: 
     .findIndex((p) => p.id === person.id);
   const globalPoint = (person: Person) => {
     const rect = ROOM_MAP[person.room].rect;
-    const local = personLocalPoint(person.room, person.id, Math.max(0, localIndex(person)));
+    const local = localPointForPerson(state, person);
     return {
       x: rect.left + rect.width * local.x / 100,
       y: rect.top + rect.height * local.y / 100,
@@ -146,7 +147,9 @@ export function throwHuntressHatchet(host: NpcHost, state: GameState, targetId: 
   const lengthSquared = dx * dx + dy * dy;
   const length = Math.sqrt(lengthSquared) || 1;
   state.playerFacing = { x: dx / length, y: dy / length };
-  const hit = state.people
+  const blockedByFurniture = aimedTarget.room === state.playerRoom
+    && isLocalSegmentBlocked(state.playerRoom, playerLocal, { x: localPointForPerson(state, aimedTarget).x, y: localPointForPerson(state, aimedTarget).y });
+  const hit = blockedByFurniture ? null : state.people
     .filter((person) => person.role !== 'police' && person.hp > 0 && !person.hidden && huntressTargetable(host, state, person))
     .map((person) => {
       const point = globalPoint(person);
@@ -161,12 +164,18 @@ export function throwHuntressHatchet(host: NpcHost, state: GameState, targetId: 
 
   state.energy -= 1;
   state.hatchets -= 1;
-  state.huntCounters.hatchetHits += 1;
+  if (hit) state.huntCounters.hatchetHits += 1;
   state.huntressAiming = false;
-  host.log(state, hit.id === aimedTarget.id
-    ? `女猎手沿直线掷出狩猎飞斧，命中${hit.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`
-    : `飞斧沿直线飞行，先击中了挡在前方的${hit.name}，而非瞄准的${aimedTarget.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
-  host.damagePerson(state, hit, hatchetDamageOf(state), { affectFear: false, forceFlee: true });
+  if (blockedByFurniture) {
+    host.log(state, `飞斧撞上${roomName(state.playerRoom)}内的家具，未能命中目标（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
+  } else if (hit) {
+    host.log(state, hit.id === aimedTarget.id
+      ? `女猎手沿直线掷出狩猎飞斧，命中${hit.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`
+      : `飞斧沿直线飞行，先击中了挡在前方的${hit.name}，而非瞄准的${aimedTarget.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
+    host.damagePerson(state, hit, hatchetDamageOf(state), { affectFear: false, forceFlee: true });
+  } else {
+    host.log(state, `飞斧沿直线飞过，没有命中幸存者（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
+  }
   state.attackReady = true;
   host.afterPlayerAction(state);
   host.checkImmediateWin(state);
