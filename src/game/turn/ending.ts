@@ -115,7 +115,6 @@ export function endTurn(host: NpcHost, state: GameState): void {
     1,
     state.maxEnergy + state.bonusEnergyNextTurn + frenzyBonus - state.stunTurns,
   );
-  if (state.playerSkipTurn) state.energy = 0;
   state.bonusEnergyNextTurn = 0;
   state.stunTurns = 0;
   state.blindTurns = 0;
