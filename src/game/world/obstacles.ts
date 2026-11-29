@@ -44,7 +44,7 @@ export function isLocalMovementBlocked(room: RoomId, from: LocalPoint, to: Local
     const startDepth = insideDepth(from, rect);
     const endDepth = insideDepth(to, rect);
     // 如果旧存档/出生点刚好落在家具内，允许玩家逐步离开，但不允许继续深入。
-    if (startDepth >= 0) return endDepth > startDepth + 0.01;
+    if (startDepth >= 0) return endDepth >= 0 && endDepth >= startDepth - 0.01;
     return segmentHitsRect(from, to, rect);
   });
 }
