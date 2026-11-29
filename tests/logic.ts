@@ -3,7 +3,7 @@
  * 运行：npm run check
  */
 import { CARD_MAP, CARDS, STARTING_DECK, deckCardsForKiller } from '../src/game/data/cards';
-import { perceptionRadius } from '../src/game/world/perception';
+import { localPointForPerson, perceptionRadius } from '../src/game/world/perception';
 import { ACTIVE_KILLERS, KILLERS, STARTER_KILLERS } from '../src/game/data/killers';
 import {
   BASE_AP,
@@ -701,6 +701,17 @@ function player(s: GameState) {
   return s.people.find((p) => p.role !== 'police')!;
 }
 
+/** 新视野规则下，旧的「正面遭遇」回归用例需明确让幸存者朝向屠夫。 */
+function faceKiller(s: GameState, person: ReturnType<typeof player>): void {
+  const origin = localPointForPerson(s, person);
+  const target = s.playerLocalPosition ?? { x: 50, y: 50 };
+  const dx = target.x - origin.x;
+  const dy = target.y - origin.y;
+  const length = Math.hypot(dx, dy) || 1;
+  s.survivorFacing ??= {};
+  s.survivorFacing[person.id] = { x: dx / length, y: dy / length };
+}
+
 /** A：已经起疑的人，不打卡牌直接推门 → 当场跑掉 */
 function caseBoltOnEnter(): void {
   for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -787,6 +798,7 @@ function caseUnaware(): void {
   const panicNext = openNeighbor(panic.playerRoom);
   alarmed.room = panicNext;
   alarmed.alert = 66;
+  faceKiller(panic, alarmed);
   movePlayer(panic, panicNext);
   check('E 高警觉者进入房间后仍会立即逃跑',
     alarmed.room !== panicNext && alarmed.alert >= 75,
@@ -2071,6 +2083,7 @@ function caseNpcLocksAndPersistentTrails(): void {
     trapped.hp = 4;
     trapped.hidden = false;
     trapped.alert = 78;
+    faceKiller(breach, trapped);
     breach.roomLocks[breachRoom] = 3;
     breach.nurseBlinkTargeting = true;
     breach.energy = 4;
@@ -3007,6 +3020,7 @@ function caseHexPhonesAndAlarm(): void {
   cornered.room = face.playerRoom;
   cornered.alert = 0;
   cornered.hp = 4;
+  faceKiller(face, cornered);
   endTurn(face);
   check('同房间：幸存者会立刻警觉并逃跑',
     cornered.alert >= 55,
