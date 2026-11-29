@@ -172,7 +172,8 @@ export function npcWitnessEvent(host: NpcHost,
 export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntry = false): void {
   // 杀手既然已经进入电子门锁封闭的房间，门锁就不能继续把里面的幸存者钉死。
   // 他们会趁杀手进门造成的混乱解锁并夺门逃跑；护士等穿墙能力因此不会让 NPC 原地等死。
-  if (isLocked(state, state.playerRoom)) {
+  const enteredLockedRoom = isLocked(state, state.playerRoom);
+  if (enteredLockedRoom) {
     state.roomLocks[state.playerRoom] = 0;
     host.log(state, `你闯入了封锁区域，屋内幸存者立刻解除门锁，试图夺门逃跑！`);
   }
@@ -208,7 +209,9 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
       return;
     }
     const darkRoom = !isRoomLit(state, state.playerRoom);
-    const seesKiller = !hidden && survivorCanSeePlayer(state, person);
+    // 护士闪入封锁房间时，门锁解除本身就是强烈逃生信号；高度警戒者不必先看清屠夫。
+    const forcedEscape = enteredLockedRoom && person.alert >= 75;
+    const seesKiller = forcedEscape || (!hidden && survivorCanSeePlayer(state, person));
     if (!seesKiller) {
       const noiseGain = darkRoom ? 2 : 6;
       person.alert = clamp(person.alert + noiseGain, 0, 100);
