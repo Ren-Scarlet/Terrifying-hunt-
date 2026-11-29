@@ -239,6 +239,32 @@ function updateCameraControls(): void {
 
 export function syncImmersiveCamera(nextRoot: HTMLElement): void {
   root = nextRoot;
+  // 地图上的装饰/互动标记不是地面：点击它们不能穿透到房间点击移动层。
+  if (root.dataset.mapInputGuardsBound !== 'true') {
+    root.dataset.mapInputGuardsBound = 'true';
+    root.addEventListener('click', (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target || target.closest('[data-action]')) return;
+      if (target.closest('.room-feature, .room-features, .feature-anchor, .totem-anchor, .map-person-wrap, .person-chip, .map-door-marker, .global-tv, .room-people')) {
+        event.stopPropagation();
+      }
+    }, true);
+
+    // 右键发动杀手的第一项主动能力；键盘数字键留给手牌快捷键。
+    root.addEventListener('pointerdown', (event: PointerEvent) => {
+      if (event.button !== 2 || !root?.classList.contains('immersive-game')) return;
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest('.map-viewport')) return;
+      if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      root?.querySelector<HTMLButtonElement>('.killer-power-grid .btn.power:not(:disabled)')?.click();
+    }, true);
+    root.addEventListener('contextmenu', (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('.map-viewport')) event.preventDefault();
+    }, true);
+  }
   viewportElement = root.querySelector<HTMLElement>('.map-viewport');
   mapElement = root.querySelector<HTMLElement>('.floorplan');
   const marker = root.querySelector<HTMLElement>('.player-marker');
@@ -469,10 +495,6 @@ export function installImmersiveKeys(): void {
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
-    if (/^[1-4]$/.test(key) && !event.repeat) {
-      const ability = root?.querySelectorAll<HTMLButtonElement>('.killer-power-grid .btn.power')[Number(key) - 1];
-      if (ability && !ability.disabled) { event.preventDefault(); ability.click(); }
-    }
     if (key === '+' || key === '=') { event.preventDefault(); setZoom(zoom + 0.12); }
     else if (key === '-') { event.preventDefault(); setZoom(zoom - 0.12); }
     else if (key === '0') { event.preventDefault(); handleImmersiveAction('camera-global'); }
