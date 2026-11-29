@@ -13,6 +13,7 @@ import { ROOM_MAP } from '../../rooms';
 import { SURVIVOR_MAP } from '../../survivors';
 import type { GameState, Person, RoomId } from '../../types';
 import { isLocked, isObstacle, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
+import { survivorCanSeePlayer } from '../../world/perception';
 import type { NpcHost } from './host';
 import { applyAlertEvent } from './model';
 import { ambushActive, effectiveFearRadius, playerIsHidden, wantsToLeave } from './predicates';
@@ -32,15 +33,15 @@ export function sameRoomKillerReact(host: NpcHost, state: GameState, armed: bool
   for (const person of npcs(state)) {
     if (state.result) break;
     if (person.hp <= 0 || person.role === 'police' || person.room !== state.playerRoom) continue;
-    const effects = person.statusEffects ?? {};
-    // 杀手自身是否不可侦测已在函数入口统一判断；这里仅处理幸存者自身的感知障碍。
-    const survivorBlind = (effects.blind ?? 0) > 0 || (effects.oblivious ?? 0) > 0 || !isRoomLit(state, person.room);
-    if (!survivorBlind) {
+    const seesKiller = survivorCanSeePlayer(state, person);
+    const darkRoom = !isRoomLit(state, person.room);
+    if (seesKiller && !darkRoom) {
       person.alert = clamp(Math.max(person.alert, 70), 0, 100);
       if ((person.startleTurns ?? 0) > 0) { person.activity = '被门口的动静惊到，愣在原地'; continue; }
-      person.activity = '被你堵在屋里，正拼命往外跑';
+      person.activity = '看见屠夫，正拼命往外跑';
     } else {
-      person.alert = clamp(person.alert + 6, 0, 100);
+      // 没有看清屠夫时只会被脚步声惊动，不会凭空进入逃亡状态。
+      person.alert = clamp(person.alert + (darkRoom ? 2 : 6), 0, 100);
     }
   }
 }
