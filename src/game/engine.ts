@@ -403,7 +403,7 @@ function activateEmergency(state: GameState): void {
   }
   log(state, supernatural
     ? '【灵异警报满值】猎场中的人终于意识到自己面对的不是人类。所有幸存者开始不顾一切地逃亡！'
-    : '【警报满值】警笛声撕开夜色！所有幸存者意识到猎场已经失控，开始向出口逃亡。');
+    : '【警报满值】刺耳的警报声撕开夜色！所有幸存者意识到猎场已经失控，开始向出口逃亡。');
 }
 
 export function addAlarm(state: GameState, amount: number): void {
