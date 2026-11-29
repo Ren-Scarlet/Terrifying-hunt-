@@ -108,6 +108,7 @@ function setCameraTransform(x: number, y: number, scale: number): void {
   cameraY = y;
   cameraZoom = scale;
   if (mapElement) {
+    mapElement.style.setProperty('--camera-zoom', String(scale));
     mapElement.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${scale.toFixed(4)})`;
   }
 }
