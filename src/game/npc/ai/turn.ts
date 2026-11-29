@@ -86,7 +86,7 @@ export function npcTurn(host: NpcHost, state: GameState): void {
       }
     }
     // 恐惧只由事件驱动：黑暗会持续施压；安全时按事件表恢复。独处不再凭空加恐惧。
-    if (person.hp > 0 && person.role !== 'police') {
+    if (person.hp > 0) {
       const lit = isRoomLit(state, person.room);
       if (!lit) applyFearEvent(person, 'darkness');
       const safe = isSafe({
