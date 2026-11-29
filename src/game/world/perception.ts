@@ -1,3 +1,5 @@
+import { KILLER_MAP } from '../killers';
+import { modifierValue } from '../modifiers';
 /**
  * 房间内部的轻量感知模型。
  * 坐标统一为房间内 0–100 百分比；玩家坐标由移动系统维护，
@@ -61,4 +63,12 @@ export function survivorCanSeePlayer(state: GameState, person: Person): boolean 
 /** 供 UI 与 AI 共用，避免人物图标位置和视野判定各算各的。 */
 export function localPointForPerson(state: GameState, person: Person): LocalPoint {
   return personLocalPoint(person.room, person.id, Math.max(0, personIndex(state, person)));
+}
+
+/** 杀手基础被察觉半径：0 潜行、1 同屋、2 相邻房间。 */
+export function perceptionRadius(state: GameState): number {
+  if (state.stealthActions > 0) return 0;
+  if (state.killer === '迈克尔·迈尔斯' && state.myersStalking) return 0;
+  const base = KILLER_MAP[state.killer]?.fearRadius ?? 1;
+  return Math.max(0, Math.min(2, base + modifierValue(state, 'fearRadius')));
 }
