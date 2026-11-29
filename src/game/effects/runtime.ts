@@ -406,9 +406,6 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
           case 'poltergeist':
             state.poltergeist = true;
             break;
-          case 'policeBlocked':
-            state.policeBlocked = true;
-            break;
           case 'noAlarm':
             state.noAlarmTurn = true;
             break;
