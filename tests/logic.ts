@@ -4,7 +4,8 @@
  */
 import { CARD_MAP, CARDS, STARTING_DECK, deckCardsForKiller } from '../src/game/data/cards';
 import { localPointForPerson, perceptionRadius } from '../src/game/world/perception';
-import { isLocalPointBlocked, isLocalSegmentBlocked } from '../src/game/world/roomGeometry';
+import { isLocalPointBlocked, isLocalMovementBlocked, isLocalSegmentBlocked } from '../src/game/world/roomGeometry';
+import { PROPS } from '../src/ui/scene/config';
 import { ACTIVE_KILLERS, KILLERS, STARTER_KILLERS } from '../src/game/data/killers';
 import {
   BASE_AP,
@@ -156,6 +157,24 @@ function check(name: string, ok: boolean, detail = ''): void {
   else fail += 1;
   console.log(`${ok ? '  ok  ' : ' FAIL '} ${name}${detail ? ' — ' + detail : ''}`);
 }
+
+/** 家具边缘切向移动不能被当成继续挤入家具；这是“贴家具发黏”的回归。 */
+check('房间碰撞：贴着家具边缘平行移动不会被误判为阻挡', (() => {
+  for (const room of ROOMS) {
+    const rect = ROOM_MAP[room.id].rect;
+    const props = PROPS[room.id] ?? [];
+    const prop = props.find((item) => item.rot === undefined || Math.abs(item.rot % 180) < 0.001);
+    if (!prop) continue;
+    const radiusX = 2.8 * Math.min(rect.width, rect.height) / rect.width;
+    const edgeX = prop.x * 100 - prop.w * 50 - radiusX;
+    const centerY = prop.y * 100;
+    const from = { x: edgeX, y: centerY - 1 };
+    const to = { x: edgeX, y: centerY + 1 };
+    if (isLocalPointBlocked(room.id, from, 2.8) &&
+        !isLocalMovementBlocked(room.id, from, to, 2.8)) return true;
+  }
+  return false;
+})());
 
 const seededA = createSeededRandom(20261125);
 const seededB = createSeededRandom(20261125);
