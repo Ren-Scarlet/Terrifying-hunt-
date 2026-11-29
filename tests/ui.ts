@@ -19,6 +19,7 @@ import {
 } from '../src/ui/viewState';
 import { session } from '../src/ui/session';
 import { timingHit } from '../src/ui/qte';
+import { uiIcon } from '../src/game/assetMap';
 
 let pass = 0;
 let fail = 0;
@@ -32,6 +33,12 @@ function check(name: string, ok: boolean, detail = ''): void {
     console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
   }
 }
+
+/* ---------------- UI 素材映射 ---------------- */
+
+check('死亡标记使用用户上传的死亡图标1', uiIcon('death') === 'assets/ui/死亡图标1.webp');
+check('受伤状态使用受伤状态专用图标', uiIcon('statusInjured') === 'assets/ui/受伤状态.webp');
+check('无法侦测状态使用对应图标', uiIcon('statusUndetectable') === 'assets/ui/无法侦测.webp');
 
 /* ---------------- 屏幕与面板 ---------------- */
 
