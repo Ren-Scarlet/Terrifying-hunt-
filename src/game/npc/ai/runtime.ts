@@ -6,7 +6,7 @@
  */
 import { roomDistance } from '../../navigation';
 import { roomName } from '../../missions';
-import { random, randomOf } from '../../random';
+import { randomOf } from '../../random';
 import { ROOM_MAP } from '../../rooms';
 import type { GameState, Person } from '../../types';
 import { nextStepToward } from '../../world/pathfinding';
@@ -60,25 +60,9 @@ function buildContext(state: GameState, person: Person): DecisionContext {
 }
 
 /** 日常移动：大部分时间只是原地做自己的事，偶尔走一间；别自己走进玩家怀里 */
-function dailyMove(state: GameState, person: Person): boolean {
-  if (random() < 0.18) {
-    const currentDistance = roomDistance(person.room, state.playerRoom);
-    // 日常游走也要遵守门锁/封门，并且不能随机走回屠夫附近造成来回折返。
-    const options = ROOM_MAP[person.room].neighbors.filter((room) =>
-      room !== state.playerRoom &&
-      !isLocked(state, room) &&
-      !state.barricades.includes(room) &&
-      !state.escapeRooms.includes(room) &&
-      roomDistance(room, state.playerRoom) > currentDistance,
-    );
-    if (options.length) {
-      const safestDistance = Math.max(...options.map((room) => roomDistance(room, state.playerRoom)));
-      const safest = options.filter((room) => roomDistance(room, state.playerRoom) === safestDistance);
-      person.room = randomOf(safest);
-      person.activity = `沿着安全方向移动到${roomName(person.room)}`;
-      return true;
-    }
-  }
+function dailyMove(_state: GameState, person: Person): boolean {
+  // 日常活动只在当前房间内发生。NPC 不会因为随机闲逛就跨房间，
+  // 只有追逐、逃跑、救援、求生目标等明确事件才允许改变 room。
   person.activity = randomOf(ACTIVITIES);
   return true;
 }
