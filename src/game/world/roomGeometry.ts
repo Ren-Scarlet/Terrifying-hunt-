@@ -109,8 +109,8 @@ export function isLocalMovementBlocked(room: RoomId, from: LocalPoint, to: Local
       if (!inside(to, rect)) return false;
       const depth = (point: LocalPoint): number =>
         Math.min(point.x - rect.left, rect.right - point.x, point.y - rect.top, rect.bottom - point.y);
-      // 玩家若从出生点/旧位置的家具重叠处开始，允许沿边缘方向逐步脱离。
-      return depth(to) >= depth(from) - 0.01;
+      // 玩家若从门口出生或旧布局残留的家具重叠处开始，只允许朝最近边界脱离；不能继续向家具中心挤。
+      return depth(to) <= depth(from) - 0.01;
     }
     return segmentHitsRect(from, to, rect);
   });
