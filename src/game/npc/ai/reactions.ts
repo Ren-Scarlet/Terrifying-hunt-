@@ -203,19 +203,13 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
 
     // 伏击：屋里的人根本没发现你进来——不加警觉、不喊人，
     // 回合结束时也不会夺门而逃。这是「偷袭」这张牌买来的一个回合。
-    if (ambush && threat !== 'spiritual') {
+    if (ambush) {
       person.activity = '背对着门，没有察觉';
       return;
     }
-    if (ambush) {
-      // 灵异感知者是你唯一骗不过的人：她能直接感觉到你在屋里
-      host.log(state, `${person.name} 忽然抬头，看向你藏身的方向——她感觉到了。`);
-      person.alert = 100;
-    }
-
     const darkRoom = !isRoomLit(state, state.playerRoom);
-    const seesKiller = threat === 'spiritual' || (!hidden && survivorCanSeePlayer(state, person));
-    if (!seesKiller && threat !== 'spiritual') {
+    const seesKiller = !hidden && survivorCanSeePlayer(state, person);
+    if (!seesKiller) {
       const noiseGain = darkRoom ? 2 : 6;
       person.alert = clamp(person.alert + noiseGain, 0, 100);
       person.activity = darkRoom ? '黑暗中听见脚步声，仍看不清来者' : '听见门口动静，转头寻找声音来源';
@@ -231,15 +225,12 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
 
 
     let gain = 30;
-    if (threat === 'spiritual') gain = 65;
-    else if (threat === 'alarm') gain = 55;
+    if (threat === 'alarm') gain = 55;
     else if (threat === 'lead') gain = 42;
     else if (threat === 'brave') gain = 38;
-    if (threat !== 'spiritual') {
-      if (hidden) gain = Math.round(gain * 0.4);
-      // 黑暗会显著削弱幸存者对入侵者的辨认能力。
-      if (darkRoom) gain = Math.round(gain * 0.1);
-    }
+    if (hidden) gain = Math.round(gain * 0.4);
+    // 黑暗会显著削弱幸存者对入侵者的辨认能力。
+    if (darkRoom) gain = Math.round(gain * 0.1);
     person.alert = clamp(person.alert + gain, 0, 100);
     // 迈尔斯的尾随：盯着看得越久，越不容易被屋里的人察觉
     if (state.killer === '迈克尔·迈尔斯' && state.stalkMeter >= 60) {
