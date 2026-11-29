@@ -122,7 +122,6 @@ import {
   type NpcWitnessedEvent,
 } from './npc/ai/reactions';
 import { updateNpcDialogue as aiUpdateNpcDialogue } from './npc/ai/dialogue';
-import { policePhase as aiPolicePhase } from './npc/police';
 import {
   callPhase as aiCallPhase,
   escapePhase as aiEscapePhase,
@@ -218,7 +217,6 @@ const aiHost: NpcHost = {
   runNpcTurn: npcTurn,
   callPhase,
   escapePhase,
-  policePhase,
   syncWanted,
   refreshVision,
   pruneTrails,
@@ -354,10 +352,7 @@ function findVictim(
   allowDowned = false,
   targetId?: string,
 ): Person | undefined {
-  // 警员默认不在自动选目标的池子里；只有玩家明确点他（袭警）才允许
-  const inRoom = peopleInRoom(state, room).filter(
-    (p) => p.role !== 'police' || (targetId !== undefined && p.id === targetId),
-  );
+  const inRoom = peopleInRoom(state, room);
   // 玩家点了某个人：只打他，不再按「目标 > 平民」自动挑
   if (targetId) {
     const picked = inRoom.find((p) => p.id === targetId);
@@ -406,17 +401,9 @@ function activateEmergency(state: GameState): void {
     person.escapeProgress = 0;
     person.activity = '警报全面爆发，正在逃离猎场';
   }
-  if (!supernatural) {
-    const police = state.people.find((person) => person.role === 'police');
-    if (police) {
-      police.alert = 100;
-      police.activity = '警报全面爆发，举枪警戒';
-    }
-    log(state, '【警报满值】警笛声撕开夜色！幸存者开始逃亡，场内持枪警察进入高度警戒。');
-  } else {
-    state.people = state.people.filter((p) => p.role !== 'police');
-    log(state, '【灵异警报满值】猎场中的人终于意识到自己面对的不是人类。所有幸存者开始不顾一切地逃亡！');
-  }
+  log(state, supernatural
+    ? '【灵异警报满值】猎场中的人终于意识到自己面对的不是人类。所有幸存者开始不顾一切地逃亡！'
+    : '【警报满值】警笛声撕开夜色！所有幸存者意识到猎场已经失控，开始向出口逃亡。');
 }
 
 export function addAlarm(state: GameState, amount: number): void {
@@ -855,8 +842,7 @@ export function runOps(state: GameState, ops: Op[]): void {
 }
 
 function movePersonTo(state: GameState, person: Person, room: RoomId, clearAlert = false): void {
-  // 持枪警察是固定驻守单位：任何通用 NPC 移动效果都不能把他纳入巡逻/追踪路径。
-  if (person.role === 'police' || person.room === room || person.hp <= 0) return;
+  if (person.room === room || person.hp <= 0) return;
   const from = roomName(person.room);
   person.room = room;
   if (clearAlert) person.alert = 0;
@@ -1037,17 +1023,6 @@ export function updateNpcDialogue(state: GameState): void {
 /** 回合三阶段已搬到 turn/phases.ts；这里保留引擎侧入口。 */
 function callPhase(state: GameState): void { aiCallPhase(aiHost, state); }
 function escapePhase(state: GameState): void { aiEscapePhase(aiHost, state); }
-
-
-/* ==================================================================== */
-/*  警察                                                                */
-/* ==================================================================== */
-
-
-/** 警察系统已搬到 npc/police.ts；这里保留引擎侧入口。 */
-function policePhase(state: GameState): void {
-  aiPolicePhase(aiHost, state);
-}
 
 
 /* ==================================================================== */
