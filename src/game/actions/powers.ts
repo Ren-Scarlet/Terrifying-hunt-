@@ -17,7 +17,6 @@ import type { GameState, Person, RoomId } from '../types';
 import { cabinetRoomsFor, npcPeople as npcs } from '../world/roomState';
 import { localPointForPerson } from '../world/perception';
 import { hasLocalLineOfSight } from '../world/obstacles';
-import { isLocalSegmentBlocked } from '../world/roomGeometry';
 import type { NpcHost } from '../npc/ai/host';
 
 function visibleMyersStalkTargets(host: NpcHost, state: GameState) {
