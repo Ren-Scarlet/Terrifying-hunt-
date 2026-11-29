@@ -623,12 +623,13 @@ function caseMyersStalkingAndFearRadius(): void {
   check('女猎手：在柜子处可以将飞斧补充至 3 把',
     refillHuntressHatchets(huntress) && huntress.hatchets === 3);
 
-  check('卡牌图标：每张卡都有图标文件，且直接使用以卡牌 id 命名的专属图标（不借用其他卡牌图案）',
+  check('卡牌图标：原有图鉴卡使用专属图标，新联动卡使用通用符号占位',
     (() => {
       const files = new Set(readdirSync('public/assets/dbd/perks'));
-      return Object.keys(CARD_MAP).every((id) => {
-        return files.has(`${id}.png`) && (cardImage(id)?.endsWith(`/${id}.png`) ?? false);
-      });
+      const custom = new Set(['prey_mark', 'marked_strike', 'blood_scent', 'blood_echo', 'fear_feast']);
+      return Object.keys(CARD_MAP).every((id) => custom.has(id)
+        ? cardImage(id) === undefined
+        : files.has(`${id}.png`) && (cardImage(id)?.endsWith(`/${id}.png`) ?? false));
     })());
   const normal = createGame(['insidious'], undefined, '设陷者');
   check('感知半径：其他杀手仍保持默认 1', perceptionRadius(normal) === 1);
@@ -2207,7 +2208,7 @@ function caseNewPerkSystem(): void {
   check('苦涩低语使用「Bitter Murmur」的耳朵图案', cardImage('bitter_murmur')?.endsWith('/bitter_murmur.png') ?? false);
 
   const pool = deckCardsForKiller('迈克尔·迈尔斯');
-  check('新版通用初始卡池恰好 12 张', pool.filter((card) => card.pool === 'initial').length === 12);
+  check('新版通用初始卡池恰好 17 张', pool.filter((card) => card.pool === 'initial').length === 17);
   check('迈尔斯专属卡恰好 3 张', pool.filter((card) => card.killerOnly === '迈克尔·迈尔斯').length === 3);
   check('初始牌组只使用新版通用卡牌', STARTING_DECK.length >= 10 && STARTING_DECK.every((id) => pool.some((card) => card.id === id) && !CARD_MAP[id]?.killerOnly));
   check('其他杀手构筑池不会出现迈尔斯专属卡', !deckCardsForKiller('设陷者').some((card) => card.killerOnly === '迈克尔·迈尔斯'));
