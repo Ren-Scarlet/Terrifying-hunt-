@@ -937,22 +937,9 @@ function survivorsActOnce(state: GameState, actorId: string): void {
     const from = p.room;
     if (p.room === state.playerRoom) { if (p.alert >= 40) fleeAway(state, p); }
     else if (p.alert >= 40) actOnInstinct(state, p);
-    else if (random() < 0.35) {
-      const currentDistance = roomDistance(p.room, state.playerRoom);
-      const options = ROOM_MAP[p.room].neighbors.filter((room) =>
-        room !== state.playerRoom &&
-        !isLocked(state, room) &&
-        !state.barricades.includes(room) &&
-        !state.escapeRooms.includes(room) &&
-        roomDistance(room, state.playerRoom) > currentDistance,
-      );
-      if (options.length) {
-        const safestDistance = Math.max(...options.map((room) => roomDistance(room, state.playerRoom)));
-        const safest = options.filter((room) => roomDistance(room, state.playerRoom) === safestDistance);
-        const next = randomOf(safest);
-        p.room = next;
-        p.activity = `趁乱向安全区域移动到${roomName(next)}`;
-      }
+    else {
+      // 被打断时，未发现危险的幸存者继续留在当前房间，不做随机跨房移动。
+      p.activity = '被动静打断，停下手里的事观察四周';
     }
     if (p.room !== from) p.movesThisTurn += 1;
   }
