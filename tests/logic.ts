@@ -1123,8 +1123,8 @@ function caseAlarmThresholds(): void {
   const solid = newGame();
   solid.alarm = 99;
   addAlarm(solid, 1);
-  check('S 普通杀手警报满值进入警察最终阶段而非立即结算',
-    solid.emergencyActive && solid.result === null && solid.people.filter((p) => p.role === 'police').length === 1 && solid.people.find((p) => p.role === 'police')?.alert === 100);
+  check('S 普通杀手警报满值只触发幸存者逃亡，不生成警察',
+    solid.emergencyActive && solid.result === null && solid.people.every((p) => p.role !== 'police' && p.alert >= 85));
   const ghost = createGame(['insidious'], undefined, '贞子');
   ghost.alarm = 99;
   addAlarm(ghost, 1);
@@ -1408,15 +1408,6 @@ function caseNewMechanics() {
   endTurn(c);
   check('Z 倒地者在回合结束后正常推进流血倒计时', downed.downedTurns === 1, `downedTurns=${downed.downedTurns}`);
 
-  // 袭警：现在可以砍警员，但通缉立刻暴涨
-  const f = newGame();
-  f.people.forEach((p) => { p.alert = 0; });
-  const cop = f.people.find((p) => p.role === 'police')!;
-  cop.room = f.playerRoom;
-  f.attackReady = true;
-  const wanted = f.wanted;
-  attack(f, cop.id);
-  check('Z 可以袭警且通缉暴涨', f.policeAssaulted && f.wanted >= wanted + 6, `${wanted} → ${f.wanted}`);
 }
 
 caseNewMechanics();
@@ -1448,21 +1439,11 @@ function caseMergeAndMissions(): void {
     signature(firstContract) !== signature(secondContract),
     `${signature(firstContract)} vs ${signature(secondContract)}`);
 
-  // 通缉与警戒合并：袭警推高的是同一条暴露度，wanted 只是它的 0~10 镜像
-  const s = newGame();
-  s.people.forEach((p) => { p.alert = 0; });
-  const cop = s.people.find((p) => p.role === 'police')!;
-  cop.room = s.playerRoom;
-  s.attackReady = true;
-  const before = s.alarm;
-  attack(s, cop.id);
-  check('Z 袭警推高同一条暴露度', s.alarm >= before + 60 && s.wanted >= 6, `alarm ${before}→${s.alarm} wanted=${s.wanted}`);
-
   // 警报满值不再瞬间判负，而是启动最终逃亡阶段。
   const solid = newGame();
   solid.alarm = 99;
   addAlarm(solid, 5);
-  check('Z 警报满 → 普通杀手进入警察围捕阶段', solid.emergencyActive && solid.result === null);
+  check('Z 警报满 → 普通杀手进入全员逃亡阶段', solid.emergencyActive && solid.result === null && solid.people.every((p) => p.role !== 'police'));
 
   const ghost = createGame(['insidious', 'iron_grasp'], undefined, '贞子');
   ghost.alarm = 99;
@@ -1827,11 +1808,8 @@ function caseSurvivorItems(): void {
 caseSurvivorItems();
 
 function caseNpcChapterOne(): void {
-  const police = newGame();
-  const officers = police.people.filter((person) => person.role === 'police');
-  check('警察：每局 1～2 名、6 点生命',
-    officers.length >= 1 && officers.length <= 2 && officers.every((officer) => officer.hp === 6),
-    `count=${officers.length}`);
+  const noPolice = newGame();
+  check('NPC：对局不再生成警察特殊单位', noPolice.people.every((person) => person.role !== 'police'));
 
   const dodge = newGame();
   const target = dodge.people.find((person) => person.role !== 'police')!;
@@ -1858,24 +1836,6 @@ function caseNpcChapterOne(): void {
   withRandomSource(() => 0.99, () => endTurn(corpse));
   check('尸体：幸存者看见尸体会提高警戒', witness.alert >= 40, `alert=${witness.alert}`);
 
-  const shots = newGame();
-  const shooter = shots.people.find((person) => person.role === 'police')!;
-  shots.people = shots.people.filter((person) => person.role !== 'police' || person.id === shooter.id);
-  shots.policeAssaulted = true;
-  for (let i = 0; i < 3; i += 1) {
-    shooter.room = shots.playerRoom;
-    shooter.hp = 6;
-    shooter.fear = 0;
-    shooter.alert = 100;
-    shots.energy = 4;
-    shots.lastCrimeRoom = shots.playerRoom;
-    shots.noiseRoom = shots.playerRoom;
-    shots.decoyRoom = null;
-    endTurn(shots);
-  }
-  check('警察：累计三次枪击后跳过玩家一回合',
-    shots.playerSkipTurn && shots.policeShots === 0,
-    `skip=${shots.playerSkipTurn} shots=${shots.policeShots}`);
 }
 
 caseNpcChapterOne();
