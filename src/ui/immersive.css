@@ -4067,3 +4067,25 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
 #app.immersive-game .map-event-feed { bottom: calc(18px + 225px) !important; }
 @media(max-width:900px){#app.immersive-game .map-event-feed{bottom:175px!important;}}
 @media(max-width:700px){#app.immersive-game .map-event-feed{bottom:140px!important;}}
+
+
+/* 处决字幕统一挂在应用层，避免移动端被房间容器裁切或遮挡。 */
+#app.immersive-game.mobile-game-active .execution-scene-caption-mobile {
+  position: fixed !important;
+  left: 50% !important;
+  bottom: max(86px, calc(env(safe-area-inset-bottom) + 76px)) !important;
+  top: auto !important;
+  transform: translateX(-50%) !important;
+  width: min(92vw, 520px) !important;
+  max-width: 92vw !important;
+  z-index: 999 !important;
+  pointer-events: none !important;
+  font-size: 12px !important;
+}
+#app.immersive-game.mobile-game-active .execution-scene-caption-mobile b {
+  font-size: 12px !important;
+}
+#app.immersive-game.mobile-game-active .execution-scene-caption-mobile p {
+  font-size: 11px !important;
+  line-height: 1.55 !important;
+}
