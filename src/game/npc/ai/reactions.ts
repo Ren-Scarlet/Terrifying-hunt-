@@ -191,7 +191,7 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
 
   here.forEach((person) => {
     if (person.hidden) return;
-    const threat = SURVIVOR_MAP[person.id]?.threat as NpcThreat | undefined;
+    const threat: NpcThreat | undefined = SURVIVOR_MAP[person.id]?.threat;
 
     // 刚被追上来的人：他已经在你面前了，这一下跑不掉
     if (person.id === host.getChasedId()) {
