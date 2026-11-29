@@ -495,8 +495,9 @@ function caseMyersStalkingAndFearRadius(): void {
   // 发动附身会惊动同屋目标（他们可能跑开），这里把目标放回屋里再验证挥刀伤害。
   burstTarget.room = myersBurst.playerRoom;
   burstTarget.hidden = false;
+  const burstHit = withRandomSource(() => 0.99, () => attack(myersBurst, burstTarget.id));
   check('迈尔斯：恶魔附身挥刀可直接击倒健康目标',
-    attack(myersBurst, burstTarget.id) && burstTarget.hp === 0 && myersBurst.possessed,
+    burstHit && burstTarget.hp === 0 && myersBurst.possessed,
     `hp=${burstTarget.hp} stalk=${myersBurst.stalkMeter}`);
 
   const trapper = createGame(STARTING_DECK, undefined, '设陷者');
