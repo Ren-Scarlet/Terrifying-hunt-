@@ -259,6 +259,7 @@ export type { LayoutStyle, LayoutGround } from './layoutTemplates';
 export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround = 'lampkin'): string {
   // 地图主题不仅改房间名称，也改变画布比例和门网密度。
   const template = LAYOUT_TEMPLATES[ground];
+  if (style !== template.style) throw new Error(`猎场 ${ground} 的布局风格配置不一致：${style} / ${template.style}`);
   [GRID_COLS, GRID_ROWS] = template.dimensions;
 
   // 主题建筑使用完整的 23 间核心功能房，不再混入与场地无关的随机房间。
