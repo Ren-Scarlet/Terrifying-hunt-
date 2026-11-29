@@ -797,7 +797,7 @@ function resolveDest(state: GameState, dest: Dest): RoomId {
 
 /** 生死线已搬到 npc/lifecycle.ts；这里保留引擎侧入口（签名不变）。 */
 function killPerson(state: GameState, person: Person): void { aiKillPerson(aiHost, state, person); }
-function damagePerson(state: GameState, person: Person, amount: number, options: { affectFear?: boolean; forceFlee?: boolean } = {}): void { aiDamagePerson(aiHost, state, person, amount, options); }
+function damagePerson(state: GameState, person: Person, amount: number, options: { affectFear?: boolean; forceFlee?: boolean; witnessAttack?: boolean } = {}): void { aiDamagePerson(aiHost, state, person, amount, options); }
 export function carryPerson(state: GameState, personId: string): boolean { return aiCarryPerson(aiHost, state, personId); }
 export function dropCarriedPerson(state: GameState): boolean { return aiDropCarriedPerson(aiHost, state); }
 export function executeCarriedPerson(state: GameState, methodId: ExecutionMethodId): boolean { return aiExecuteCarriedPerson(aiHost, state, methodId); }

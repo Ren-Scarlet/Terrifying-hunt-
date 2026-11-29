@@ -48,7 +48,7 @@ export interface NpcHost {
   /** 同屋看到玩家时的即时反应（只改状态，不移动） */
   sameRoomKillerReact(state: GameState, armed: boolean): void;
   /** 造成伤害（会触发恐惧、逃跑与死亡结算） */
-  damagePerson(state: GameState, person: Person, amount: number, options?: { affectFear?: boolean; forceFlee?: boolean }): void;
+  damagePerson(state: GameState, person: Person, amount: number, options?: { affectFear?: boolean; forceFlee?: boolean; witnessAttack?: boolean }): void;
   /** 移除一名幸存者并结算死亡 */
   killPerson(state: GameState, person: Person): void;
   /** 结算这一轮移动踩到的捕兽夹 */

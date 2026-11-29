@@ -117,8 +117,8 @@ export function killPerson(host: NpcHost, state: GameState, person: Person): voi
 }
 
 /** 受到伤害：只能推进一档，倒地的人再挨一下才会死 */
-export function damagePerson(host: NpcHost, state: GameState, person: Person, amount: number, options: { affectFear?: boolean; forceFlee?: boolean } = {}): void {
-  const { affectFear = true, forceFlee = false } = options;
+export function damagePerson(host: NpcHost, state: GameState, person: Person, amount: number, options: { affectFear?: boolean; forceFlee?: boolean; witnessAttack?: boolean } = {}): void {
+  const { affectFear = true, forceFlee = false, witnessAttack = true } = options;
   if (!state.people.some((p) => p.id === person.id)) return;
   let dmg = Math.max(0, amount + state.bonusDamage);
   state.bonusDamage = 0;
@@ -130,7 +130,7 @@ export function damagePerson(host: NpcHost, state: GameState, person: Person, am
     person.activity = '受到攻击，危险状态触发并立即倒地';
     applyAlertEvent(person, 'attacked');
     host.log(state, `${person.name} 处于危险状态，受到攻击后立即倒地！`);
-    host.npcWitnessEvent(state, person.room, 'attack', person.id);
+    if (witnessAttack) host.npcWitnessEvent(state, person.room, 'attack', person.id);
     return;
   }
   // 见血就清醒：杀戮值一脚踩空

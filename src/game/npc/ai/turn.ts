@@ -139,7 +139,7 @@ export function npcTurn(host: NpcHost, state: GameState): void {
       // 流血不吃「下次攻击 +X」的加成，那是玩家的爆发，不该被伤口消耗掉
       const bonus = state.bonusDamage;
       state.bonusDamage = 0;
-      host.damagePerson(state, person, 1);
+      host.damagePerson(state, person, 1, { witnessAttack: false });
       state.bonusDamage = bonus;
       if (person.hp <= 0 || !state.people.some((p) => p.id === person.id)) continue;
       person.bleed -= 1;
