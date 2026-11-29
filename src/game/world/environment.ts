@@ -5,7 +5,7 @@
  */
 import { roomName } from '../missions';
 import { roomDistance } from '../navigation';
-import { randomOf } from '../random';
+import { random, randomOf } from '../random';
 import { ROOMS, ROOM_MAP } from '../rooms';
 import type { GameState, RoomId } from '../types';
 import { workingPhones } from './phones';
@@ -72,7 +72,7 @@ function triggerCommonEvent(host: NpcHost, state: GameState): boolean {
 export function triggerEnvironmentalEvent(host: NpcHost, state: GameState): void {
   if (state.turn % 3 !== 0) return;
   // 每次固定事件周期有约三分之一概率先触发跨主题突发事件，其余时间播放场地专属事件。
-  if (Math.random() < 0.34 && triggerCommonEvent(host, state)) {
+  if (random() < 0.34 && triggerCommonEvent(host, state)) {
     if (state.disturbances.length > 24) state.disturbances.splice(0, state.disturbances.length - 24);
     return;
   }
