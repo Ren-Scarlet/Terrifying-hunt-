@@ -229,6 +229,7 @@ function updateCamera(animate = true): void {
 
 function updateCameraControls(): void {
   if (!root) return;
+  viewportElement?.classList.toggle('global-map-view', globalView);
   const readout = root.querySelector<HTMLElement>('[data-camera-zoom]');
   if (readout) readout.textContent = globalView ? '全局' : `${Math.round(zoom * 100)}%`;
   root.querySelectorAll<HTMLElement>('[data-camera-mode]').forEach((button) => {
@@ -250,21 +251,6 @@ export function syncImmersiveCamera(nextRoot: HTMLElement): void {
       }
     }, true);
 
-    // 右键发动杀手的第一项主动能力；键盘数字键留给手牌快捷键。
-    root.addEventListener('pointerdown', (event: PointerEvent) => {
-      if (event.button !== 2 || !root?.classList.contains('immersive-game')) return;
-      const target = event.target as HTMLElement | null;
-      if (!target?.closest('.map-viewport')) return;
-      if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const primaryPower = root?.querySelector<HTMLButtonElement>('.killer-power-grid .btn.power');
-      if (primaryPower && !primaryPower.disabled) primaryPower.click();
-    }, true);
-    root.addEventListener('contextmenu', (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('.map-viewport')) event.preventDefault();
-    }, true);
   }
   viewportElement = root.querySelector<HTMLElement>('.map-viewport');
   mapElement = root.querySelector<HTMLElement>('.floorplan');
