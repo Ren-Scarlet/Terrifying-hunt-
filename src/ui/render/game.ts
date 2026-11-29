@@ -799,7 +799,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     <strong>${escape(executionScene.title || '处决完成')}</strong>
     ${executionScene.line ? `<span class="execution-scene-line">${escape(executionScene.line)}</span>` : ''}
     <p>${escape(executionScene.description || '处决已经完成。')}</p>
-    <small>${escape(executionScene.victimId ? (state.corpseMarkers.find((body) => body.id === executionScene.victimId)?.name ?? '幸存者') : '现场')} · ${escape(roomName(executionScene.room))}</small>
+    <small>${escape(roomName(executionScene.room))}</small>
   </section>` : '';
   const standingHere = here.filter((person) => person.hp > 0);
   const nextTask = tasks.find((task) => missionTaskProgress(state, task) < task.target);
