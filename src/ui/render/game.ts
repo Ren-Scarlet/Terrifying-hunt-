@@ -793,6 +793,14 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
   if (state.nurseFollowUp) statusBits.push('<span class="status-badge blink-mode">濒死之息 · 现在可对同屋站立幸存者发动普通攻击；若没有命中，下回合疲惫</span>');
   if (state.huntressAiming) statusBits.push('<span class="status-badge hatchet-mode">狩猎飞斧瞄准中 · 点击地图上的直线视野目标</span>');
   const statusHtml = statusBits.length ? `<div class="status-strip">${statusBits.join('')}</div>` : '';
+  const executionScene = state.executionScene;
+  const executionSceneHtml = executionScene ? `<section class="execution-scene-notice ${executionScene.kind === 'special' ? 'special' : ''}" role="status" aria-live="polite">
+    <div class="execution-scene-kicker">${executionScene.kind === 'special' ? '地点处决 · EXECUTION' : executionScene.kind === 'qte' ? '节奏处决 · EXECUTION' : '处决记录 · EXECUTION'}</div>
+    <strong>${escape(executionScene.title || '处决完成')}</strong>
+    ${executionScene.line ? `<span class="execution-scene-line">${escape(executionScene.line)}</span>` : ''}
+    <p>${escape(executionScene.description || '处决已经完成。')}</p>
+    <small>${escape(executionScene.victimId ? (state.corpseMarkers.find((body) => body.id === executionScene.victimId)?.name ?? '幸存者') : '现场')} · ${escape(roomName(executionScene.room))}</small>
+  </section>` : '';
   const standingHere = here.filter((person) => person.hp > 0);
   const nextTask = tasks.find((task) => missionTaskProgress(state, task) < task.target);
   const preparations: string[] = [];
@@ -969,7 +977,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
             <button class="btn ghost mini display-control" data-action="display-setting" data-setting="mapScale">地图放大</button>
             <button class="btn ghost mini audio-toggle" data-action="mute" title="开关音效与背景音乐">${isMuted() ? '音效 关' : '音效 开'}</button>
           </div>
-          ${statusHtml}${carryStatus}${huntPlanHtml}
+          ${statusHtml}${executionSceneHtml}${carryStatus}${huntPlanHtml}
           ${state.escapeRooms.length ? `<div class="escape-gate-banner" role="status"><b>逃生大门已开启</b><span>${state.escapeRooms.map((room) => roomName(room)).join('、')} · 幸存者正在向这里移动</span></div>` : ''}
           ${facilityOverviewHtml(state)}
           ${state.lookingAround ? '<div class="look-prompt" role="status"><b>选择要查看的房间</b><span>地图上亮起边框的房间都与当前位置相邻。点击其中一个，消耗 1 点行动点查看。</span><button class="btn ghost mini" data-action="look-cancel">取消</button></div>' : ''}
