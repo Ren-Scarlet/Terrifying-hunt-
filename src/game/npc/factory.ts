@@ -1,7 +1,7 @@
 import { random, randomOf, shuffle } from '../random';
 import { roomDistance } from '../navigation';
 import { ESCAPE_ROOMS } from '../constants';
-import { ENTRY_ROOM, OBSTACLE_ROOMS, POLICE_START, ROOMS } from '../rooms';
+import { ENTRY_ROOM, EXIT_ROOM, OBSTACLE_ROOMS, ROOMS } from '../rooms';
 import { SPECIAL_SURVIVORS, SURVIVOR_MAP, SURVIVORS } from '../survivors';
 import type { Mission, Person, PersonRole, RoomId } from '../types';
 
@@ -64,7 +64,7 @@ export function createPeople(mission: Mission): Person[] {
   const rest = shuffle(SURVIVORS.filter((s) => !featured.some((f) => f.id === s.id)));
   const cast = [...featured, ...rest];
 
-  // 出生点：离大厅至少 2 步，避开障碍房间与后院，别让人一开局就和玩家脸贴脸。
+  // 幸存者出生点：离大厅至少 2 步，避开障碍房间与出口，别让人一开局就和玩家脸贴脸。
   const spawnPool = ROOMS.map((r) => r.id).filter(
     (id) =>
       !OBSTACLE_ROOMS.includes(id) &&
@@ -100,42 +100,40 @@ export function createPeople(mission: Mission): Person[] {
   const highValueTarget = people.length ? randomOf(people) : null;
   if (highValueTarget) highValueTarget.highValue = true;
 
-  // 每张地图 1～2 名警察：基础 6 点生命，不参与幸存者人数统计。
+  // 每局只有一名持枪警察：固定驻守在随机房间，不执行巡逻搜查。
+  const policeRoom = randomOf(ROOMS.map((room) => room.id).filter((id) => id !== ENTRY_ROOM && id !== EXIT_ROOM));
   const police: Person = {
     id: 'police-0',
-    name: '巡逻警员',
+    name: '持枪警察',
     role: 'police',
-    room: POLICE_START,
+    room: policeRoom,
     hp: 6,
     marked: false,
     bloodSacrifice: false,
     alert: 0,
     fear: 0,
     dialogue: '',
-    activity: '在辖区巡逻',
+    activity: '驻守在建筑内',
     blockedTurns: 0,
     bleed: 0,
     downedTurns: 0,
     escapeProgress: 0,
     callTurns: 0,
     hidden: false,
-    armed: false,
+    armed: true,
     item: null,
     itemUses: 0,
     curse: 0,
     hasTape: false,
     sneaky: false,
     trackedTurns: 0,
-    lastSeenRoom: POLICE_START,
+    lastSeenRoom: policeRoom,
     lastSeenTurn: 0,
     watchValue: 0,
     watched: false,
     movesThisTurn: 0,
   };
   people.push(police);
-  if (random() < 0.5) {
-    people.push({ ...police, id: 'police-1', name: '增援警员' });
-  }
 
   return people;
 }

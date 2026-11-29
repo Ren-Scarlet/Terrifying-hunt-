@@ -5,7 +5,7 @@
  */
 import { roomName } from '../missions';
 import { roomDistance } from '../navigation';
-import { randomOf } from '../random';
+import { random, randomOf } from '../random';
 import { ROOMS, ROOM_MAP } from '../rooms';
 import type { GameState, RoomId } from '../types';
 import { workingPhones } from './phones';
@@ -15,23 +15,78 @@ import type { NpcHost } from '../npc/ai/host';
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
+
+/** 所有主题场地共享的突发事件：让幸存者、供电与声音线索产生连锁反应。 */
+function triggerCommonEvent(host: NpcHost, state: GameState): boolean {
+  const event = randomOf(['shout', 'impact', 'surge'] as const);
+  if (event === 'shout') {
+    const candidates = npcs(state).filter((person) => person.hp > 0 && !person.hidden);
+    if (!candidates.length) return false;
+    const caller = randomOf(candidates);
+    caller.alert = clamp(caller.alert + 18, 0, 100);
+    caller.activity = '因恐惧突然喊叫，惊动了附近的人';
+    state.noiseRoom = caller.room;
+    state.disturbances.push({ room: caller.room, turn: state.turn, clock: state.trailClock, label: '幸存者的惊叫' });
+    const nearby = npcs(state).filter((person) => person.id !== caller.id && person.hp > 0 && !person.hidden && roomDistance(person.room, caller.room) <= 1);
+    nearby.forEach((person) => {
+      person.alert = clamp(person.alert + 8, 0, 100);
+      person.activity = '听见附近有人惊叫';
+    });
+    host.log(state, `【环境事件】${roomName(caller.room)}突然传来一声惊叫，附近的人也被惊动了。`);
+    return true;
+  }
+
+  if (event === 'surge') {
+    const circuits = state.powerCircuits.filter((circuit) => !circuit.broken && (circuit.flickerTurns ?? 0) <= 0);
+    if (!circuits.length) return false;
+    const circuit = randomOf(circuits);
+    circuit.flickerTurns = 2;
+    state.noiseRoom = circuit.breakerRoom;
+    state.disturbances.push({ room: circuit.breakerRoom, turn: state.turn, clock: state.trailClock, label: '电闸发出爆响' });
+    const affected = npcs(state).filter((person) => person.hp > 0 && circuit.affectedRooms.includes(person.room));
+    affected.forEach((person) => {
+      person.alert = clamp(person.alert + 10, 0, 100);
+      person.activity = '被电路短路的爆响惊动';
+    });
+    host.log(state, `【环境事件】${circuit.name}突然短路，${roomName(circuit.breakerRoom)}传来爆响，相关区域的灯光闪断。`);
+    return true;
+  }
+
+  const rooms = ROOMS.filter((room) => room.id !== state.playerRoom && room.neighbors.length > 0);
+  if (!rooms.length) return false;
+  const room = randomOf(rooms);
+  state.noiseRoom = room.id;
+  state.disturbances.push({ room: room.id, turn: state.turn, clock: state.trailClock, label: '房门猛烈撞击' });
+  const affected = npcs(state).filter((person) => person.hp > 0 && !person.hidden && roomDistance(person.room, room.id) <= 1);
+  affected.forEach((person) => {
+    person.alert = clamp(person.alert + 12, 0, 100);
+    person.activity = '听见附近房门猛烈撞击';
+  });
+  host.log(state, `【环境事件】${roomName(room.id)}附近传来沉重的关门声，附近的人纷纷警觉起来。`);
+  return true;
+}
 /**
  * 每三回合发生一次环境事件。事件改变当前局势，而不是只弹一条装饰性文本：
  * 雷雨暂时压低暴露度、照明故障制造黑暗、电话铃声引出求救者、玻璃碎裂制造线索。
  */
 export function triggerEnvironmentalEvent(host: NpcHost, state: GameState): void {
   if (state.turn % 3 !== 0) return;
+  // 每次固定事件周期有约三分之一概率先触发跨主题突发事件，其余时间播放场地专属事件。
+  if (random() < 0.34 && triggerCommonEvent(host, state)) {
+    if (state.disturbances.length > 24) state.disturbances.splice(0, state.disturbances.length - 24);
+    return;
+  }
   if (state.mapId === 'ormond') {
     const event = randomOf(['whiteout', 'avalanche'] as const);
     if (event === 'whiteout') {
       state.alarm = Math.max(0, state.alarm - 6);
       host.syncWanted(state);
-      const room = 'garden' as RoomId;
+      const room = 'balcony' as RoomId;
       state.disturbances.push({ room, turn: state.turn, clock: state.trailClock, label: '暴风雪呼啸' });
       if (state.disturbances.length > 24) state.disturbances.splice(0, state.disturbances.length - 24);
       host.log(state, '【环境事件】奥蒙德 · 白色风墙】暴风雪撞上木屋，窗外一片白茫。风声吞掉了远处的动静，暴露度 -6。');
     } else {
-      const room = randomOf(['balcony', 'garden'] as RoomId[]);
+      const room = randomOf(['balcony', 'foyer'] as RoomId[]);
       const affected = npcs(state).filter((person) => person.hp > 0 && !person.hidden && roomDistance(person.room, room) <= 1);
       affected.forEach((person) => {
         person.alert = clamp(person.alert + 14, 0, 100);
@@ -81,7 +136,7 @@ export function triggerEnvironmentalEvent(host: NpcHost, state: GameState): void
         host.log(state, '【环境事件】兰普金巷 · 街灯熄灭】街灯闪了几下又恢复，窗外仿佛有个人影一闪而过。');
       }
     } else {
-      const room = 'garage' as RoomId;
+      const room = 'foyer' as RoomId;
       state.noiseRoom = room;
       state.disturbances.push({ room, turn: state.turn, clock: state.trailClock, label: '汽车警报' });
       if (state.disturbances.length > 24) state.disturbances.splice(0, state.disturbances.length - 24);

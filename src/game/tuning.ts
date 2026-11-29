@@ -365,7 +365,7 @@ const WHO_VALUES = new Set([
   'randomAny', 'unawareNearby',
 ]);
 const FLAG_VALUES = new Set([
-  'phoneCut', 'wiretap', 'poltergeist', 'policeBlocked', 'noAlarm', 'exitBlocked',
+  'phoneCut', 'poltergeist', 'policeBlocked', 'noAlarm', 'exitBlocked',
   'clearBarricade', 'freeMove', 'possessReady', 'myersStalk', 'hexHuntress', 'hexNoed',
   'scourgeShrine', 'distressing', 'hexRuin', 'stealthNext', 'revealAura',
   'revealNearestTrail', 'revealWorkers', 'myersLastBest', 'bitterMurmur', 'bleedNextHit', 'noAttackTurn',

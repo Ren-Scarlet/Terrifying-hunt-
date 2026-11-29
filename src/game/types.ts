@@ -9,6 +9,7 @@ export type RoomId =
   | 'bedroom'
   | 'basement'
   | 'garage'
+  | 'exit'
   | 'garden'
   | 'attic'
   | 'storage'
@@ -265,7 +266,7 @@ export interface Person {
   statusEffects?: Partial<Record<SurvivorStatus, number>>;
   /** 倒地后已经过去的回合数，撑满 BLEEDOUT 就死 */
   downedTurns: number;
-  /** 已经跑到逃生点的人，再待一回合就会真的逃出去（0 未开始，1 正在翻篱笆） */
+  /** 已经抵达出口的人，再待一回合就会真正逃离建筑（0 未开始，1 正在离开） */
   escapeProgress: number;
   /** 打电话报警的进度 */
   callTurns: number;
@@ -568,7 +569,6 @@ export interface GameState {
   nurseBlinkTargeting: boolean;
   nurseFollowUp: boolean;
   nurseFatiguePending: boolean;
-  wiretap: boolean;
   poltergeist: boolean;
   policeBlocked: boolean;
   /** 被处刑者锁住、无法逃离的目标 */

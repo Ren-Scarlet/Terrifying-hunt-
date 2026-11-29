@@ -105,7 +105,6 @@ export function checkCond(host: NpcHost, state: GameState, cond: Cond): boolean 
     }
     case 'flag':
       if (cond.key === 'phoneCut') return state.phoneCut;
-      if (cond.key === 'wiretap') return state.wiretap;
       if (cond.key === 'poltergeist') return state.poltergeist;
       if (cond.key === 'policeBlocked') return state.policeBlocked;
       if (cond.key === 'noAlarm') return state.noAlarmTurn;

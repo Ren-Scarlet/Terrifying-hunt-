@@ -85,7 +85,7 @@ export function npcReact(host: NpcHost, state: GameState): void {
       continue;
     }
     if (person.movesThisTurn >= REACT_MOVE_CAP) continue;
-    // 后院翻篱笆是回合结束的结算，不在这中间偷偷逃出去
+    // 通过出口离开建筑是回合结束的结算，不在这中间提前结算
     if (wantsToLeave(state, person)) continue;
 
     const fleeing = person.alert >= 75 || person.escapeProgress > 0;

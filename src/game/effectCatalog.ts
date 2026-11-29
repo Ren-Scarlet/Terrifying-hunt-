@@ -15,16 +15,16 @@ export const WHO_OPTIONS = [
 ] as const;
 
 export const DEST_OPTIONS = [
-  ['here', '当前房间'], ['adjacent', '相邻房间'], ['far', '最远房间'], ['exit', '车库'],
-  ['garden', '后院'], ['attic', '阁楼'], ['nursery', '儿童房'], ['bedroom', '卧室'],
+  ['here', '当前房间'], ['adjacent', '相邻房间'], ['far', '最远房间'], ['exit', '建筑出口'],
+  ['garden', '旧场地兼容'], ['attic', '阁楼'], ['nursery', '儿童房'], ['bedroom', '卧室'],
   ['study', '书房'], ['storage', '储藏室'], ['hall', '大厅'], ['corridor', '走廊'],
-  ['kitchen', '厨房'], ['basement', '地下室'], ['laundry', '洗衣房'], ['garage', '车库'],
+  ['kitchen', '厨房'], ['basement', '地下室'], ['laundry', '洗衣房'], ['garage', '车辆库房'],
   ['dining', '餐厅'], ['bathroom', '浴室'], ['conservatory', '温室'],
 ] as const;
 
 export const FLAG_OPTIONS = [
-  ['phoneCut', '剪断电话'], ['wiretap', '窃听'], ['poltergeist', '灵异'],
-  ['policeBlocked', '警察停步'], ['noAlarm', '目击无效'], ['exitBlocked', '封锁逃生点'],
+  ['phoneCut', '剪断电话'], ['poltergeist', '灵异'],
+  ['policeBlocked', '警察无法开枪'], ['noAlarm', '目击无效'], ['exitBlocked', '封锁逃生点'],
   ['clearBarricade', '拆除堵门'], ['freeMove', '无视相邻'], ['possessReady', '附身就绪'],
   ['hexHuntress', '猎杀戾气'], ['hexNoed', '难逃一死'], ['scourgeShrine', '鬼魔神龛'],
   ['distressing', '恐惧释放'], ['revealAura', '恶灵低语选房'], ['revealNearestTrail', '猎鹿者脚印'],
@@ -37,7 +37,7 @@ export const STATUS_OPTIONS = [
 ] as const;
 
 export const SABOTAGE_OPTIONS = [
-  ['phone', '电话线'], ['exit', '后院门'], ['lights', '电闸'],
+  ['phone', '电话线'], ['exit', '建筑出口门'], ['lights', '电闸'],
 ] as const;
 
 /** DSL 指令的编辑器描述集中维护，避免新增指令时 UI 字段配置散落。 */

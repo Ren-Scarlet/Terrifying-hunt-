@@ -4,11 +4,11 @@ import type { Room, RoomId } from './types';
 /**
  * 房间没有固定的位置。
  *
- * 每开一局，`buildLayout()` 会在 8×4 的网格上随机「长出」一块连通的房间区，
- * 再把房间随机塞进去——所以每一局的户型、走廊长度、后院挂在哪个方向都不一样。
+ * 每开一局，`buildLayout()` 会生成连通的建筑空间；房间按场地主题分区排列，
+ * 门网优先连接现实中更可能相邻的功能房间，并保留少量随机变化。
  * 各处的 `ROOM_MAP[x].neighbors` / `rect` 都是开局时才填的，不要在模块加载阶段缓存。
  *
- * 每局 23–33 间房（含后院）随机散布在地图网格中，最远的两间要走多步；
+ * 每局使用 23 间核心功能房；主题决定空间排列与功能区邻接，出口位于建筑外围；
  * 生成树只开少量环路，门少、走廊长——想追上一个人得真的绕房子，不是点两下就贴脸。
  */
 const CORE_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
@@ -25,8 +25,8 @@ const CORE_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
   { id: 'kitchen', name: '厨房', desc: '刀架整齐，水槽里还有未洗的杯子——反抗的人会来这里。' },
   { id: 'basement', name: '地下室', desc: '水泥墙上的水渍像一张模糊的脸，角落里堆着废弃的旧家具。' },
   { id: 'laundry', name: '洗衣房', desc: '洗衣机还在转，地上全是水；烘干机后面能藏人。' },
-  { id: 'garage', name: '车库', desc: '卷帘门半掩，汽车里还有余温，是撤离点。' },
-  { id: 'garden', name: '后院', desc: '杂草没过脚踝，篱笆外是警笛的声音。' },
+  { id: 'garage', name: '车辆库房', desc: '车辆、维修工具与备用设备停放在此，空间结构随场地主题变化。' },
+  { id: 'exit', name: '建筑出口', desc: '通往建筑外部的安全出口，门锁与外部警报装置仍在工作。' },
   { id: 'foyer', name: '门厅', desc: '外套还挂在衣架上，门口的鞋印一路往里。' },
   { id: 'library', name: '图书室', desc: '高到天花板的书架，梯子靠在最里侧，翻书声听得很清楚。' },
   { id: 'wine', name: '酒窖', desc: '一排排落灰的瓶子，角落里有一扇没上锁的小门。' },
@@ -37,8 +37,9 @@ const CORE_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
   { id: 'balcony', name: '阳台', desc: '栏杆外能看见整条街，也更早看见警灯。' },
 ];
 
-/** 额外房间只在部分对局出现；核心 23 间始终保留，最多随机加入 10 间。 */
+/** 以下额外房间仅为旧存档与旧卡牌配置兼容保留，不会加入当前主题地图。 */
 const OPTIONAL_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
+  { id: 'garden', name: '旧场地兼容房间', desc: '仅为旧存档兼容保留，不会加入新地图。' },
   { id: 'pantry', name: '食品储藏间', desc: '罐头和干粮堆到天花板，木架深处传来细碎的碰撞声。' },
   { id: 'servants_quarters', name: '仆人房', desc: '狭窄的单人床与旧制服还留在原处，门锁已经锈住。' },
   { id: 'guest_bath', name: '客用浴室', desc: '洗手台下方积着水，镜柜里塞满过期药品。' },
@@ -69,8 +70,7 @@ export const ROOM_MAP: Record<RoomId, Room> = ALL_ROOMS.reduce(
 );
 
 export const ENTRY_ROOM: RoomId = 'hall';
-export const EXIT_ROOM: RoomId = 'garage';
-export const POLICE_START: RoomId = 'garden';
+export const EXIT_ROOM: RoomId = 'exit';
 
 /** 图腾：在此结束回合，下回合额外获得 1 点行动点 */
 export const TOTEM_ROOMS: RoomId[] = ['attic', 'basement'];
@@ -81,8 +81,8 @@ export const OBSTACLE_ROOMS: RoomId[] = ['storage', 'basement'];
 /** 有电话的房间：求救型 NPC 在这里报警 */
 export const PHONE_ROOMS: RoomId[] = ['study', 'hall'];
 
-/** 厨房 / 车库 / 温室：反抗型与英勇型 NPC 来这里找武器 */
-export const WEAPON_ROOMS: RoomId[] = ['kitchen', 'garage', 'conservatory'];
+/** 厨房 / 工具间 / 温室：反抗型与英勇型 NPC 来这里找武器 */
+export const WEAPON_ROOMS: RoomId[] = ['kitchen', 'workshop', 'conservatory'];
 
 /* ==================================================================== */
 /*  不规则房间布局生成                                                    */
@@ -259,7 +259,25 @@ export function doorMarkerPosition(fromId: RoomId, toId: RoomId): DoorMarkerPosi
  */
 export type LayoutStyle = 'tall' | 'wide' | 'branching' | 'compact';
 
-export function buildLayout(style: LayoutStyle = 'wide'): string {
+export type LayoutGround = 'midwich' | 'ormond' | 'badham' | 'asylum' | 'lampkin';
+
+const ROOM_ORDER_BY_GROUND: Record<LayoutGround, RoomId[]> = {
+  midwich: ['attic','chapel','library','study','nursery','bedroom','guestroom','bathroom','foyer','hall','corridor','conservatory','dining','kitchen','workshop','storage','laundry','basement','wine','balcony','exit','garage','stairwell'],
+  ormond: ['attic','guestroom','bedroom','nursery','bathroom','balcony','conservatory','library','chapel','foyer','hall','dining','kitchen','corridor','workshop','storage','laundry','basement','wine','exit','stairwell','garage','study'],
+  badham: ['attic','nursery','guestroom','bedroom','bathroom','library','foyer','hall','corridor','dining','kitchen','conservatory','exit','workshop','storage','laundry','stairwell','basement','wine','study','chapel','balcony','garage'],
+  asylum: ['attic','nursery','bedroom','guestroom','bathroom','study','library','foyer','hall','corridor','chapel','dining','kitchen','conservatory','exit','storage','laundry','workshop','stairwell','basement','wine','balcony','garage'],
+  lampkin: ['attic','nursery','bedroom','guestroom','bathroom','balcony','foyer','hall','corridor','study','library','dining','kitchen','conservatory','exit','workshop','storage','laundry','stairwell','basement','wine','chapel','garage'],
+};
+
+const ROOM_LINKS_BY_GROUND: Record<LayoutGround, Array<[RoomId, RoomId]>> = {
+  midwich: [['hall','corridor'],['corridor','nursery'],['corridor','study'],['study','library'],['corridor','chapel'],['hall','foyer'],['dining','kitchen'],['dining','hall'],['stairwell','basement'],['basement','workshop'],['workshop','storage'],['laundry','storage']],
+  ormond: [['hall','foyer'],['hall','dining'],['dining','kitchen'],['hall','corridor'],['corridor','bedroom'],['corridor','guestroom'],['bedroom','bathroom'],['hall','library'],['library','chapel'],['basement','workshop'],['workshop','storage'],['laundry','basement'],['conservatory','balcony']],
+  badham: [['hall','foyer'],['hall','corridor'],['corridor','nursery'],['corridor','guestroom'],['corridor','bedroom'],['nursery','storage'],['dining','kitchen'],['kitchen','hall'],['stairwell','basement'],['basement','wine'],['laundry','storage'],['library','nursery']],
+  asylum: [['hall','foyer'],['hall','corridor'],['corridor','bedroom'],['corridor','nursery'],['corridor','guestroom'],['corridor','study'],['study','library'],['library','wine'],['stairwell','basement'],['basement','workshop'],['laundry','storage'],['kitchen','dining'],['chapel','foyer']],
+  lampkin: [['hall','foyer'],['hall','corridor'],['corridor','bedroom'],['corridor','nursery'],['corridor','guestroom'],['bedroom','bathroom'],['kitchen','dining'],['dining','hall'],['stairwell','basement'],['basement','workshop'],['workshop','storage'],['laundry','basement'],['conservatory','balcony']],
+};
+
+export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 'lampkin'): string {
   // 地图主题不仅改房间名称，也改变画布比例和门网密度。
   const dimensions: Record<LayoutStyle, [number, number]> = {
     tall: [13, 18],
@@ -269,9 +287,8 @@ export function buildLayout(style: LayoutStyle = 'wide'): string {
   };
   [GRID_COLS, GRID_ROWS] = dimensions[style];
 
-  // 每局保留全部核心房间，再随机抽取 0–10 间附加房间，形成 23–33 间的地图。
-  const extraCount = Math.floor(random() * (OPTIONAL_BLUEPRINTS.length + 1));
-  const activeBlueprints = [...CORE_BLUEPRINTS, ...shuffle(OPTIONAL_BLUEPRINTS).slice(0, extraCount)];
+  // 主题建筑使用完整的 23 间核心功能房，不再混入与场地无关的随机房间。
+  const activeBlueprints = [...CORE_BLUEPRINTS];
   ROOMS.splice(0, ROOMS.length, ...activeBlueprints.map((blueprint) => ROOM_MAP[blueprint.id]));
   // 先重置所有房间的几何与门网。未进入本局的房间仍保留稳定 ID，但不参与地图循环。
   ALL_ROOMS.forEach((room) => {
@@ -373,45 +390,36 @@ export function buildLayout(style: LayoutStyle = 'wide'): string {
     treeAdj[b].push(a);
   });
 
-  // 后院是建筑外围的叶节点，唯一入口固定连接车库。
+  // 出口位于建筑外围，但不再强制与某个特定室外房间绑定。
   const centerDistances = depthFrom(centerIndex);
-  const gardenCandidates = regions
-    .map((_, index) => index)
-    .filter((index) => treeAdj[index].length === 1 && index !== centerIndex && treeAdj[index][0] !== centerIndex);
-  const leafPool = gardenCandidates.length
-    ? gardenCandidates
-    : regions.map((_, index) => index).filter((index) => treeAdj[index].length === 1 && index !== centerIndex);
-  if (!leafPool.length) throw new Error('地图布局没有可用的后院出口区域。');
-  const gardenIndex = leafPool.sort((a, b) =>
+  const exitCandidates = regions.map((_, index) => index)
+    .filter((index) => treeAdj[index].length === 1 && index !== centerIndex);
+  if (!exitCandidates.length) throw new Error('地图布局没有可用的外围出口区域。');
+  const exitIndex = exitCandidates.sort((a, b) =>
     (centerDistances.get(b) ?? 0) - (centerDistances.get(a) ?? 0) ||
     regionArea(regions[b]) - regionArea(regions[a]),
   )[0];
-  const garageIndex = treeAdj[gardenIndex][0];
-  const hallIndex = centerIndex === garageIndex
-    ? regions.map((_, index) => index).filter((index) => index !== gardenIndex && index !== garageIndex)
+  const hallIndex = centerIndex === exitIndex
+    ? regions.map((_, index) => index).filter((index) => index !== exitIndex)
       .sort((a, b) => Math.max(...depthFrom(a).values()) - Math.max(...depthFrom(b).values()))[0]
     : centerIndex;
 
-  // 剩余房间按空间定位：公共区域优先分配大块，储藏/设备类优先分配小块。
-  const sizeOrder: RoomId[] = [
-    'conservatory', 'dining', 'library', 'chapel', 'kitchen', 'foyer',
-    'workshop', 'bedroom', 'guestroom', 'nursery', 'study', 'corridor',
-    'stairwell', 'balcony', 'attic', 'wine', 'bathroom', 'laundry',
-    'storage', 'basement',
-    'pantry', 'servants_quarters', 'guest_bath', 'infirmary', 'archives', 'cold_storage',
-    'greenhouse_annex', 'loading_dock', 'billiard_room', 'observatory',
-  ];
   const roomById = new Map<RoomId, Room>(ROOMS.map((room) => [room.id, room]));
   const regionRooms = new Map<number, Room>();
   regionRooms.set(hallIndex, roomById.get(ENTRY_ROOM)!);
-  regionRooms.set(gardenIndex, roomById.get('garden')!);
-  regionRooms.set(garageIndex, roomById.get(EXIT_ROOM)!);
-
-  const freeRegions = regions
-    .map((_, index) => index)
+  regionRooms.set(exitIndex, roomById.get(EXIT_ROOM)!);
+  // 按主题平面图顺序分配剩余房间；同一功能区会自然落在相近的空间带。
+  const freeRegions = regions.map((_, index) => index)
     .filter((index) => !regionRooms.has(index))
-    .sort((a, b) => regionArea(regions[b]) - regionArea(regions[a]));
-  const freeRooms = sizeOrder.map((id) => roomById.get(id)).filter((room): room is Room => Boolean(room));
+    .sort((a, b) => {
+      const ra = regions[a], rb = regions[b];
+      const ay = ra.top + ra.height / 2, by = rb.top + rb.height / 2;
+      return ay - by || (ra.left + ra.width / 2) - (rb.left + rb.width / 2);
+    });
+  const freeRooms = ROOM_ORDER_BY_GROUND[ground]
+    .filter((id) => id !== ENTRY_ROOM && id !== EXIT_ROOM)
+    .map((id) => roomById.get(id))
+    .filter((room): room is Room => Boolean(room));
   // 走廊优先分配给接近方形的区域，避免偶尔生成一整条横跨地图的极长走廊。
   const corridor = roomById.get('corridor');
   const corridorRoomIndex = freeRooms.findIndex((room) => room.id === 'corridor');
@@ -444,15 +452,33 @@ export function buildLayout(style: LayoutStyle = 'wide'): string {
     room.rect = cellRect(region);
     room.cell = { left: region.left, top: region.top, width: region.width, height: region.height };
     const area = regionArea(region);
-    room.size = room.id === 'garden' ? 'open' : area >= 12 ? 'large' : area >= 7 ? 'medium' : 'small';
+    room.size = area >= 12 ? 'large' : area >= 7 ? 'medium' : 'small';
   });
 
-  const extraEdges = shuffle(
-    physicalEdges.filter((edge) => !treeEdges.some((tree) =>
-      (tree.a === edge.a && tree.b === edge.b) || (tree.a === edge.b && tree.b === edge.a),
-    ) && edge.a !== gardenIndex && edge.b !== gardenIndex),
-  ).slice(0, style === 'tall' ? 2 : style === 'wide' ? 6 : style === 'branching' ? 3 : 5);
-  const selectedEdges = [...treeEdges, ...extraEdges];
+  // 以主题功能关系为优先级，从真实共边中生成连通门网；无法满足偏好时仍保证全图连通。
+  const pairKey = (a: RoomId, b: RoomId): string => [a, b].sort().join('|');
+  const preferredPairs = new Set(ROOM_LINKS_BY_GROUND[ground].map(([a, b]) => pairKey(a, b)));
+  const linkScore = (edge: RegionEdge): number => preferredPairs.has(pairKey(regionRooms.get(edge.a)!.id, regionRooms.get(edge.b)!.id)) ? 10 : 0;
+  const selectedEdges: RegionEdge[] = [];
+  const connectedRooms = new Set<number>([hallIndex]);
+  while (connectedRooms.size < regions.length) {
+    const frontier = physicalEdges.filter((edge) => {
+      if (connectedRooms.has(exitIndex) && (edge.a === exitIndex || edge.b === exitIndex)) return false;
+      return connectedRooms.has(edge.a) !== connectedRooms.has(edge.b);
+    });
+    if (!frontier.length) throw new Error('主题门网生成失败：建筑空间无法连通。');
+    const scored = frontier.map((edge) => ({ edge, score: linkScore(edge) }));
+    const bestScore = Math.max(...scored.map((item) => item.score));
+    const candidates = scored.filter((item) => item.score === bestScore).map((item) => item.edge);
+    const edge = candidates[Math.floor(random() * candidates.length)];
+    selectedEdges.push(edge);
+    connectedRooms.add(connectedRooms.has(edge.a) ? edge.b : edge.a);
+  }
+  const extraEdges = shuffle(physicalEdges.filter((edge) =>
+    !selectedEdges.some((tree) => (tree.a === edge.a && tree.b === edge.b) || (tree.a === edge.b && tree.b === edge.a))
+    && edge.a !== exitIndex && edge.b !== exitIndex,
+  )).slice(0, style === 'tall' ? 2 : style === 'wide' ? 5 : style === 'branching' ? 3 : 4);
+  selectedEdges.push(...extraEdges);
 
   selectedEdges.forEach(({ a, b }) => {
     const roomA = regionRooms.get(a)!;
@@ -461,14 +487,8 @@ export function buildLayout(style: LayoutStyle = 'wide'): string {
     if (!roomB.neighbors.includes(roomA.id)) roomB.neighbors.push(roomA.id);
   });
 
-  // 明确守住后院只有车库这一道门，避免后院成为多方向逃生捷径。
-  const garden = roomById.get('garden')!;
-  garden.neighbors = [EXIT_ROOM];
-  const garage = roomById.get(EXIT_ROOM)!;
-  if (!garage.neighbors.includes('garden')) garage.neighbors.push('garden');
-
   return ROOMS.map((room) => `${room.name}(${room.x},${room.y},${room.size})`).join(' ');
 }
 
 // 模块加载时先铺一套，保证在 createGame 之前访问 ROOM_MAP 也不会炸
-buildLayout();
+buildLayout('wide', 'lampkin');
