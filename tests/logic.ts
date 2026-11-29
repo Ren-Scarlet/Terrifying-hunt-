@@ -1643,10 +1643,10 @@ function caseContractsPowerAndCarry(): void {
   const executed = executeCarriedPerson(special, 'fridge');
   check('AB 厨房冰箱特殊处决会击杀目标并计入处决数', executed && special.executions === 1 && !special.people.some((p) => p.id === target.id));
   check('死亡名单：地点处决会记录实际死法', special.corpseMarkers[0]?.deathMethod?.includes('冰柜封存') === true);
-  special.executionSiteUses.kitchen = 3;
-  const blockedVictim = special.people.find((p) => p.role !== 'police')!;
-  blockedVictim.room = 'kitchen'; blockedVictim.hp = 0; special.playerRoom = 'kitchen'; special.carryPersonId = blockedVictim.id; special.energy = 4;
-  check('地点处决：同一房间达到三次后禁止继续使用', !executeCarriedPerson(special, 'fridge') && special.executionSiteUses.kitchen === 3);
+  const capped = newGame();
+  const blockedVictim = capped.people.find((p) => p.role !== 'police')!;
+  blockedVictim.room = 'kitchen'; blockedVictim.hp = 0; capped.playerRoom = 'kitchen'; capped.carryPersonId = blockedVictim.id; capped.energy = 4; capped.executionSiteUses.kitchen = 3;
+  check('地点处决：同一房间达到三次后禁止继续使用', !executeCarriedPerson(capped, 'fridge') && capped.executionSiteUses.kitchen === 3);
   check('AB 地形处决会累计场景处决血点',
     special.bloodPointLines.some((line) => line.label.includes('场景处决') && line.value === BLOOD.locationExecution),
     String(special.bloodPointLines.length));
