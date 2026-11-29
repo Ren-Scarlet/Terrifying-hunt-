@@ -27,7 +27,7 @@ function clamp(value: number, min: number, max: number): number {
  *   2. 上一刀已经收回来——「无法连续挥刀」，砍完必须再做一件事
  *   3. 屋里确实站着一个能下手的人——倒地的人只能处决，砍不动
  */
-export function attackBlockReason(host: NpcHost, state: GameState, targetId?: string, costOverride = ATTACK_COST): string {
+export function attackBlockReason(host: NpcHost, state: GameState, targetId?: string, costOverride = 0): string {
   if (state.phase !== 'playing') return '现在不能攻击';
   if (state.killer === '贞子' && state.sadakoHidden) return '恐惧洪流：先现身，才能攻击。';  if (state.attackBlockedTurn === state.turn) return '戏耍食物生效中：本回合不能攻击。';
   // 攻击只针对站立目标；倒地者有独立的处决按钮，避免两个动作混在一起。
@@ -40,7 +40,7 @@ export function attackBlockReason(host: NpcHost, state: GameState, targetId?: st
     if (picked.hp <= 0) return '目标已经倒地，请使用「处决」按钮';
   }
   if (!state.attackReady) return '刀还没收回来：先挪一步或出一张牌';
-  if (state.energy < costOverride) return `需要 ${costOverride} 点行动点`;
+  if (costOverride > 0 && state.energy < costOverride) return `需要 ${costOverride} 点行动点`;
   if (host.findVictim(state, state.playerRoom, Infinity, false, targetId)) return '';
   const downedHere = peopleInRoom(state, state.playerRoom).some((p) => p.role !== 'police' && p.hp <= 0);
   if (downedHere) return '当前房间只有倒地目标，请使用「处决」按钮';
@@ -135,7 +135,8 @@ export function executeQtePerson(host: NpcHost, state: GameState, targetId: stri
  */
 export function attack(host: NpcHost, state: GameState, targetId?: string, options: { costOverride?: number; bleedOnHit?: boolean; bleedTurns?: number; hitStatus?: 'blind' | 'undetectable' | 'danger' | 'deepWound' | 'oblivious' | 'incurable' | 'cursed'; hitStatusTurns?: number } = {}): boolean {
   if (state.phase !== 'playing') return false;
-  const attackCost = options.costOverride ?? ATTACK_COST;
+  const attackCost = options.costOverride ?? 0;
+  const attackCostNote = attackCost > 0 ? `（消耗 ${attackCost} 点行动点）` : '';
   const reason = attackBlockReason(host, state, targetId, attackCost);
   if (reason) {
     host.log(state, reason);
@@ -217,10 +218,10 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   host.log(
     state,
     target.hp <= 0
-      ? `你俯身补上一刀，${target.name} 没能再起来（消耗 ${attackCost} 点行动点）。`
+      ? `你俯身补上一刀，${target.name} 没能再起来${attackCostNote}。`
       : heavy
-        ? `恶魔附身 · 你挥刀砍向 ${target.name}，这一刀直接见骨（消耗 ${attackCost} 点行动点）。`
-        : `你挥刀砍向 ${target.name}（消耗 ${attackCost} 点行动点）。`,
+        ? `恶魔附身 · 你挥刀砍向 ${target.name}，这一刀直接见骨${attackCostNote}。`
+        : `你挥刀砍向 ${target.name}${attackCostNote}。`,
   );
   // 鬼面监视完成：这一刀直接把还站着的人放倒，不必补第二下
   const nightfallKill = target.watched;
