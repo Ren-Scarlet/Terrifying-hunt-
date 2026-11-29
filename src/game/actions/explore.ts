@@ -18,11 +18,15 @@ import { cabinetRoomsFor, isLocked, isObstacle, npcPeople as npcs, peopleInRoom 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
+/** 房间邻接表按双向关系处理，避免个别地图只配置了单向出口时无法从门外破板。 */
+function roomsAreAdjacent(a: RoomId, b: RoomId): boolean {
+  return ROOM_MAP[a].neighbors.includes(b) || ROOM_MAP[b].neighbors.includes(a);
+}
 export function breakBarricade(host: NpcHost, state: GameState, room: RoomId): boolean {
   const dynamicBoard = state.barricades.includes(room);
   const fixedBoard = isObstacle(room) && !state.clearedObstacles.includes(room) && !state.possessed;
   // 允许从木板所在房间内部破坏：瞬移/特殊位移进入后也不能被木板永久困死。
-  const adjacent = ROOM_MAP[state.playerRoom].neighbors.includes(room);
+  const adjacent = roomsAreAdjacent(state.playerRoom, room);
   const insideBlockedRoom = state.playerRoom === room;
   if (state.phase !== 'playing' || (!dynamicBoard && !fixedBoard) || (!adjacent && !insideBlockedRoom)) return false;
   if (state.energy < 1) { host.log(state, '行动点不足：破坏木板需要 1 点。'); return false; }
@@ -133,7 +137,7 @@ export function movePlayer(host: NpcHost, state: GameState, room: RoomId): boole
       return false;
     }
   }
-  if (state.barricades.includes(room) && ROOM_MAP[state.playerRoom].neighbors.includes(room) && !isLocked(state, room) && !isLocked(state, state.playerRoom)) {
+  if (state.barricades.includes(room) && roomsAreAdjacent(state.playerRoom, room) && !isLocked(state, room) && !isLocked(state, state.playerRoom)) {
     if (state.energy < 1) { host.log(state, '木板封住了入口；撞开它需要 1 点行动点。'); return false; }
     state.energy -= 1;
     state.barricades = state.barricades.filter((r) => r !== room);
@@ -145,7 +149,7 @@ export function movePlayer(host: NpcHost, state: GameState, room: RoomId): boole
     return true;
   }
   const staticBoard = isObstacle(room) && !state.clearedObstacles.includes(room) && !state.possessed;
-  if (staticBoard && ROOM_MAP[state.playerRoom].neighbors.includes(room) && !isLocked(state, room) && !isLocked(state, state.playerRoom)) {
+  if (staticBoard && roomsAreAdjacent(state.playerRoom, room) && !isLocked(state, room) && !isLocked(state, state.playerRoom)) {
     host.log(state, `${roomName(room)}入口被木板封住了；点击地图上的「破坏木板」花费 1 点行动点。`);
     return false;
   }
