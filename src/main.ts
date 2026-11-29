@@ -1833,6 +1833,43 @@ app.addEventListener('click', (event) => {
   spec.run({ target, action });
 });
 
+// 触屏/鼠标点击当前房间空地即可走到该位置；不改变手机端既有布局。
+app.addEventListener('click', (event) => {
+  if (!game || !inGame() || game.phase !== 'playing') return;
+  if ((event.target as HTMLElement).closest('[data-action]')) return;
+  if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting || game.hand.length > 6) return;
+  const room = (event.target as HTMLElement).closest<HTMLElement>('.room.current');
+  if (!room) return;
+  const rect = room.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const next = {
+    x: Math.max(8, Math.min(92, (event.clientX - rect.left) / rect.width * 100)),
+    y: Math.max(8, Math.min(92, (event.clientY - rect.top) / rect.height * 100)),
+  };
+  const current = game.playerLocalPosition ?? { x: 50, y: 50 };
+  const dx = next.x - current.x;
+  const dy = next.y - current.y;
+  const length = Math.hypot(dx, dy);
+  if (length > 0.5) game.playerFacing = { x: dx / length, y: dy / length };
+  game.playerLocalPosition = next;
+  game.attackReady = true;
+  if (game.killer === '迈克尔·迈尔斯') {
+    game.myersMovedThisTurn = true;
+    game.myersStalking = false;
+  }
+  const mapRoom = ROOM_MAP[game.playerRoom].rect;
+  const marker = app.querySelector<HTMLElement>('.player-marker');
+  if (marker) {
+    marker.style.left = `${mapRoom.left + mapRoom.width * next.x / 100}%`;
+    marker.style.top = `${mapRoom.top + mapRoom.height * next.y / 100}%`;
+    const angle = Math.atan2(game.playerFacing.y, game.playerFacing.x) * 180 / Math.PI + 90;
+    marker.style.setProperty('--vision-angle', `${angle.toFixed(1)}deg`);
+  }
+  playStep();
+  syncImmersivePlayerPosition();
+  syncLocalVision();
+});
+
 /* 平衡调整：任何输入/下拉变化都直接写回运行中的数据（写回逻辑见 adminActions） */
 app.addEventListener('change', (event) => {
   const el = (event.target as HTMLElement).closest<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[data-tune],[data-addon]');
