@@ -4013,3 +4013,16 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   display: block !important; width: 19px !important; height: 19px !important;
   object-fit: contain !important; filter: drop-shadow(0 1px 3px #000b) !important;
 }
+
+/* 独立情报面板与地图上方的即时动态。 */
+#app.immersive-game .hunt-sidebar.hunt-sidebar-left { pointer-events: none; }
+#app.immersive-game .hunt-sidebar-left .intel-grid { display:flex; flex-direction:column; gap:8px; padding:0; max-height:72vh; overflow:visible; }
+#app.immersive-game .hunt-sidebar-left .intel-subpanel { display:none; pointer-events:auto; width:min(330px,calc(100vw - 100px)); max-height:68vh; overflow:auto; margin:0; background:rgba(8,14,18,.82); backdrop-filter:blur(13px); }
+#app.immersive-game .hunt-sidebar-left .intel-subpanel.open { display:block; }
+#app.immersive-game .right-tools { left:20px !important; right:auto !important; }
+#app.immersive-game .right-tools .tool em { left:46px; right:auto; }
+#app.immersive-game .map-event-feed { position:fixed !important; left:70px !important; top:14px !important; width:min(360px,calc(100vw - 140px)) !important; max-height:22vh !important; overflow:hidden !important; z-index:26 !important; pointer-events:none; }
+#app.immersive-game .map-event-feed .map-event { font-size:10px; padding:4px 7px; }
+.roster-person.escaped { opacity:.82; border-color:#45604c; background:#0d1510; }
+.roster-escape-icon { width:42px; height:42px; flex:0 0 42px; padding:5px; object-fit:contain; border:1px solid #45604c; background:#0d1710; }
+.roster-escaped-tag { margin-left:4px; color:#8fbd91; font-size:9px; font-style:normal; }
