@@ -2008,7 +2008,7 @@ function caseChaseAndGhostface(): void {
   resolveGhostfaceNightfall(ghost, ghostTarget.id, true);
   check('鬼面：夜幕 QTE 只累积专属标记，不增加幸存者警戒',
     ghostTarget.watchValue >= 35 && ghostTarget.alert === 0 &&
-    ghostTarget.activity.includes('未察觉'),
+    ghostTarget.activity.includes('未察觉') && playerIsHidden(ghost) && effectiveFearRadius(ghost) === 0,
     `mark=${ghostTarget.watchValue} alert=${ghostTarget.alert}`);
   ghostTarget.watchValue = 90;
   ghost.nightfallActive = true;
@@ -2360,12 +2360,17 @@ function caseNewPerkSystem(): void {
   stealth.energy = 6;
   const stealthPlayed = playCard(stealth, 'test-stealth');
   const stealthTarget = stealth.people.find((person) => person.role !== 'police')!;
-  stealthTarget.room = stealth.playerRoom;
+  const stealthRoom = ROOM_MAP[stealth.playerRoom].neighbors[0];
+  stealthTarget.room = stealthRoom;
   stealthTarget.alert = 0;
   check('静止隐身：出牌后仍保留两次完整的无法侦测行动',
     stealthPlayed && stealth.stealthActions === 2 && playerIsHidden(stealth) && effectiveFearRadius(stealth) === 0);
+  const stealthEntered = movePlayer(stealth, stealthRoom);
+  check('静止隐身：进入幸存者所在房间不增加警戒，并消耗一次隐匿行动',
+    stealthEntered && stealthTarget.alert === 0 && stealth.stealthActions === 1,
+    `alert=${stealthTarget.alert} stealth=${stealth.stealthActions}`);
   endTurn(stealth);
-  check('静止隐身：杀手与幸存者同房时也不会增加警戒',
+  check('静止隐身：隐匿剩余时，同房间回合反应仍不会增加警戒',
     stealthTarget.alert === 0, `alert=${stealthTarget.alert}`);
 
   const markedCombo = createGame(['prey_mark', 'marked_strike'], undefined, '设陷者');
