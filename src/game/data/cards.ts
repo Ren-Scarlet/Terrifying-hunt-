@@ -78,12 +78,12 @@ export const CARDS: CardDef[] = [
     name: '天灾钩子：鬼魔神龛',
     cost: 0,
     type: 'setup',
-    desc: '在当前房间安置鬼魔神龛，并侦查所有相邻房间。若房间里已有幸存者会立即触发；否则第一个进入这里的人会恐惧 +35、警觉 +12，并显露气场 3 次后续行动。',
+    desc: '只在当前房间安置鬼魔神龛，不会侦查或揭示周围房间。若房间里已有幸存者会立即触发；否则第一个进入这里的人会恐惧 +35、警觉 +12，并显露气场 3 次后续行动。',
     flavor: '神龛从不接受免费的供奉。',
     sourceSkill: 'Scourge Hook: Monstrous Shrine',
     unlocked: true,
     pool: 'initial',
-    ops: [{ op: 'flag', key: 'scourgeShrine' }, { op: 'scout', adj: true, turns: 2 }],
+    ops: [{ op: 'flag', key: 'scourgeShrine' }],
   },
 
   {
