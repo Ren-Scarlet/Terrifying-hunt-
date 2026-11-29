@@ -44,7 +44,7 @@ export function tryRescue(host: NpcHost, state: GameState, person: Person): bool
   if (person.blockedTurns > 0) return false;
   if (random() > RESCUE_RATE) return false;
   const allies = peopleInRoom(state, person.room).filter(
-    (p) => p.id !== person.id && p.role !== 'police',
+    (p) => p.id !== person.id,
   );
   const downed = allies.find((p) => p.hp <= 0);
   if (downed) {
