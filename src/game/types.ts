@@ -242,6 +242,8 @@ export interface Person {
   name: string;
   role: PersonRole;
   room: RoomId;
+  /** NPC 最近一次主动转向的方向；缺省时使用稳定的初始朝向。 */
+  facing?: { x: number; y: number };
   /** 4 = 健康；累计受到 2 点伤害进入受伤，累计 4 点伤害倒地 */
   hp: number;
   marked: boolean;
