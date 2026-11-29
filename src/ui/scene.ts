@@ -141,11 +141,11 @@ function gapToNeighbor(id: RoomId, side: Door['side'], v: View): number {
  * 把两个房间之间的空隙填满），朝屋外的边扩出墙厚。所有矩形合并成一块连续
  * 的墙体，房屋才是一个整体，而不是十个各自带阴影的方块。
  */
-function houseMass(v: View, wall: number): Path2D {
+function houseMass(v: View, wall: number, mapId?: string): Path2D {
   const p = new Path2D();
   for (const room of ROOMS) {
     // 哈登菲尔德的 garden 节点是室外马路，不属于建筑墙体。
-    if (state.mapId === 'lampkin' && room.id === 'garden') continue;
+    if (mapId === 'lampkin' && room.id === 'garden') continue;
     const r = rectOf(room.id, v);
     const l = hasNeighborOn(room.id, 'left') ? gapToNeighbor(room.id, 'left', v) / 2 + 0.8 : wall;
     const rt = hasNeighborOn(room.id, 'right') ? gapToNeighbor(room.id, 'right', v) / 2 + 0.8 : wall;
@@ -450,7 +450,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
   function paintStructure(c: Ctx): void {
     const { w, h } = view;
     const wall = wallThick();
-    const mass = houseMass(view, wall);
+    const mass = houseMass(view, wall, state.mapId);
 
     c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     c.clearRect(0, 0, w, h);
@@ -786,7 +786,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     paintYard(c);
 
     // 整栋房屋只投一次影：这是"十张卡"与"一栋房子"的分界
-    const mass = houseMass(view, wallThick());
+    const mass = houseMass(view, wallThick(), state.mapId);
     c.save();
     c.shadowColor = 'rgba(0,0,0,.92)';
     c.shadowBlur = 30;
