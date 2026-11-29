@@ -16,6 +16,8 @@ const ENTRIES: ExecutionTextEntry[] = (rawData as { entries?: ExecutionTextEntry
 
 function entryScore(entry: ExecutionTextEntry, ctx: ExecutionContext): number {
   if (entry.kind !== 'any' && entry.kind !== ctx.kind) return -1;
+  // 杀手的普通处决标题/描述不能覆盖地点处决的现场文本。
+  if (ctx.kind === 'special' && entry.killer && !entry.site) return -1;
   if (entry.when) {
     const wanted = ctx.success === true;
     if ((entry.when === 'success') !== wanted) return -1;
