@@ -922,7 +922,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     // 灯泡
     const lampPulse = new Map<RoomId, number>();
     for (const room of ROOMS) {
-      if (!globalMapView && room.id !== state.playerRoom) continue;
+      if (!globalMapView && !isRoomVisible(state, room.id)) continue;
       const bulbs = BULBS[room.id];
       if (!bulbs) continue;
       const r = rectOf(room.id, view);
@@ -945,7 +945,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 月光
     for (const room of ROOMS) {
-      if (!globalMapView && room.id !== state.playerRoom) continue;
+      if (!globalMapView && !isRoomVisible(state, room.id)) continue;
       const wins = WINDOWS[room.id];
       if (!wins) continue;
       const r = rectOf(room.id, view);
@@ -971,7 +971,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     );
     if (lightning > 0) {
       for (const room of ROOMS) {
-        if (!globalMapView && room.id !== state.playerRoom) continue;
+        if (!globalMapView && !isRoomVisible(state, room.id)) continue;
         const wins = WINDOWS[room.id];
         if (!wins?.length) continue;
         const r = rectOf(room.id, view);
@@ -1119,7 +1119,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 灯泡暖光
     for (const room of ROOMS) {
-      if (!globalMapView && room.id !== state.playerRoom) continue;
+      if (!globalMapView && !isRoomVisible(state, room.id)) continue;
       const bulbs = BULBS[room.id];
       if (!bulbs) continue;
       const r = rectOf(room.id, view);
@@ -1138,7 +1138,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 月光冷调 + 窗棂影
     for (const room of ROOMS) {
-      if (!globalMapView && room.id !== state.playerRoom) continue;
+      if (!globalMapView && !isRoomVisible(state, room.id)) continue;
       const wins = WINDOWS[room.id];
       if (!wins) continue;
       const r = rectOf(room.id, view);
