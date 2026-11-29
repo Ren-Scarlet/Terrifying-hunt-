@@ -922,8 +922,9 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     // The DOM player marker is centered on this exact room center. Move the
     // flashlight emitter a short distance toward the facing edge so the beam
     // appears to leave the killer, rather than starting underneath the portrait.
-    const markerX = pr.x + pr.w / 2;
-    const markerY = pr.y + pr.h / 2;
+    const localPlayer = state.playerLocalPosition ?? { x: 50, y: 50 };
+    const markerX = pr.x + pr.w * clamp(localPlayer.x, 0, 100) / 100;
+    const markerY = pr.y + pr.h * clamp(localPlayer.y, 0, 100) / 100;
     const torchOffset = Math.min(pr.w, pr.h) * 0.06;
     const px = markerX + Math.cos(facing) * torchOffset;
     const py = markerY + Math.sin(facing) * torchOffset;
@@ -1199,7 +1200,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
   // lighting layer is intentionally capped at 30fps to leave headroom for input,
   // DOM updates and smooth camera transforms on mid-range devices.
   let lastDrawTime = 0;
-  const frameInterval = 1000 / 30;
+  const frameInterval = window.matchMedia('(pointer: coarse)').matches ? 1000 / 30 : 1000 / 60;
   function loop(now: number): void {
     if (now - lastDrawTime >= frameInterval) {
       drawFrame(now);
@@ -1210,6 +1211,10 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
   function update(next: GameState): void {
     state = next;
+    if (next.playerFacing) {
+      const nextFacing = Math.atan2(next.playerFacing.y, next.playerFacing.x);
+      if (Number.isFinite(nextFacing)) facing = nextFacing;
+    }
     if (next.playerRoom !== lastRoom) {
       const a = rectOf(lastRoom, view);
       const b = rectOf(next.playerRoom, view);
