@@ -1646,7 +1646,7 @@ function caseContractsPowerAndCarry(): void {
   const capped = newGame();
   const blockedVictim = capped.people.find((p) => p.role !== 'police')!;
   blockedVictim.room = 'kitchen'; blockedVictim.hp = 0; capped.playerRoom = 'kitchen'; capped.carryPersonId = blockedVictim.id; capped.energy = 4; capped.executionSiteUses.fridge = 3;
-  check('地点处决：同一房间达到三次后禁止继续使用', !executeCarriedPerson(capped, 'fridge') && capped.executionSiteUses.kitchen === 3);
+  check('地点处决：同一个具体处决点达到三次后禁止继续使用', !executeCarriedPerson(capped, 'fridge') && capped.executionSiteUses.fridge === 3);
   check('AB 地形处决会累计场景处决血点',
     special.bloodPointLines.some((line) => line.label.includes('场景处决') && line.value === BLOOD.locationExecution),
     String(special.bloodPointLines.length));
