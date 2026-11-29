@@ -2360,6 +2360,8 @@ function caseNewPerkSystem(): void {
   stealth.energy = 6;
   const stealthPlayed = playCard(stealth, 'test-stealth');
   const stealthTarget = stealth.people.find((person) => person.role !== 'police')!;
+  stealth.roomLocks = {};
+  stealth.barricades = [];
   const stealthRoom = ROOM_MAP[stealth.playerRoom].neighbors[0];
   stealthTarget.room = stealthRoom;
   stealthTarget.alert = 0;
