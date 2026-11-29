@@ -4053,3 +4053,16 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   backdrop-filter: blur(5px);
 }
 #app.immersive-game.mobile-game-active .movement-controls-hint { display: none !important; }
+
+
+/* 彻底禁用旧的黄色角色视野扇形；方向只由场景中的红色光锥表现。 */
+#app.immersive-game .player-marker .player-vision-cone,
+#app.immersive-game .player-marker .vision-cone,
+#app.immersive-game .player-marker .flashlight-cone {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  background: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
