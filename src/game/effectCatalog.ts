@@ -24,7 +24,7 @@ export const DEST_OPTIONS = [
 
 export const FLAG_OPTIONS = [
   ['phoneCut', '剪断电话'], ['poltergeist', '灵异'],
-  ['policeBlocked', '警察无法开枪'], ['noAlarm', '目击无效'], ['exitBlocked', '封锁逃生点'],
+['noAlarm', '目击无效'], ['exitBlocked', '封锁逃生点'],
   ['clearBarricade', '拆除堵门'], ['freeMove', '无视相邻'], ['possessReady', '附身就绪'],
   ['hexHuntress', '猎杀戾气'], ['hexNoed', '难逃一死'], ['scourgeShrine', '鬼魔神龛'],
   ['distressing', '恐惧释放'], ['revealAura', '恶灵低语选房'], ['revealNearestTrail', '猎鹿者脚印'],
