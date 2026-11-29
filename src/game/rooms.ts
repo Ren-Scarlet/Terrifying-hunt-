@@ -259,7 +259,91 @@ export function doorMarkerPosition(fromId: RoomId, toId: RoomId): DoorMarkerPosi
  */
 export type LayoutStyle = 'tall' | 'wide' | 'branching' | 'compact';
 
-export function buildLayout(style: LayoutStyle = 'wide'): string {
+
+const STANDARD_ROOM_IDS: RoomId[] = [
+  'attic', 'nursery', 'bedroom', 'bathroom', 'study', 'dining', 'storage', 'hall',
+  'corridor', 'conservatory', 'kitchen', 'basement', 'laundry', 'garage', 'garden', 'foyer',
+];
+
+const LAMPKIN_LEFT_HOUSE: RoomId[][] = [
+  ['dining', 'foyer'],
+  ['kitchen', 'hall'],
+  ['bedroom', 'bathroom'],
+];
+const LAMPKIN_RIGHT_HOUSE: RoomId[][] = [
+  ['attic', 'nursery'],
+  ['study', 'laundry'],
+  ['basement', 'garage'],
+];
+
+function resetRoomGeometry(activeIds: RoomId[]): void {
+  ROOMS.splice(0, ROOMS.length, ...activeIds.map((id) => ROOM_MAP[id]));
+  ALL_ROOMS.forEach((room) => {
+    room.x = 0;
+    room.y = 0;
+    room.rect = { left: 0, top: 0, width: 0, height: 0 };
+    room.size = 'medium';
+    room.neighbors = [];
+    room.cell = { left: 0, top: 0, width: 0, height: 0 };
+  });
+}
+
+function buildLampkinStreetLayout(): string {
+  GRID_COLS = 20;
+  GRID_ROWS = 11;
+  const activeIds: RoomId[] = [
+    ...LAMPKIN_LEFT_HOUSE.flat(),
+    ...LAMPKIN_RIGHT_HOUSE.flat(),
+    'garden',
+  ];
+  resetRoomGeometry(activeIds);
+
+  const placeHouse = (grid: RoomId[][], left: number): void => {
+    const roomWidth = 17.7;
+    const roomHeight = 24.7;
+    const gapX = 1.1;
+    const gapY = 1.1;
+    const top = 12.1;
+    grid.forEach((row, rowIndex) => row.forEach((id, colIndex) => {
+      const room = ROOM_MAP[id];
+      const x = left + colIndex * (roomWidth + gapX);
+      const y = top + rowIndex * (roomHeight + gapY);
+      room.rect = { left: x, top: y, width: roomWidth, height: roomHeight };
+      room.x = Math.round(x);
+      room.y = Math.round(y);
+      room.cell = { left: colIndex, top: rowIndex, width: 1, height: 1 };
+      room.size = 'medium';
+      const neighbors: RoomId[] = [];
+      if (colIndex > 0) neighbors.push(row[colIndex - 1]);
+      if (colIndex + 1 < row.length) neighbors.push(row[colIndex + 1]);
+      if (rowIndex > 0) neighbors.push(grid[rowIndex - 1][colIndex]);
+      if (rowIndex + 1 < grid.length) neighbors.push(grid[rowIndex + 1][colIndex]);
+      room.neighbors = neighbors;
+    }));
+  };
+
+  // 两栋独立的六室住宅，中间是一条贯穿地图的街道。
+  placeHouse(LAMPKIN_LEFT_HOUSE, 4.1);
+  placeHouse(LAMPKIN_RIGHT_HOUSE, 60.1);
+
+  const street = ROOM_MAP.garden;
+  street.name = '哈登菲尔德街道';
+  street.desc = '一条安静的住宅大马路贯穿街区，两侧独栋住宅的门廊挂着万圣节装饰，南瓜灯在夜色里忽明忽暗。';
+  street.rect = { left: 44.0, top: 4.0, width: 12.0, height: 92.0 };
+  street.x = 44;
+  street.y = 4;
+  street.cell = { left: 9, top: 0, width: 2, height: 11 };
+  street.size = 'open';
+  street.neighbors = ['hall', 'study'];
+
+  ROOM_MAP.hall.neighbors.push('garden');
+  ROOM_MAP.study.neighbors.push('garden');
+
+  return ROOMS.map((room) => `${room.name}(${room.x},${room.y},${room.size})`).join(' ');
+}
+
+export function buildLayout(style: LayoutStyle = 'wide', mapId?: string): string {
+  if (mapId === 'lampkin') return buildLampkinStreetLayout();
   // 地图主题不仅改房间名称，也改变画布比例和门网密度。
   const dimensions: Record<LayoutStyle, [number, number]> = {
     tall: [13, 18],
@@ -269,18 +353,8 @@ export function buildLayout(style: LayoutStyle = 'wide'): string {
   };
   [GRID_COLS, GRID_ROWS] = dimensions[style];
 
-  // 每局保留全部核心房间，再随机抽取 0–10 间附加房间，形成 23–33 间的地图。
-  const extraCount = Math.floor(random() * (OPTIONAL_BLUEPRINTS.length + 1));
-  const activeBlueprints = [...CORE_BLUEPRINTS, ...shuffle(OPTIONAL_BLUEPRINTS).slice(0, extraCount)];
-  ROOMS.splice(0, ROOMS.length, ...activeBlueprints.map((blueprint) => ROOM_MAP[blueprint.id]));
-  // 先重置所有房间的几何与门网。未进入本局的房间仍保留稳定 ID，但不参与地图循环。
-  ALL_ROOMS.forEach((room) => {
-    room.x = 0;
-    room.y = 0;
-    room.rect = { left: 0, top: 0, width: 0, height: 0 };
-    room.size = 'medium';
-    room.neighbors = [];
-  });
+  // 室内猎场统一缩减到 16 个功能房间；空间更大，房间关系仍由 BSP 随机生成。
+  resetRoomGeometry(STANDARD_ROOM_IDS);
 
   const regions: Region[] = [
     { left: 0, top: 0, width: GRID_COLS, height: GRID_ROWS },
