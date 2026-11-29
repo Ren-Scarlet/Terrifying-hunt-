@@ -238,7 +238,7 @@ function mapEventFeedHtml(state: GameState): string {
     });
 
   if (!recent.length && !heard.length) {
-    return '<div class="map-event-feed quiet" aria-live="polite"><span class="map-event-feed-title">现场动态</span><div class="map-event">暂时没有可辨认的新动静。安静不代表这里没有人。</div></div>';
+    return '<div class="map-event-feed quiet" aria-live="polite"><span class="map-event-feed-title">即时情报 · 现场动态</span><div class="map-event">暂时没有可辨认的新动静。安静不代表这里没有人。</div></div>';
   }
   return `<div class="map-event-feed" aria-live="polite">
     <span class="map-event-feed-title">现场动态 · 即时情报</span>
