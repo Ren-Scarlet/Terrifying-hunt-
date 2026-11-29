@@ -15,6 +15,7 @@ import {
   LOOK_COST,
   SEARCH_COST,
   canAttack,
+  attackBlockReason,
   executeBlockReason,
   canMoveTo,
   moveBlockReason,
