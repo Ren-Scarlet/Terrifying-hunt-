@@ -4026,3 +4026,30 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
 /* 方向提示只保留场景 Canvas 中的红色手电光锥；旧黄色扇形已移除。 */
 #app.immersive-game .player-marker .killer-face.marker,
 #app.immersive-game .player-marker > span { position: relative; z-index: 1; }
+
+
+/* 日常幸存者在房间内按短路线行走，位置变化以步行动画过渡。 */
+#app.immersive-game .floorplan .map-person-wrap {
+  transition: left .38s ease, top .38s ease;
+}
+
+/* 桌面端操作提示；手机继续使用原有触控操作，不额外挤占 HUD。 */
+#app.immersive-game:not(.mobile-game-active) .map-viewport .movement-controls-hint {
+  position: absolute;
+  z-index: 55;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 28px);
+  padding: 7px 12px;
+  border: 1px solid rgba(190, 42, 35, .34);
+  border-radius: 5px;
+  background: rgba(8, 7, 7, .78);
+  color: rgba(245, 230, 220, .9);
+  font: 12px/1.3 system-ui, sans-serif;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(5px);
+}
+#app.immersive-game.mobile-game-active .movement-controls-hint { display: none !important; }
