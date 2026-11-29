@@ -21,7 +21,7 @@ import {
 } from '../src/game/world/roomState';
 import { canMoveTo, moveBlockReason, moveCost } from '../src/game/world/movement';
 import { phoneWorks, workingPhones } from '../src/game/world/phones';
-import { hasLocalLineOfSight, isLocalMovementBlocked, isLocalPointBlocked } from '../src/game/world/obstacles';
+import { isLocalMovementBlocked, isRoomPointBlocked, isLocalSegmentBlocked } from '../src/game/world/roomGeometry';
 
 let pass = 0;
 let fail = 0;
@@ -109,11 +109,11 @@ check('其他地图不额外开放这三间',
 
 /* ---------------- 房间家具碰撞与视线 ---------------- */
 
-check('餐厅桌子占据真实碰撞空间', isLocalPointBlocked('dining', { x: 50, y: 50 }),
+check('餐厅桌子占据真实碰撞空间', isRoomPointBlocked('dining', { x: 0.5, y: 0.5 }),
   'table center should block');
 check('不能沿直线穿过餐桌', isLocalMovementBlocked('dining', { x: 10, y: 50 }, { x: 90, y: 50 }),
   'cross-table movement should be blocked');
-check('餐桌会遮挡两侧人物之间的视线', !hasLocalLineOfSight('dining', { x: 10, y: 50 }, { x: 90, y: 50 }),
+check('餐桌会遮挡两侧人物之间的视线', isLocalSegmentBlocked('dining', { x: 10, y: 50 }, { x: 90, y: 50 }),
   'table should block LOS');
 check('空旷位置仍可正常移动', !isLocalMovementBlocked('dining', { x: 10, y: 10 }, { x: 20, y: 10 }),
   'open floor should remain walkable');
