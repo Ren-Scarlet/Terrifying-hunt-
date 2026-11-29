@@ -28,4 +28,4 @@ jobs:
       - name: Run gameplay regression and smoke tests
         run: npm run check
       - name: Typecheck and build
-        run: npm run build
+        run: npm run check && npm run build
