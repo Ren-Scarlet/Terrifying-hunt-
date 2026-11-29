@@ -1642,6 +1642,11 @@ function caseContractsPowerAndCarry(): void {
   special.playerRoom = 'kitchen'; special.carryPersonId = target.id; special.energy = BASE_AP;
   const executed = executeCarriedPerson(special, 'fridge');
   check('AB 厨房冰箱特殊处决会击杀目标并计入处决数', executed && special.executions === 1 && !special.people.some((p) => p.id === target.id));
+  check('死亡名单：地点处决会记录实际死法', special.corpseMarkers[0]?.deathMethod?.includes('冰柜封存') === true);
+  special.executionSiteUses.kitchen = 3;
+  const blockedVictim = special.people.find((p) => p.role !== 'police')!;
+  blockedVictim.room = 'kitchen'; blockedVictim.hp = 0; special.playerRoom = 'kitchen'; special.carryPersonId = blockedVictim.id; special.energy = 4;
+  check('地点处决：同一房间达到三次后禁止继续使用', !executeCarriedPerson(special, 'fridge') && special.executionSiteUses.kitchen === 3);
   check('AB 地形处决会累计场景处决血点',
     special.bloodPointLines.some((line) => line.label.includes('场景处决') && line.value === BLOOD.locationExecution),
     String(special.bloodPointLines.length));
@@ -1735,9 +1740,11 @@ function caseExecutionTexts(): void {
     newSite.description.includes(victim) && newSite.description.includes('商用深油炸锅'),
     newSite.description.slice(0, 50));
   const qteText = resolveExecutionText({ kind: 'qte', killer: '迈克尔·迈尔斯', victimId: 'meg_thomas', victimName: victim, room: 'hall', success: true });
-  check('处决文本：QTE 使用独立文本而不是普通处决',
-    qteText.title !== normal.title && qteText.description.includes(victim),
+  check('处决文本：QTE 保留成功/失败标题，同时读取杀手专属处决描述',
+    qteText.title === '完美处决' && qteText.description.includes(victim) && qteText.description.includes('墙壁'),
     `title=${qteText.title}`);
+  const ghostQte = resolveExecutionText({ kind: 'qte', killer: '鬼面', victimId: 'test-ghost', victimName: victim, room: 'hall', success: false });
+  check('处决文本：鬼面 QTE 读取相机处决描述', ghostQte.title === '仓促处决' && ghostQte.description.includes('相机') && ghostQte.description.includes(victim));
 }
 
 caseExecutionTexts();
@@ -2090,17 +2097,23 @@ function caseChaseAndGhostface(): void {
   ghost.attackReady = true;
   ghost.energy = 4;
   attack(ghost, ghostTarget.id);
-  check('鬼面：标记满后一刀直接击倒', ghostTarget.hp === 0, `hp=${ghostTarget.hp} watched=${ghostTarget.watched}`);
+  check('鬼面：标记满后一刀直接击倒并解除夜幕隐匿', ghostTarget.hp === 0 && !ghost.nightfallActive, `hp=${ghostTarget.hp} watched=${ghostTarget.watched} nightfall=${ghost.nightfallActive}`);
 
   const ghostFail = createGame(STARTING_DECK, undefined, '鬼面');
   const failTarget = ghostFail.people.find((person) => person.role !== 'police')!;
   failTarget.room = ghostFail.playerRoom;
   failTarget.hidden = false;
   ghostFail.energy = 4;
+  const blindSide = ROOM_MAP[ghostFail.playerRoom].neighbors.find((room) => !isRoomVisible(ghostFail, room));
+  if (blindSide) {
+    failTarget.room = blindSide;
+    check('鬼面：夜幕不会锁定视野外相邻房间的人', beginGhostfaceNightfall(ghostFail) === null);
+    failTarget.room = ghostFail.playerRoom;
+  }
   beginGhostfaceNightfall(ghostFail);
   resolveGhostfaceNightfall(ghostFail, failTarget.id, false);
-  check('鬼面：QTE 失败解除夜幕并锁定本回合',
-    !ghostFail.nightfallActive && ghostFail.ghostfaceLockTurn === ghostFail.turn);
+  check('鬼面：QTE 失败解除夜幕、锁定本回合并提高目标警觉',
+    !ghostFail.nightfallActive && ghostFail.ghostfaceLockTurn === ghostFail.turn && failTarget.alert === 20);
 }
 
 caseChaseAndGhostface();
