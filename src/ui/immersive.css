@@ -3996,19 +3996,20 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
 }
 
 
-/* 尸体是场景物件，不再套用房间设施的黑色方框。 */
+/* 尸体标记只使用项目 UI 素材：角色姓名 + 死亡图标，不添加自绘剪影或卡片框。 */
 #app.immersive-game .floorplan .room-features .room-feature.corpse {
-  display: inline-flex !important; flex: 0 0 auto !important;
+  display: inline-flex !important; flex: 0 0 auto !important; flex-wrap: wrap !important;
   width: auto !important; min-width: 0 !important; height: auto !important; min-height: 0 !important;
-  padding: 2px 4px !important; gap: 8px !important;
+  padding: 2px 4px !important; gap: 6px !important;
   border: 0 !important; border-radius: 0 !important;
   background: transparent !important; box-shadow: none !important;
   opacity: 1 !important; filter: none !important;
 }
-#app.immersive-game .floorplan .room-features .corpse-figure {
-  flex: 0 0 58px !important; width: 58px !important; height: 28px !important;
-  max-width: none !important; overflow: visible !important;
+#app.immersive-game .floorplan .room-features .corpse-person-marker {
+  display: inline-flex !important; align-items: center !important; gap: 4px !important;
+  color: #d1c6b7 !important; white-space: nowrap !important;
 }
-#app.immersive-game .floorplan .room-features .corpse-count {
-  color: #d0c6b7 !important; font-size: 11px !important; white-space: nowrap !important;
+#app.immersive-game .floorplan .room-features .corpse-death-icon {
+  display: block !important; width: 19px !important; height: 19px !important;
+  object-fit: contain !important; filter: drop-shadow(0 1px 3px #000b) !important;
 }
