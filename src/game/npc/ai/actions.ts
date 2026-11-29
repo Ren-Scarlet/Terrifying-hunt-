@@ -62,7 +62,7 @@ export function fleeAway(
     && isRoomLit(state, person.room)
     && (person.statusEffects?.blind ?? 0) <= 0
     && (person.statusEffects?.oblivious ?? 0) <= 0;
-  if (mutualDiscovery && !state.chaseTargetId) state.chaseCandidateId = person.id;
+  if (mutualDiscovery && !state.chaseTargetId && !state.chaseCandidateId) state.chaseCandidateId = person.id;
 
   // 高警觉或最终危机时，不再随机朝「更远一点」的房间乱跑：锁定一个出口，沿 BFS 最短路持续前进。
   let destination: (typeof options)[number] | null = null;
