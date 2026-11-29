@@ -4,6 +4,8 @@
  */
 import { CARD_MAP, CARDS, STARTING_DECK, deckCardsForKiller } from '../src/game/data/cards';
 import { perceptionRadius } from '../src/game/world/perception';
+import { LAYOUT_TEMPLATES } from '../src/game/layoutTemplates';
+import { resolveExecutionText } from '../src/game/execution/resolve';
 import { ACTIVE_KILLERS, KILLERS, STARTER_KILLERS } from '../src/game/data/killers';
 import {
   BASE_AP,
@@ -241,6 +243,36 @@ function caseExecutionVariety(): void {
   }
 }
 caseExecutionVariety();
+
+function caseLayoutTemplateAndExecutionText(): void {
+  check('地图模板：五张猎场均有独立且完整的布局配置',
+    HUNTING_GROUNDS.every((ground) => {
+      const template = LAYOUT_TEMPLATES[ground.id];
+      return !!template && template.style === ground.layoutStyle
+        && template.footprint.length >= 4
+        && template.roomOrder.length === 23
+        && template.preferredLinks.length >= 8;
+    }),
+    HUNTING_GROUNDS.map((ground) => ground.id).join(','));
+
+  for (const method of EXECUTION_METHODS) {
+    const victimName = '测试幸存者';
+    const scene = resolveExecutionText({
+      kind: 'special',
+      killer: '设陷者',
+      victimId: 'test-victim',
+      victimName,
+      siteId: method.id,
+      siteName: method.name,
+      room: method.room,
+      success: true,
+    });
+    check('地点处决文案：' + method.name + '能按地点 ID 命中并替换幸存者姓名',
+      !!scene.description && scene.description.includes(victimName) && !scene.description.includes('{victim}'),
+      scene.title);
+  }
+}
+caseLayoutTemplateAndExecutionText();
 
 function caseHuntingGroundsAndFreeHunt(): void {
   const aspects = new Set<string>();
