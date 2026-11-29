@@ -4050,3 +4050,20 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
     max-height: 18vh !important;
   }
 }
+
+/* 杀手能力面板头像不再被方形边框/裁切框截断。 */
+#app.immersive-game .killer-face.ability-portrait {
+  overflow: visible !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#app.immersive-game .killer-face.ability-portrait img {
+  display: block; width: 100%; height: 100%; object-fit: contain !important;
+  object-position: center center !important; overflow: visible !important;
+}
+/* 即时动态再上移少许，避开面板标题与人物信息。 */
+#app.immersive-game .map-event-feed { bottom: calc(18px + 225px) !important; }
+@media(max-width:900px){#app.immersive-game .map-event-feed{bottom:175px!important;}}
+@media(max-width:700px){#app.immersive-game .map-event-feed{bottom:140px!important;}}
