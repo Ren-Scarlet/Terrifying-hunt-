@@ -1877,6 +1877,10 @@ function caseSadako(): void {
   aiTv.tvClosed = [];
   aiTv.tvClosedAt = {};
   aiTv.playerRoom = 'garden';
+  // 隔离随机图腾/门锁对决策优先级的影响，专测电视行为。
+  aiTv.totems = [];
+  aiTv.roomLocks = {};
+  aiTv.clearedObstacles = [...OBSTACLE_ROOMS];
   const watcher = aiTv.people.find((person) => person.role !== 'police')!;
   aiTv.people.filter((person) => person.id !== watcher.id).forEach((person) => { person.room = 'attic'; person.hidden = true; });
   watcher.room = 'study';
@@ -1960,6 +1964,8 @@ function caseChaseAndGhostface(): void {
   chase.roomLocks = {};
   chase.barricades = [];
   const target = chase.people.find((person) => person.role !== 'police')!;
+  // 选一个确定可进入的相邻房间，避免随机地图首个邻居恰好是固定障碍。
+  chase.clearedObstacles = [...OBSTACLE_ROOMS];
   const next = ROOM_MAP[chase.playerRoom].neighbors[0];
   target.room = next;
   target.hidden = false;
