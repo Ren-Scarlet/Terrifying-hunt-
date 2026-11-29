@@ -1,5 +1,5 @@
 import { isLocked, isRoomExplored, isRoomVisible } from '../game/engine';
-import { ROOMS, ROOM_MAP, ROOM_EDGE_GAP_TOLERANCE } from '../game/rooms';
+import { OBSTACLE_ROOMS, ROOMS, ROOM_MAP, ROOM_EDGE_GAP_TOLERANCE } from '../game/rooms';
 import { BULBS, PROPS, ROOM_AMBIENT, ROOM_MATERIAL, ROOM_TINT, WINDOWS, type Bulb, type MatKind, type Prop, type WindowLight } from './scene/config';
 import type { GameState, RoomId } from '../game/types';
 
@@ -601,7 +601,8 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     for (const hole of doorHoles(view)) {
       const verticalWall = hole.side === 'left' || hole.side === 'right';
       const locked = isLocked(state, hole.room) || isLocked(state, hole.other);
-      const barricaded = state.barricades.includes(hole.room) || state.barricades.includes(hole.other);
+      const isFixedBoard = (roomId: RoomId) => OBSTACLE_ROOMS.includes(roomId) && !state.clearedObstacles.includes(roomId) && !state.possessed;
+      const barricaded = state.barricades.includes(hole.room) || state.barricades.includes(hole.other) || isFixedBoard(hole.room) || isFixedBoard(hole.other);
       const from = Math.min(hole.from, hole.to);
       const to = Math.max(hole.from, hole.to);
       c.save();
