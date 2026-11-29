@@ -441,9 +441,10 @@ export function propsForRoom(roomId: RoomId): Prop[] {
     const x = (door.left - room.rect.left) / room.rect.width;
     const y = (door.top - room.rect.top) / room.rect.height;
     if (door.orientation === 'vertical') {
-      return [{ left: x < 0.5 ? 0 : 0.76, right: x < 0.5 ? 0.24 : 1, top: Math.max(0, y - 0.13), bottom: Math.min(1, y + 0.13) }];
+      // 门洞通道从墙边一直延伸到房间中心附近，不能只留门口一小段空地。
+      return [{ left: x < 0.5 ? 0 : 0.42, right: x < 0.5 ? 0.58 : 1, top: Math.max(0, y - 0.18), bottom: Math.min(1, y + 0.18) }];
     }
-    return [{ left: Math.max(0, x - 0.13), right: Math.min(1, x + 0.13), top: y < 0.5 ? 0 : 0.76, bottom: y < 0.5 ? 0.24 : 1 }];
+    return [{ left: Math.max(0, x - 0.18), right: Math.min(1, x + 0.18), top: y < 0.5 ? 0 : 0.42, bottom: y < 0.5 ? 0.58 : 1 }];
   });
 
   return props.filter((prop) => {
