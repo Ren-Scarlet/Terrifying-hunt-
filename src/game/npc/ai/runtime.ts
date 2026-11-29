@@ -59,7 +59,7 @@ function buildContext(state: GameState, person: Person): DecisionContext {
   };
 }
 
-/** 日常移动：大部分时间只是原地做自己的事，偶尔走一间；别自己走进玩家怀里 */
+/** 日常移动：只在当前房间内活动，不会因为闲逛而跨房间。 */
 function dailyMove(_state: GameState, person: Person): boolean {
   // 日常活动只在当前房间内发生。NPC 不会因为随机闲逛就跨房间，
   // 只有追逐、逃跑、救援、求生目标等明确事件才允许改变 room。
