@@ -44,6 +44,8 @@ let hasCamera = false;
 let taskDrawerOpen = false;
 let activityLogOpen = false;
 let intelDrawerOpen = false;
+let survivorRosterOpen = false;
+let personDossierOpen = false;
 let hudHidden = false;
 let handOpen = true;
 /** 手机端只在首次进入对局时套用「跟随 + 放大」视角，之后交给玩家用顶部按钮切换。 */
@@ -280,8 +282,8 @@ export function syncImmersiveCamera(nextRoot: HTMLElement): void {
   activityPanel?.classList.toggle('open', activityLogOpen);
   if (activityButton) activityButton.setAttribute('aria-expanded', String(activityLogOpen));
   if (activityList) activityList.hidden = !activityLogOpen;
-  const intel = root.querySelector<HTMLDetailsElement>('.intel-drawer');
-  if (intel) intel.open = intelDrawerOpen;
+  root.querySelector<HTMLElement>('.survivor-roster-panel')?.classList.toggle('open', survivorRosterOpen);
+  root.querySelector<HTMLElement>('.person-dossier-panel')?.classList.toggle('open', personDossierOpen);
   bindIntelPanelDrag();
   const intelPanel = root.querySelector<HTMLElement>('.hunt-sidebar-left');
   if (intelPanel && intelPanelPosition && !isMobileLayout()) {
@@ -386,9 +388,21 @@ export function handleImmersiveAction(action: string | undefined): boolean {
     if (list) list.hidden = !activityLogOpen;
     return true;
   }
+  if (action === 'toggle-survivor-roster') {
+    survivorRosterOpen = !survivorRosterOpen;
+    root?.querySelector<HTMLElement>('.survivor-roster-panel')?.classList.toggle('open', survivorRosterOpen);
+    return true;
+  }
+  if (action === 'toggle-person-dossier') {
+    personDossierOpen = !personDossierOpen;
+    root?.querySelector<HTMLElement>('.person-dossier-panel')?.classList.toggle('open', personDossierOpen);
+    return true;
+  }
   if (action === 'toggle-intel-drawer') {
-    const drawer = root?.querySelector<HTMLDetailsElement>('.intel-drawer');
-    if (drawer) { intelDrawerOpen = !intelDrawerOpen; drawer.open = intelDrawerOpen; }
+    survivorRosterOpen = !survivorRosterOpen;
+    personDossierOpen = !personDossierOpen;
+    root?.querySelector<HTMLElement>('.survivor-roster-panel')?.classList.toggle('open', survivorRosterOpen);
+    root?.querySelector<HTMLElement>('.person-dossier-panel')?.classList.toggle('open', personDossierOpen);
     return true;
   }
   if (action === 'toggle-game-hud') {
