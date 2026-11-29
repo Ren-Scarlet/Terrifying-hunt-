@@ -3,7 +3,7 @@ import './ui/immersive.css';
 import './ui/mobile-shell.css';
 import { applyMobileGameLayout } from './ui/mobile-layout';
 import { cancelQte, handleQteInput, isQteActive, startQte, syncQtePanel } from './ui/qte';
-import { handleImmersiveAction, installImmersiveKeys, openIntelDrawer, syncImmersiveCamera } from './ui/immersive';
+import { handleImmersiveAction, installImmersiveKeys, openIntelDrawer, syncImmersiveCamera, syncImmersivePlayerPosition } from './ui/immersive';
 import { CARD_MAP, deckCardsForKiller, STARTING_DECK } from './game/cards';
 import {
   attack,
@@ -345,7 +345,7 @@ function performHeldMovement(key: string): boolean {
       marker.style.top = `${room.top + room.height * position.y / 100}%`;
     }
     playStep();
-    syncImmersiveCamera(app);
+    syncImmersivePlayerPosition();
     return true;
   }
 
