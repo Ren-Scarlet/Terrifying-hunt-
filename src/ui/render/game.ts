@@ -111,8 +111,10 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
   });
   if (state.corpseRooms.includes(roomId)) {
     const bodies = state.corpseMarkers.filter((body) => body.room === roomId);
-    const figures = bodies.map((body) => `<span class="corpse-figure" role="img" aria-label="${escape(body.name)}的尸体" title="${escape(body.name)}：尸体"><i class="corpse-head"></i><i class="corpse-torso"></i><i class="corpse-arm"></i><i class="corpse-legs"></i></span>`).join('');
-    parts.push(`<span class="room-feature corpse" title="这里留下了尸体：幸存者进入后会看见，并增加警戒与恐惧。">${figures || '<span class="corpse-figure" aria-hidden="true"><i class="corpse-head"></i><i class="corpse-torso"></i><i class="corpse-arm"></i><i class="corpse-legs"></i></span>'}<b class="corpse-count">尸体${bodies.length > 1 ? ` ×${bodies.length}` : ''}</b></span>`);
+    const corpseItems = bodies.length
+      ? bodies.map((body) => `<span class='corpse-person-marker' title='${escape(body.name)}：已死亡'><b>${escape(body.name)}</b><img class='corpse-death-icon' src='${uiIcon('death')}' alt='死亡' aria-label='死亡' onerror='this.style.display="none"'></span>`).join('')
+      : `<span class='corpse-person-marker'><b>尸体</b><img class='corpse-death-icon' src='${uiIcon('death')}' alt='死亡' onerror='this.style.display="none"'></span>`;
+    parts.push(`<span class='room-feature corpse' title='这里留下了尸体：幸存者进入后会看见，并增加警戒与恐惧。'>${corpseItems}</span>`);
   }
   const placedTraps = state.bearTraps.filter((trap) => trap.room === roomId);
   if (placedTraps.length) {
@@ -711,8 +713,10 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     .join('');
 
   const known = knownPeople(state);
-  const unknownCount = state.people.length - known.length;
-  const roster = known
+  const knownSurvivors = known.filter((person) => person.role !== 'police');
+  const livingSurvivors = state.people.filter((person) => person.role !== 'police');
+  const unknownCount = Math.max(0, livingSurvivors.length - knownSurvivors.length);
+  const livingRoster = [...knownSurvivors]
     .sort((a, b) => Number(isPersonVisible(state, b)) - Number(isPersonVisible(state, a)) || b.alert - a.alert)
     .map((p) => {
       const img = characterImage(p.id);
@@ -720,24 +724,31 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
       const health = conditionOf(p);
       const band = alertBand(p.alert);
       const alertClass = band === 'panicked' ? 'high' : band === 'alert' ? 'panic' : band === 'suspicious' ? 'mid' : '';
-      const alertLabel = `<em class="alert-tag ${alertClass}">${ALERT_LABEL[band]} ${p.alert}</em>`;
+      const alertLabel = `<em class='alert-tag ${alertClass}'>${ALERT_LABEL[band]} ${p.alert}</em>`;
       const intentLabel = `${ALERT_LABEL[band]} · ${p.activity}`;
       const where = vis ? roomName(p.room) : `最后在${roomName(p.lastSeenRoom)}`;
-      return `<button class="roster-person ${p.room === state.playerRoom ? 'here' : ''} ${p.marked ? 'marked' : ''} ${p.bloodSacrifice ? 'blood-sacrifice' : ''} ${p.escapeProgress > 0 ? 'escaping' : ''} ${vis ? '' : 'unknown'} ${health === 'downed' ? 'downed' : ''}"
-        data-action="person" data-person-id="${p.id}"
-        title="${escape(p.name)}：${escape(ALERT_LABEL[band])}，${escape(HEALTH_LABEL[health])}${vis ? '' : '，位置待确认'}">
-        ${img ? `<img src="${img}" alt="" onerror="this.style.display='none'">` : ''}
+      return `<button class='roster-person ${p.room === state.playerRoom ? 'here' : ''} ${p.marked ? 'marked' : ''} ${p.bloodSacrifice ? 'blood-sacrifice' : ''} ${p.escapeProgress > 0 ? 'escaping' : ''} ${vis ? '' : 'unknown'} ${health === 'downed' ? 'downed' : ''}' data-action='person' data-person-id='${p.id}' title='${escape(p.name)}：${escape(ALERT_LABEL[band])}，${escape(HEALTH_LABEL[health])}${vis ? '' : '，位置待确认'}'>
+        ${img ? `<img src='${img}' alt='' onerror='this.style.display="none"'>` : ''}
         <span><b>${escape(p.name)} ${alertLabel}</b>
-          <small class="fear-line">${escape(FEAR_LABEL[fearBand(p.fear)])}</small>
+          <small class='fear-line'>${escape(FEAR_LABEL[fearBand(p.fear)])}</small>
           ${p.marked ? '<small class="contract-target-tag">★ 契约指定目标</small>' : ''}
           ${p.bloodSacrifice ? '<small class="blood-sacrifice-tag"><i aria-hidden="true"></i>血祭品</small>' : ''}
           <small>${where} · ${HEALTH_LABEL[health]} · ${escape(intentLabel)}</small>
-          ${health === 'downed' ? `<small class="roster-bleed">倒地 · 可立即处决 · ${Math.max(0, BLEEDOUT_TURNS - p.downedTurns)} 回合后流血死亡 · 同伴仍可能救起</small>` : ''}
-          ${p.watchValue > 0 || p.watched ? `<small class="roster-watch">夜幕 ${p.watched ? '已锁定 · 下一刀击倒' : `监视 ${p.watchValue}/100`}</small>` : ''}</span>
+          ${health === 'downed' ? `<small class='roster-bleed'>倒地 · 可立即处决 · ${Math.max(0, BLEEDOUT_TURNS - p.downedTurns)} 回合后流血死亡 · 同伴仍可能救起</small>` : ''}
+          ${p.watchValue > 0 || p.watched ? `<small class='roster-watch'>夜幕 ${p.watched ? '已锁定 · 下一刀击倒' : `监视 ${p.watchValue}/100`}</small>` : ''}</span>
       </button>`;
-    })
-    .join('');
+    });
+  const deadRoster = state.corpseMarkers.map((body) =>
+    `<div class='roster-person dead' role='listitem' aria-label='${escape(body.name)}，已死亡'>
+      <img class='roster-death-icon' src='${uiIcon('death')}' alt='死亡' onerror='this.style.display="none"'>
+      <span><b>${escape(body.name)} <em class='roster-dead-tag'>已死亡</em></b><small>已确认死亡 · ${escape(roomName(body.room))}</small></span>
+    </div>`,
+  );
+  const roster = [...livingRoster, ...deadRoster].join('');
 
+  const killerUndetectable = state.nightfallActive || state.sadakoHidden || state.stealthActions > 0;
+  const killerUndetectableTitle = state.nightfallActive ? '夜幕：无法侦测' : state.sadakoHidden ? '恐惧洪流：隐匿中，无法侦测' : '静止隐身：无法侦测';
+  const killerUndetectableIcon = killerUndetectable ? `<img class='killer-undetectable-icon' src='${uiIcon('statusUndetectable')}' alt='无法侦测' title='${killerUndetectableTitle}'>` : '';
   const meter = isMyers
     ? `<div class="stalk-meter ${state.stalkMeter >= 100 ? 'active' : ''}">
         <div class="stalk-label"><span>尾随值</span><b>${state.stalkMeter}/100</b></div>
@@ -757,7 +768,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
   if (state.blindTurns > 0)
     statusBits.push('<span class="status-badge blind">致盲 / 被击晕：动作被打断，下一回合少 1 点行动点</span>');
   if (state.nightfallActive)
-    statusBits.push('<span class="status-badge nightfall">夜幕中 · 无法侦测，正在观察幸存者</span>');
+    statusBits.push(`<span class='status-badge nightfall'>${icon('statusUndetectable', 'status-badge-icon')}夜幕中 · 无法侦测，正在观察幸存者</span>`);
   state.people
     .filter((p) => p.hp <= 0)
     .forEach((p) => {
@@ -1021,7 +1032,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
         <section class="killer-ability-panel" aria-label="杀手能力 HUD">
           <button type="button" class="killer-panel-toggle" data-action="toggle-killer-panel" aria-expanded="true" title="收起 / 展开杀手面板（收起后不挡地图）"></button>
           <div class="killer-hud-portrait">
-            ${killerFaceHtml(killer, 'ability-portrait')}
+            <span class='killer-face-status-wrap'>${killerFaceHtml(killer, 'ability-portrait')}${killerUndetectableIcon}</span>
             <b>${escape(killer.owner)}</b>
             <div class="killer-addon-slots" aria-label="本局带入的配件">
               ${Array.from({ length: ACCESSORY_SLOTS }, (_, index) => {
@@ -1055,11 +1066,15 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
       <aside class="hunt-sidebar hunt-sidebar-left">
         <details class="intel-drawer">
         <div class="intel-drag-handle">
-          <div><b>现场情报</b><small>${known.length} 人已确认 · ${state.log.length} 条记录</small></div>
+          <div><b>现场情报</b><small>${knownSurvivors.length} 名人类已确认 · ${state.log.length} 条记录</small></div>
           <button type="button" class="intel-close" data-action="toggle-intel-drawer" aria-label="关闭现场情报">×</button>
         </div>
-        <div class="intel-grid">
-        <section class="panel person-dossier-panel">
+        <div class='intel-grid'>
+        <section class='panel survivor-roster-panel'>
+          <div class='panel-heading'><h2>幸存者列表</h2><span>存活 ${livingSurvivors.length} / ${state.survivorTotal} · 死亡 ${state.corpseMarkers.length}${unknownCount ? ` · 未确认 ${unknownCount}` : ''}</span></div>
+          <div class='roster survivor-roster' role='list'>${roster || '<div class="empty-roster">尚未确认任何幸存者</div>'}</div>
+        </section>
+        <section class='panel person-dossier-panel'>
           <div class="panel-heading"><h2>人物详情</h2><span>点击地图人物或悬停卡牌</span></div>
           <div id="cardDetail" class="detail-wrap">${defaultDetailHtml()}</div>
         </section>
