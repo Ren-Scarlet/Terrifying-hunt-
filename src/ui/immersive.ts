@@ -11,7 +11,6 @@ function isMobileLayout(): boolean {
 }
 
 /** 手机端跟随视角的默认放大倍率：房间约 60px，能看清名字也点得准。 */
-const MOBILE_FOLLOW_ZOOM = 1.5;
 
 
 let root: HTMLElement | null = null;
@@ -200,6 +199,16 @@ function animateCamera(x: number, y: number, scale: number, duration = 360): voi
   frame = window.requestAnimationFrame(tick);
 }
 
+function roomFocusZoom(): number {
+  const currentRoom = mapElement?.querySelector<HTMLElement>('.room.current');
+  if (!currentRoom || viewportWidth < 1) return zoom;
+  const roomWidth = Math.max(1, currentRoom.offsetWidth);
+  const roomHeight = Math.max(1, currentRoom.offsetHeight);
+  return clamp(Math.min(viewportWidth / roomWidth, viewportHeight / roomHeight) * 0.82, 2.25, 12);
+}
+
+let focusedRoomId = '';
+
 function cameraTarget(): { x: number; y: number; zoom: number } {
   if (globalView) {
     const fit = Math.min(viewportWidth / mapWidth, viewportHeight / mapHeight) * 0.94;
@@ -249,7 +258,6 @@ export function syncImmersiveCamera(nextRoot: HTMLElement): void {
     mobileCameraReady = true;
     globalView = false;
     following = true;
-    zoom = MOBILE_FOLLOW_ZOOM;
   }
   if (!isMobileLayout() && wheelBoundViewport !== viewportElement) {
     wheelBoundViewport = viewportElement;
@@ -272,6 +280,12 @@ export function syncImmersiveCamera(nextRoot: HTMLElement): void {
   const point = readPlayerPoint(mapElement, marker);
   playerX = point.x;
   playerY = point.y;
+  const currentRoom = mapElement.querySelector<HTMLElement>('.room.current');
+  const currentRoomId = currentRoom?.dataset.room ?? '';
+  if (currentRoomId && currentRoomId !== focusedRoomId) {
+    zoom = roomFocusZoom();
+    focusedRoomId = currentRoomId;
+  }
 
   root.querySelector<HTMLElement>('.task-detail-drawer')?.classList.toggle('open', taskDrawerOpen);
   const activityPanel = root.querySelector<HTMLElement>('.activity-log-panel');
@@ -318,7 +332,7 @@ function pan(dx: number, dy: number): void {
 
 function setZoom(next: number, anchorX?: number, anchorY?: number): void {
   const oldZoom = zoom;
-  const nextZoom = clamp(next, 0.55, 3.5);
+  const nextZoom = clamp(next, 0.55, 12);
   if (following) {
     zoom = nextZoom;
   } else {
@@ -368,7 +382,7 @@ export function handleImmersiveAction(action: string | undefined): boolean {
   if (action === 'camera-follow') {
     globalView = false;
     following = true;
-    zoom = isMobileLayout() ? MOBILE_FOLLOW_ZOOM : 2.25;
+    zoom = roomFocusZoom();
     panX = 0;
     panY = 0;
     updateCamera(true);
