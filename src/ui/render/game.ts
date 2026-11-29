@@ -111,7 +111,8 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
   });
   if (state.corpseRooms.includes(roomId)) {
     const bodies = state.corpseMarkers.filter((body) => body.room === roomId);
-    parts.push(`<span class="room-feature corpse" title="这里留下了尸体：幸存者进入后会看见，并增加警戒与恐惧。">${bodies.map((body) => `<img class="corpse-portrait" src="${characterImage(body.personId)}" alt="${escape(body.name)}的尸体" title="${escape(body.name)}">`).join('') || icon('statusKill', 'ui-icon tiny')}<b>尸体${bodies.length > 1 ? ` ×${bodies.length}` : ''}</b></span>`);
+    const figures = bodies.map((body) => `<span class="corpse-figure" role="img" aria-label="${escape(body.name)}的尸体" title="${escape(body.name)}：尸体"><i class="corpse-head"></i><i class="corpse-torso"></i><i class="corpse-arm"></i><i class="corpse-legs"></i></span>`).join('');
+    parts.push(`<span class="room-feature corpse" title="这里留下了尸体：幸存者进入后会看见，并增加警戒与恐惧。">${figures || '<span class="corpse-figure" aria-hidden="true"><i class="corpse-head"></i><i class="corpse-torso"></i><i class="corpse-arm"></i><i class="corpse-legs"></i></span>'}<b class="corpse-count">尸体${bodies.length > 1 ? ` ×${bodies.length}` : ''}</b></span>`);
   }
   const placedTraps = state.bearTraps.filter((trap) => trap.room === roomId);
   if (placedTraps.length) {
@@ -175,8 +176,8 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
     // 相邻可以砸；如果人就在这间屋里（比如被堵在里面），也允许砸开。
     const canBreak = ROOM_MAP[state.playerRoom].neighbors.includes(roomId) || state.playerRoom === roomId;
     const fixed = !state.barricades.includes(roomId);
-    const label = fixed ? '木门 · 可破坏' : '木板封门';
-    const inner = `<span class="room-feature pallet" title="${fixed ? '木门：靠近后可花费 1 AP 砸开' : '木板封门：靠近后可花费 1 AP 破坏'}">${icon(fixed ? 'wall' : 'obstacle', 'ui-icon tiny')}<b>${label}</b></span>`;
+    const label = fixed ? '固定木板' : '木板封门';
+    const inner = `<span class="room-feature pallet" title="${fixed ? '固定木板：靠近后可花费 1 AP 砸开' : '幸存者放下的木板：靠近后可花费 1 AP 破坏'}">${icon('obstacle', 'ui-icon tiny')}<b>${label}</b></span>`;
     parts.push(canBreak
       ? `<span class="feature-anchor">${inner}<button type="button" class="feature-action" data-action="break-barricade" data-room="${roomId}" ${state.energy < 1 ? 'disabled' : ''} title="砸碎这扇门上的木板：1 AP">破坏木板 · 1 AP</button></span>`
       : inner);
