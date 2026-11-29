@@ -738,8 +738,17 @@ button { font-family: inherit; cursor: pointer; }
   text-align: left;
   transition: border-color .15s, background .15s;
 }
-.roster-person img {
-  width: 42px; height: 42px; border-radius: 1px;
+.roster-person.dead { cursor: default; opacity: .78; border-color: #382827; background: #100d0e; }
+.roster-person.dead .roster-death-icon {
+  width: 42px; height: 42px; flex: 0 0 42px; padding: 5px;
+  object-fit: contain; border: 1px solid #63312e; background: #170d0e;
+  filter: none;
+}
+.roster-dead-tag { margin-left: 4px; color: #d17b72; font-size: 9px; font-style: normal; }
+.survivor-roster { max-height: 390px; grid-template-columns: 1fr; }
+.survivor-roster .roster-person { min-width: 0; }
+.empty-roster { padding: 12px; color: var(--faint); font-size: 10px; text-align: center; }
+.roster-person img {  width: 42px; height: 42px; border-radius: 1px;
   object-fit: cover; object-position: top center;
   background: #0a0b0c; border: 1px solid #2f3438;
   filter: saturate(.85) contrast(1.05);
@@ -1430,8 +1439,17 @@ button { font-family: inherit; cursor: pointer; }
    杀手头像框：有立绘用立绘，没有就用力量图标，统一装进同一个框
    ========================================================================== */
 
-.killer-face {
-  position: relative;
+.killer-face-status-wrap { position: relative; display: inline-flex; flex: 0 0 auto; }
+.killer-undetectable-icon {
+  position: absolute; z-index: 6; top: -5px; right: -5px;
+  display: block; width: 21px; height: 21px; padding: 2px;
+  object-fit: contain; border: 1px solid rgba(180, 153, 130, .72);
+  border-radius: 50%; background: rgba(12, 10, 10, .94);
+  box-shadow: 0 1px 5px #000c, 0 0 7px rgba(170, 150, 135, .35);
+}
+.status-badge-icon { width: 16px; height: 16px; margin-right: 5px; object-fit: contain; vertical-align: -3px; }
+
+.killer-face {  position: relative;
   display: inline-grid; place-items: center;
   flex: 0 0 auto;
   width: 30px; height: 30px;
@@ -2491,21 +2509,19 @@ button, .room-hit, .hand-row { touch-action: manipulation; }
 }
 .map-event.latest { color: #f0d4bd; border-left-color: #b65a43; }
 .room-feature.corpse {
-  display: inline-flex; align-items: center; justify-content: flex-start; gap: 7px;
+  display: inline-flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 6px;
   width: auto; min-width: 0; height: auto; padding: 2px 4px;
   background: transparent; border: 0; box-shadow: none;
 }
-.corpse-figure {
-  position: relative; display: inline-block; flex: 0 0 58px;
-  width: 58px; height: 28px; overflow: visible;
-  filter: drop-shadow(0 2px 2px #000c);
+.corpse-person-marker {
+  display: inline-flex; align-items: center; gap: 4px;
+  color: #d1c6b7; font-size: 10px; font-weight: 700;
+  white-space: nowrap; text-shadow: 0 1px 3px #000;
 }
-.corpse-figure i { position: absolute; display: block; background: linear-gradient(180deg, #77766f, #343632 72%, #1b1d1b); }
-.corpse-head { left: 2px; top: 6px; width: 13px; height: 13px; border-radius: 48% 45% 42% 50%; }
-.corpse-torso { left: 13px; top: 8px; width: 29px; height: 10px; border-radius: 45% 35% 40% 35%; transform: rotate(-7deg); }
-.corpse-arm { left: 17px; top: 16px; width: 20px; height: 4px; border-radius: 5px; transform: rotate(24deg); background: #4b4b45 !important; }
-.corpse-legs { left: 37px; top: 8px; width: 19px; height: 6px; border-radius: 3px 7px 7px 3px; transform: rotate(-12deg); background: #292c29 !important; }
-.corpse-count { color: #c5bdb0; font-size: 10px; font-weight: 700; white-space: nowrap; text-shadow: 0 1px 3px #000; }
+.corpse-death-icon {
+  display: block; flex: 0 0 19px; width: 19px; height: 19px;
+  object-fit: contain; filter: drop-shadow(0 1px 3px #000b);
+}
 .map-event.sound-clue { color: #c6d2c5; border-left-color: #7e9a82; background: linear-gradient(90deg, #101713ed, #101713c9); }
 .map-event.sound-clue b { color: #d7e6cf; letter-spacing: .5px; }
 .map-event-feed.quiet { opacity: .72; }
