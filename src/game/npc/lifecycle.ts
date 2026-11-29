@@ -16,6 +16,7 @@ import type { GameState, Person } from '../types';
 import { npcPeople as npcs, isRoomLit } from '../world/roomState';
 import type { NpcHost } from './ai/host';
 import { fearBand } from './ai/predicates';
+import { SURVIVOR_MAP } from '../survivors';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -32,6 +33,9 @@ export function killPerson(host: NpcHost, state: GameState, person: Person): voi
     state.stalkMeter = Math.min(100 + effectTotal(state, 'passive', 'maxStalk'), state.stalkMeter + effectTotal(state, 'kill', 'restoreStalk'));
   }
   if (!state.corpseRooms.includes(person.room)) state.corpseRooms.push(person.room);
+  if (person.role !== 'police' && SURVIVOR_MAP[person.id]?.portrait) {
+    state.corpseMarkers.push({ room: person.room, personId: person.id, name: person.name });
+  }
   if (state.bitterMurmurReady && person.role !== 'police') {
     state.bitterMurmurReady = false;
     const remaining = state.people.filter((p) => p.role !== 'police' && p.hp > 0 && !p.hidden);
