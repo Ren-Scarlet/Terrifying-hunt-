@@ -168,6 +168,100 @@ export function findNearestWalkablePoint(room: RoomId, desired: LocalPoint, radi
   return candidates.find((point) => !isLocalPointBlocked(room, point, radius)) ?? { x: 50, y: 50 };
 }
 
+/**
+ * 在家具碰撞规则上做网格寻路。用于 NPC 找门、门内绕开家具，不再只挑一个
+ * “没被家具占用”的落点，却把角色放进与房间主体不连通的死角。
+ */
+export function findLocalPath(
+  room: RoomId,
+  start: LocalPoint,
+  goal: LocalPoint,
+  radius = 1.3,
+): LocalPoint[] {
+  const rect = ROOM_MAP[room].rect;
+  const step = 3;
+  const values: number[] = [];
+  for (let value = 7; value <= 94; value += step) values.push(value);
+  const nodes: LocalPoint[] = [];
+  const indexByKey = new Map<string, number>();
+  for (const y of values) {
+    for (const x of values) {
+      const point = { x, y };
+      if (isLocalPointBlocked(room, point, radius)) continue;
+      const index = nodes.length;
+      nodes.push(point);
+      indexByKey.set(`${x},${y}`, index);
+    }
+  }
+  if (!nodes.length) return [];
+  const distance = (a: LocalPoint, b: LocalPoint): number =>
+    Math.hypot((a.x - b.x) * rect.width, (a.y - b.y) * rect.height);
+  const startCandidates = nodes.map((point, index) => ({ index, point, distance: distance(point, start) }))
+    .sort((a, b) => a.distance - b.distance);
+  const startNode = startCandidates.find(({ point }) =>
+    !isLocalMovementBlocked(room, start, point, radius),
+  ) ?? startCandidates[0];
+  if (!startNode) return [];
+
+  const queue = [startNode.index];
+  const previous = new Map<number, number>();
+  const visited = new Set<number>(queue);
+  let best = startNode.index;
+  let bestDistance = distance(nodes[best], goal);
+  let reachedGoal = false;
+  const directions = [
+    [-1, 0], [1, 0], [0, -1], [0, 1],
+    [-1, -1], [1, -1], [-1, 1], [1, 1],
+  ] as const;
+
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const currentIndex = queue[cursor];
+    const current = nodes[currentIndex];
+    const currentDistance = distance(current, goal);
+    if (currentDistance < bestDistance) {
+      best = currentIndex;
+      bestDistance = currentDistance;
+    }
+    if (currentDistance <= Math.max(rect.width, rect.height) * 0.025) {
+      best = currentIndex;
+      reachedGoal = true;
+      break;
+    }
+    for (const [dx, dy] of directions) {
+      const nx = current.x + dx * step;
+      const ny = current.y + dy * step;
+      const nextIndex = indexByKey.get(`${nx},${ny}`);
+      if (nextIndex === undefined || visited.has(nextIndex)) continue;
+      const next = nodes[nextIndex];
+      if (dx !== 0 && dy !== 0) {
+        const sideX = indexByKey.get(`${current.x + dx * step},${current.y}`);
+        const sideY = indexByKey.get(`${current.x},${current.y + dy * step}`);
+        if (sideX === undefined || sideY === undefined) continue;
+        if (isLocalMovementBlocked(room, current, nodes[sideX], radius) ||
+            isLocalMovementBlocked(room, current, nodes[sideY], radius)) continue;
+      }
+      if (isLocalMovementBlocked(room, current, next, radius)) continue;
+      visited.add(nextIndex);
+      previous.set(nextIndex, currentIndex);
+      queue.push(nextIndex);
+    }
+  }
+
+  const indices = [best];
+  while (indices[indices.length - 1] !== startNode.index) {
+    const parent = previous.get(indices[indices.length - 1]);
+    if (parent === undefined) break;
+    indices.push(parent);
+  }
+  indices.reverse();
+  const path = indices.map((index) => nodes[index]);
+  if (distance(start, path[0]) > 0.01) path.unshift(start);
+  const last = path[path.length - 1];
+  if (reachedGoal && !isLocalPointBlocked(room, goal, radius) &&
+      !isLocalMovementBlocked(room, last, goal, radius)) path.push(goal);
+  return path;
+}
+
 /** 连续移动的扫掠碰撞；旋转家具按真实房间长宽比计算，减少虚假阻挡与贴边减速。 */
 export function isLocalMovementBlocked(room: RoomId, from: LocalPoint, to: LocalPoint, radius = 2.8): boolean {
   const r = collisionRadius(room, radius);
