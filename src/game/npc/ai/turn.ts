@@ -180,10 +180,19 @@ export function npcTurn(host: NpcHost, state: GameState): void {
     // 低警戒、没被追时才会顺手翻道具箱；追着人的时候没空。
     if (person.alert < 40 && !state.chaseTargetId && host.tryTakeSupply(state, person)) continue;
 
-    // 房门被封锁时，NPC 不能离开当前房间。
+    // 普通情况下锁门能暂时保护幸存者；但杀手已瞬移/进入同一房间时，
+    // 幸存者会立即解锁并夺门逃跑，避免被困在房间里只能等死。
     if (isLocked(state, person.room)) {
-      person.activity = '房门被封锁，无法离开';
-      continue;
+      if (state.playerRoom === person.room && person.alert >= 25 && person.movesThisTurn < REACT_MOVE_CAP) {
+        state.roomLocks[person.room] = 0;
+        person.alert = Math.max(person.alert, 80);
+        person.fear = clamp(person.fear + 12, 0, 100);
+        person.activity = '杀手闯入，慌忙打开房门逃跑';
+        host.log(state, `${person.name}发现杀手闯入被锁住的房间，立刻打开房门逃跑！`);
+      } else {
+        person.activity = '房门被封锁，暂时无法离开';
+        continue;
+      }
     }
 
     // 其余全部交给新决策：逃/躲/放板/报警/拆图腾/观察/日常。
