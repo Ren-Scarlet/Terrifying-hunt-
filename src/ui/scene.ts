@@ -483,6 +483,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     }
     // 窗洞：外墙上的细长缺口
     for (const room of ROOMS) {
+      if (room.id !== state.playerRoom) continue;
       const wins = WINDOWS[room.id];
       if (!wins) continue;
       const r = rectOf(room.id, view);
@@ -574,6 +575,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
   /** 灯具本体：画在地面上的一个亮点 + 金属罩 */
   function paintFixtures(c: Ctx): void {
     for (const room of ROOMS) {
+      if (room.id !== state.playerRoom) continue;
       const bulbs = BULBS[room.id];
       if (!bulbs) continue;
       const r = rectOf(room.id, view);
@@ -906,6 +908,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 每个房间的基础环境光：没有灯也要能读出地面材质
     for (const room of ROOMS) {
+      if (room.id !== state.playerRoom) continue;
       const r = rectOf(room.id, view);
       cutLight(d, r.x + r.w / 2, r.y + r.h / 2, Math.max(r.w, r.h) * 0.72, ROOM_AMBIENT[room.id]);
     }
@@ -960,8 +963,9 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     );
     if (lightning > 0) {
       for (const room of ROOMS) {
+        if (room.id !== state.playerRoom) continue;
         const wins = WINDOWS[room.id];
-        if (!wins?.length || !isRoomExplored(state, room.id)) continue;
+        if (!wins?.length) continue;
         const r = rectOf(room.id, view);
         for (const win of wins) {
           const horizontal = win.side === 'top' || win.side === 'bottom';
@@ -1080,15 +1084,9 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 警察所在房间：冷白手电
     const police = state.people.find((p) => p.role === 'police');
-    if (police) {
+    if (police && police.room === state.playerRoom) {
       const rr = rectOf(police.room, view);
       cutLight(d, rr.x + rr.w / 2, rr.y + rr.h / 2, Math.min(rr.w, rr.h) * 0.66, 0.55);
-    }
-
-    // 玩家房间：可进入的相邻房间微亮，读得出来往哪走
-    for (const nid of ROOM_MAP[state.playerRoom].neighbors) {
-      const nr = rectOf(nid, view);
-      cutLight(d, nr.x + nr.w / 2, nr.y + nr.h / 2, Math.max(nr.w, nr.h) * 0.4, 0.16);
     }
 
     /* —— 贴回画面 —— */
@@ -1097,9 +1095,9 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     /* —— 战争迷雾：没进过的房间只留一个轮廓，里面的家具和人不给看 —— */
     for (const room of ROOMS) {
-      if (isRoomExplored(state, room.id)) continue;
+      if (room.id === state.playerRoom) continue;
       const r = rectOf(room.id, view);
-      ctx.fillStyle = 'rgba(4,5,6,.88)';
+      ctx.fillStyle = 'rgba(2,3,5,.96)';
       ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.strokeStyle = 'rgba(126,120,108,.10)';
       ctx.lineWidth = 1;
@@ -1111,7 +1109,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 灯泡暖光
     for (const room of ROOMS) {
-      if (!isRoomExplored(state, room.id)) continue;
+      if (room.id !== state.playerRoom) continue;
       const bulbs = BULBS[room.id];
       if (!bulbs) continue;
       const r = rectOf(room.id, view);
@@ -1130,7 +1128,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 月光冷调 + 窗棂影
     for (const room of ROOMS) {
-      if (!isRoomExplored(state, room.id)) continue;
+      if (room.id !== state.playerRoom) continue;
       const wins = WINDOWS[room.id];
       if (!wins) continue;
       const r = rectOf(room.id, view);
