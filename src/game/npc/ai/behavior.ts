@@ -125,7 +125,9 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
     if (canFlee(ctx.chase)) return { kind: 'flee', reason: 'killer_same_room' };
     if (ctx.canHideHere && canDo('hide')) return { kind: 'hide', reason: 'killer_same_room' };
     if (ctx.canBarricadeHere && canDo('barricade')) return { kind: 'barricade', reason: 'killer_same_room' };
-    return { kind: 'flee', reason: 'cornered' };
+    // 没有体力、掩体或可放下的障碍时，截击就应该真的能截住他。
+    // 不再请求一个必定失败的逃跑动作，也不由执行器绕过体力强行移动。
+    return { kind: 'idle', reason: 'cornered' };
   }
 
   // 救援/治疗：任何警戒档都会做，救人优先于自己的事
