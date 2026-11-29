@@ -53,7 +53,7 @@ import {
 } from './game/engine';
 import { applyAlertEvent } from './game/npc/ai/model';
 import { localPointForPerson, survivorCanSeePlayer } from './game/world/perception';
-import { isRoomPointBlocked, isLocalMovementBlocked } from './game/world/roomGeometry';
+import { isLocalPointBlocked, isLocalMovementBlocked } from './game/world/roomGeometry';
 import { playerIsHidden } from './game/npc/ai/predicates';
 import { applyAchievements } from './game/achievements';
 import type { AchievementDef } from './game/achievements';
