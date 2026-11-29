@@ -1,9 +1,10 @@
 import { ROOM_MAP, ROOMS } from './rooms';
+import type { LayoutGround } from './layoutTemplates';
 import { random } from './random';
 import type { RoomId } from './types';
 import type { LayoutStyle } from './layoutTemplates';
 
-export type HuntingGroundId = 'midwich' | 'ormond' | 'badham' | 'asylum' | 'lampkin';
+export type HuntingGroundId = LayoutGround;
 
 export interface HuntingGround {
   id: HuntingGroundId;
