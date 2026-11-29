@@ -1693,7 +1693,7 @@ function caseExecutionTexts(): void {
   const victim = '梅格·托马斯';
   const normal = resolveExecutionText({ kind: 'normal', killer: '迈克尔·迈尔斯', victimId: 'meg_thomas', victimName: victim, room: 'hall' });
   check('处决文本：普通处决读取杀手专属标题与台词',
-    normal.title === '恶魔附身' && normal.line === '嘘……别动。' && normal.description.includes('迈尔斯'));
+    normal.title === '恶魔附身' && normal.line === '嘘……别动。' && normal.description.includes(victim));
   const special = resolveExecutionText({ kind: 'special', killer: '迈克尔·迈尔斯', victimId: 'meg_thomas', victimName: victim, siteId: 'fridge', siteName: '冰柜封存', room: 'kitchen' });
   check('处决文本：地点处决优先使用地形描述，并替换受害者名',
     special.description.includes(victim) && special.description.includes('冰柜') && special.title === '恶魔附身',
