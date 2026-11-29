@@ -235,6 +235,15 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
       return;
     }
 
+    // 已经开始逃跑的目标被玩家抢先截住：这次相遇是截击，不再自动逃离。
+    // 玩家可以趁这个窗口攻击；只有重新逃出并留下脚印才会继续追踪。
+    if (state.chaseCandidateId === person.id) {
+      person.alert = 100;
+      person.activity = '被你截住了，正慌忙寻找退路';
+      host.log(state, `${person.name} 被你抢先截住，暂时无路可逃！`);
+      return;
+    }
+
     // 伏击：屋里的人根本没发现你进来——不加警觉、不喊人，
     // 回合结束时也不会夺门而逃。这是「偷袭」这张牌买来的一个回合。
     if (ambush && threat !== 'spiritual') {
@@ -305,19 +314,6 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
           : '没有察觉到你的存在';
     if (person.alert >= 12) host.log(state, `${person.name} 察觉到异常，但还没有确认危险（警觉 ${person.alert}/100）。`);
   });
-
-  // 追击热度：你越死盯着同一个人，其他人越敢放手干活
-  const chased = here.find((p) => p.hp > 0 && p.role !== 'police');
-  if (chased) {
-    if (state.chaseTargetId === chased.id) state.chaseTurns += 1;
-    else {
-      state.chaseTargetId = chased.id;
-      state.chaseTurns = 1;
-    }
-  } else {
-    state.chaseTargetId = null;
-    state.chaseTurns = 0;
-  }
 
   // 障碍伏击：推门这一下会挨一下，幸存者借机行动
   if (!ambush && !state.possessed) {
