@@ -151,8 +151,11 @@ type AttackGhost = { roomId: string; element: HTMLElement; left: number; top: nu
 let pendingMapAttackTarget: string | null = null;
 let pendingHatchetTarget: string | null = null;
 let pendingMapAttackGhost: AttackGhost | null = null;
-let heldMoveKey: string | null = null;
-let heldMoveTimer = 0;
+const heldMoveKeys = new Set<string>();
+let heldMoveFrame = 0;
+let heldMoveLastAt = 0;
+let lastLocalVisionAt = 0;
+let lastStepSoundAt = 0;
 let pendingMapWalk = false;
 let localSpottedIds = new Set<string>();
 let lastSurvivorMotionAt = 0;
@@ -345,9 +348,10 @@ function playKillerAttackSound(state: GameState): void {
 }
 
 function clearHeldMovement(): void {
-  heldMoveKey = null;
-  if (heldMoveTimer) window.clearTimeout(heldMoveTimer);
-  heldMoveTimer = 0;
+  heldMoveKeys.clear();
+  if (heldMoveFrame) window.cancelAnimationFrame(heldMoveFrame);
+  heldMoveFrame = 0;
+  heldMoveLastAt = 0;
 }
 
 function nextRoomInDirection(key: string): RoomId | null {
@@ -447,42 +451,39 @@ function syncLocalVision(): void {
   });
 }
 
-function performHeldMovement(key: string): boolean {
-  if (!game || !inGame() || game.phase !== 'playing') return false;
-  if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting) return false;
-  if (game.hand.length > 6) return false;
-
-  const direction = key === 'w' ? { x: 0, y: -1 } : key === 's' ? { x: 0, y: 1 } : key === 'a' ? { x: -1, y: 0 } : { x: 1, y: 0 };
+function setLocalPlayerPosition(x: number, y: number, now: number): void {
+  if (!game) return;
   const position = game.playerLocalPosition ?? (game.playerLocalPosition = { x: 50, y: 50 });
-  game.playerFacing = direction;
-
-  const step = 4.2;
-  const nextX = position.x + direction.x * step;
-  const nextY = position.y + direction.y * step;
-  if (nextX >= 8 && nextX <= 92 && nextY >= 8 && nextY <= 92
-    && !isLocalMovementBlocked(game.playerRoom, position, { x: nextX, y: nextY })) {
-    position.x = nextX;
-    position.y = nextY;
-    // 在房间内移动不消耗 AP，但会打断擦刀状态与迈尔斯尾随。
-    game.attackReady = true;
-    if (game.killer === '迈克尔·迈尔斯') {
-      game.myersMovedThisTurn = true;
-      game.myersStalking = false;
-    }
-    const room = ROOM_MAP[game.playerRoom].rect;
-    const marker = app.querySelector<HTMLElement>('.player-marker');
-    if (marker) {
-      marker.style.left = `${room.left + room.width * position.x / 100}%`;
-      marker.style.top = `${room.top + room.height * position.y / 100}%`;
-      marker.style.setProperty('--vision-angle', `${(Math.atan2(direction.y, direction.x) * 180 / Math.PI + 90).toFixed(1)}deg`);
-    }
-    playStep();
-    syncImmersivePlayerPosition();
-    syncLocalVision();
-    return true;
+  position.x = x;
+  position.y = y;
+  game.attackReady = true;
+  if (game.killer === '迈克尔·迈尔斯') {
+    game.myersMovedThisTurn = true;
+    game.myersStalking = false;
   }
+  const room = ROOM_MAP[game.playerRoom].rect;
+  const marker = app.querySelector<HTMLElement>('.player-marker');
+  if (marker) {
+    marker.style.left = `${room.left + room.width * x / 100}%`;
+    marker.style.top = `${room.top + room.height * y / 100}%`;
+    const angle = Math.atan2(game.playerFacing.y, game.playerFacing.x) * 180 / Math.PI + 90;
+    marker.style.setProperty('--vision-angle', `${angle.toFixed(1)}deg`);
+  }
+  syncImmersivePlayerPosition();
+  scene?.update(game);
+  if (now - lastLocalVisionAt >= 90) {
+    lastLocalVisionAt = now;
+    syncLocalVision();
+  }
+  if (now - lastStepSoundAt >= 220) {
+    lastStepSoundAt = now;
+    playStep();
+  }
+}
 
-  // 只有走到房间边缘才尝试穿门；跨房间仍沿用正式移动规则与 AP 结算。
+function tryCrossRoomAtEdge(key: string, x: number, y: number): boolean {
+  if (!game) return false;
+  const position = game.playerLocalPosition ?? { x: 50, y: 50 };
   const nextRoom = nextRoomInDirection(key);
   if (!nextRoom) return false;
   const door = doorMarkerPosition(game.playerRoom, nextRoom);
@@ -492,12 +493,12 @@ function performHeldMovement(key: string): boolean {
     x: (door.left - currentRect.left) / currentRect.width * 100,
     y: (door.top - currentRect.top) / currentRect.height * 100,
   };
-  const directionMatchesDoor = (key === 'a' || key === 'd')
-    ? door.orientation === 'vertical'
-    : door.orientation === 'horizontal';
-  const atDoor = directionMatchesDoor && (door.orientation === 'vertical'
-    ? Math.abs(position.y - doorLocal.y) <= 14 && (key === 'a' ? position.x <= 16 : position.x >= 84)
-    : Math.abs(position.x - doorLocal.x) <= 14 && (key === 'w' ? position.y <= 16 : position.y >= 84));
+  const horizontalMove = key === 'a' || key === 'd';
+  const atDoor = horizontalMove
+    ? door.orientation === 'vertical' && Math.abs(position.y - doorLocal.y) <= 14
+      && (key === 'a' ? x <= 8.5 : x >= 91.5)
+    : door.orientation === 'horizontal' && Math.abs(position.x - doorLocal.x) <= 14
+      && (key === 'w' ? y <= 8.5 : y >= 91.5);
   if (!atDoor) return false;
   const previousRoom = game.playerRoom;
   if (!movePlayer(game, nextRoom)) return false;
@@ -517,18 +518,54 @@ function performHeldMovement(key: string): boolean {
   return true;
 }
 
-function scheduleHeldMovement(key: string): void {
-  if (heldMoveKey !== key) return;
-  heldMoveTimer = window.setTimeout(() => {
-    heldMoveTimer = 0;
-    if (heldMoveKey !== key) return;
-    if (!performHeldMovement(key)) {
+function movementFrame(now: number): void {
+  heldMoveFrame = 0;
+  if (!game || !inGame() || game.phase !== 'playing' || heldMoveKeys.size === 0) return;
+  if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting || game.hand.length > 6) {
+    clearHeldMovement();
+    return;
+  }
+  const dt = Math.min(0.05, Math.max(0, (now - (heldMoveLastAt || now)) / 1000));
+  heldMoveLastAt = now;
+  let dx = (heldMoveKeys.has('d') ? 1 : 0) - (heldMoveKeys.has('a') ? 1 : 0);
+  let dy = (heldMoveKeys.has('s') ? 1 : 0) - (heldMoveKeys.has('w') ? 1 : 0);
+  const length = Math.hypot(dx, dy);
+  if (length > 0) {
+    dx /= length;
+    dy /= length;
+    game.playerFacing = { x: dx, y: dy };
+    const position = game.playerLocalPosition ?? (game.playerLocalPosition = { x: 50, y: 50 });
+    const speed = 27;
+    const rawX = position.x + dx * speed * dt;
+    const rawY = position.y + dy * speed * dt;
+    const edgeKey = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'a' : 'd') : (dy < 0 ? 'w' : 's');
+    if ((rawX < 8 || rawX > 92 || rawY < 8 || rawY > 92)
+      && tryCrossRoomAtEdge(edgeKey, rawX, rawY)) {
       clearHeldMovement();
       return;
     }
-    // 一次按键对应一次跨门行动；按住时持续重复，每一步仍单独结算行动点与幸存者反应。
-    scheduleHeldMovement(key);
-  }, 90);
+    let nextX = Math.max(8, Math.min(92, rawX));
+    let nextY = Math.max(8, Math.min(92, rawY));
+    if (isLocalMovementBlocked(game.playerRoom, position, { x: nextX, y: nextY })) {
+      const xOnly = { x: nextX, y: position.y };
+      const yOnly = { x: position.x, y: nextY };
+      if (!isLocalMovementBlocked(game.playerRoom, position, xOnly)) nextY = position.y;
+      else if (!isLocalMovementBlocked(game.playerRoom, position, yOnly)) nextX = position.x;
+      else { nextX = position.x; nextY = position.y; }
+    }
+    if (Math.abs(nextX - position.x) + Math.abs(nextY - position.y) > 0.001) {
+      setLocalPlayerPosition(nextX, nextY, now);
+    } else {
+      scene?.update(game);
+    }
+  }
+  if (heldMoveKeys.size > 0) heldMoveFrame = window.requestAnimationFrame(movementFrame);
+}
+
+function startHeldMovement(): void {
+  if (heldMoveFrame || heldMoveKeys.size === 0) return;
+  heldMoveLastAt = 0;
+  heldMoveFrame = window.requestAnimationFrame(movementFrame);
 }
 
 function renderMarkupPreservingMap(html: string): void {
@@ -1908,6 +1945,37 @@ app.addEventListener('click', (event) => {
   spec.run({ target, action });
 });
 
+
+// 鼠标瞄准与测试版一致：光束始终朝向当前鼠标所在方向，不需要按住右键。
+app.addEventListener('pointermove', (event: PointerEvent) => {
+  if (!game || !inGame() || event.pointerType === 'touch') return;
+  if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting) return;
+  const viewport = (event.target as HTMLElement).closest<HTMLElement>('.map-viewport');
+  const room = (event.target as HTMLElement).closest<HTMLElement>('.room.current');
+  if (!viewport || !room) return;
+  const rect = room.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const targetX = (event.clientX - rect.left) / rect.width * 100;
+  const targetY = (event.clientY - rect.top) / rect.height * 100;
+  const origin = game.playerLocalPosition ?? { x: 50, y: 50 };
+  const dx = targetX - origin.x;
+  const dy = targetY - origin.y;
+  if (Math.hypot(dx, dy) < 1) return;
+  const length = Math.hypot(dx, dy);
+  game.playerFacing = { x: dx / length, y: dy / length };
+  const marker = app.querySelector<HTMLElement>('.player-marker');
+  if (marker) {
+    const angle = Math.atan2(dy, dx) * 180 / Math.PI + 90;
+    marker.style.setProperty('--vision-angle', `${angle.toFixed(1)}deg`);
+  }
+  scene?.update(game);
+  const now = performance.now();
+  if (now - lastLocalVisionAt >= 110) {
+    lastLocalVisionAt = now;
+    syncLocalVision();
+  }
+});
+
 // 触屏/鼠标点击当前房间空地即可走到该位置；不改变手机端既有布局。
 app.addEventListener('click', (event) => {
   if (!game || !inGame() || game.phase !== 'playing') return;
@@ -1927,23 +1995,7 @@ app.addEventListener('click', (event) => {
   const dy = next.y - current.y;
   const length = Math.hypot(dx, dy);
   if (length > 0.5) game.playerFacing = { x: dx / length, y: dy / length };
-  game.playerLocalPosition = next;
-  game.attackReady = true;
-  if (game.killer === '迈克尔·迈尔斯') {
-    game.myersMovedThisTurn = true;
-    game.myersStalking = false;
-  }
-  const mapRoom = ROOM_MAP[game.playerRoom].rect;
-  const marker = app.querySelector<HTMLElement>('.player-marker');
-  if (marker) {
-    marker.style.left = `${mapRoom.left + mapRoom.width * next.x / 100}%`;
-    marker.style.top = `${mapRoom.top + mapRoom.height * next.y / 100}%`;
-    const angle = Math.atan2(game.playerFacing.y, game.playerFacing.x) * 180 / Math.PI + 90;
-    marker.style.setProperty('--vision-angle', `${angle.toFixed(1)}deg`);
-  }
-  playStep();
-  syncImmersivePlayerPosition();
-  syncLocalVision();
+  setLocalPlayerPosition(next.x, next.y, performance.now());
 });
 
 /* 平衡调整：任何输入/下拉变化都直接写回运行中的数据（写回逻辑见 adminActions） */
@@ -2006,18 +2058,13 @@ window.addEventListener('keydown', (event) => {
   if (!['w', 'a', 's', 'd'].includes(key)) return;
   if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting) return;
   event.preventDefault();
-  if (heldMoveKey === key) return;
-  clearHeldMovement();
-  heldMoveKey = key;
-  if (!performHeldMovement(key)) {
-    clearHeldMovement();
-    return;
-  }
-  scheduleHeldMovement(key);
+  heldMoveKeys.add(key);
+  startHeldMovement();
 });
 
 window.addEventListener('keyup', (event) => {
-  if (event.key.toLowerCase() === heldMoveKey) clearHeldMovement();
+  heldMoveKeys.delete(event.key.toLowerCase());
+  if (heldMoveKeys.size === 0) clearHeldMovement();
 });
 window.addEventListener('blur', clearHeldMovement);
 // 窗口尺寸变化时底部动作条高度会变，杀手面板的位置跟着重新量一次。
