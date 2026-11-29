@@ -675,11 +675,7 @@ function syncScene(): void {
   }
   scene = mountFloorplanScene(host, game);
 
-  const here = game.playerRoom;
-  const policeNear = game.people.some(
-    (p) => p.role === 'police' && (p.room === here || ROOM_MAP[here].neighbors.includes(p.room)),
-  );
-  document.body.classList.toggle('danger', policeNear || game.wanted >= 7);
+  document.body.classList.toggle('danger', game.wanted >= 7);
 }
 
 function pulseFeedback(): void {
@@ -1104,8 +1100,6 @@ function leaveToMenu(): void {
 function blockedByGameMode(action: string): boolean {
   if (!game) return true;
   if (isQteActive()) return true;
-  // 被警察枪击压制：只能结束回合，不能做其他动作。
-  if (game.playerSkipTurn) return action !== 'end-turn';
   // 超过手牌上限时，必须先逐张选择弃牌；禁止用结束回合或其他动作绕过。
   if (game.hand.length > 6) return action !== 'discard';
   if (game.nurseBlinkTargeting) return !['blink-select', 'power'].includes(action);
