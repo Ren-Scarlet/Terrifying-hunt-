@@ -956,7 +956,6 @@ function startRogueFloor(run: RogueRun): void {
   playSfx('ready');
   window.setTimeout(() => playSfx('enterMap'), 190);
   window.setTimeout(() => playSfx('start'), 430);
-  chaseMusicUntil = 0;
   game = createGame(run.deck, generateMission(run.killer), run.killer, currentMenuMap().id, run.accessories);
   applyRogueFloor(game, run);
   showGame();
