@@ -12,6 +12,7 @@ import { blinkRangeOf, blinkWithinRange, hatchetDamageOf, hatchetMax, modifierVa
 import { roomName } from '../missions';
 import { ROOMS, ROOM_MAP } from '../rooms';
 import { myersStalkGain } from '../npc/awareness';
+import { playerIsHidden } from '../npc/ai/predicates';
 import type { GameState, Person, RoomId } from '../types';
 import { cabinetRoomsFor, npcPeople as npcs } from '../world/roomState';
 import type { NpcHost } from '../npc/ai/host';
@@ -328,11 +329,15 @@ export function usePower(host: NpcHost, state: GameState, powerId: string): bool
       const gain = Math.max(0, Math.round(baseGain * (1 + modifierValue(state, 'stalkGain') / 100)) + stalkBonus);
       totalGain += gain;
 
-      // 尾随本身不被削弱：本次照常结算收益；但幸存者会逐渐察觉被盯梢，
-      // 警觉升高后既会减少后续可获得的尾随值，也更容易主动逃离。
-      person.alert = Math.min(100, person.alert + 15);
-      person.activity = '感觉有人在远处持续盯着自己';
-      person.dialogue = randomOf(['我总觉得有人在看着我……', '那边是不是有个人影？', '不能一直待在这里，我得换个地方。']);
+      // 尾随收益始终正常结算；只有杀手可被察觉时，目标才会逐渐察觉被观察。
+      // 无法侦测状态下仍可积累尾随值，但不会因此增加警戒或生成察觉对白。
+      if (!playerIsHidden(state)) {
+        person.alert = Math.min(100, person.alert + 15);
+        person.activity = '感觉有人在远处持续盯着自己';
+        person.dialogue = randomOf(['我总觉得有人在看着我……', '那边是不是有个人影？', '不能一直待在这里，我得换个地方。']);
+      } else {
+        person.activity = '仍未察觉杀手的存在';
+      }
 
       names.push(`${person.name} +${gain}${isolated ? '（落单）' : ''}`);
     }
