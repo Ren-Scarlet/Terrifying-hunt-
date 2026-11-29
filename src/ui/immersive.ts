@@ -336,6 +336,17 @@ function setZoom(next: number, anchorX?: number, anchorY?: number): void {
   }
 }
 
+/** 连续移动时只更新玩家锚点与跟随镜头，不重测布局，也不重启动画。 */
+export function syncImmersivePlayerPosition(): void {
+  if (!root || !mapElement) return;
+  const marker = mapElement.querySelector<HTMLElement>('.player-marker');
+  if (!marker) return;
+  const point = readPlayerPoint(mapElement, marker);
+  playerX = point.x;
+  playerY = point.y;
+  updateCamera(false);
+}
+
 export function openIntelDrawer(): void {
   intelDrawerOpen = true;
   const drawer = root?.querySelector<HTMLDetailsElement>('.intel-drawer');
