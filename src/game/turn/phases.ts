@@ -1,5 +1,5 @@
 /**
- * 回合结束时的三个阶段：打电话兑现、翻篱笆逃生、目击者报警。
+ * 回合结束时的三个阶段：打电话兑现、通过出口逃生、目击者报警。
  *
  * 与 npc/ai/turn.ts 的分工：那边是"每个幸存者做什么"，
  * 这里是"这回合结束时世界怎么结算"。只通过 NpcHost 调引擎写服务。
@@ -26,7 +26,7 @@ export function callPhase(host: NpcHost, state: GameState): void {
 /**
  * 已经在逃生点的人真的跑掉了吗
  *
- * 只要人站在逃生点、并且确实在慌（警觉够高或已经开始翻篱笆），就当他开始翻篱笆。
+ * 只要人站在逃生点、并且确实在慌（警觉够高或已经开始通过出口），就当他开始通过出口。
  */
 export function escapePhase(host: NpcHost, state: GameState): void {
   if (state.escapeRooms.length !== 2) return;
@@ -43,7 +43,7 @@ export function escapePhase(host: NpcHost, state: GameState): void {
       person.escapeProgress = 0;
       continue;
     }
-    // 站到后院就等于决定要走了，后面决策别再把他劝回去
+    // 站到出口区域就等于决定要走了，后面决策别再把他劝回去
     if (state.exitBlockedTurns > 0) {
       person.activity = '逃生点被封锁，暂时无法离开';
       host.log(state, `${person.name} 抵达逃生点，但出口被封锁了。`);

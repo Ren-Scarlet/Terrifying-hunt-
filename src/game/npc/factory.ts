@@ -40,7 +40,7 @@ function makePerson(
     escapeProgress: 0,
     callTurns: 0,
     hidden: false,
-    armed: false,
+    armed: true,
     item: null,
     itemUses: 0,
     curse: 0,
@@ -64,7 +64,7 @@ export function createPeople(mission: Mission): Person[] {
   const rest = shuffle(SURVIVORS.filter((s) => !featured.some((f) => f.id === s.id)));
   const cast = [...featured, ...rest];
 
-  // 出生点：离大厅至少 2 步，避开障碍房间与后院，别让人一开局就和玩家脸贴脸。
+  // 幸存者出生点：离大厅至少 2 步，避开障碍房间与出口，别让人一开局就和玩家脸贴脸。
   const spawnPool = ROOMS.map((r) => r.id).filter(
     (id) =>
       !OBSTACLE_ROOMS.includes(id) &&

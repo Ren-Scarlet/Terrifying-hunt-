@@ -10,7 +10,7 @@ import { OBSTACLE_ROOMS } from '../../rooms';
 import { hasEffect } from '../../accessoryEffects';
 import type { GameState, Person, RoomId } from '../../types';
 
-/** 站在后院的人至少要有这么高的警觉，才会想到翻篱笆（否则只是路过） */
+/** 站在出口区域的人至少要有这么高的警觉，才会真正离开建筑。 */
 export const ESCAPE_ALERT_MIN = 35;
 
 /**
@@ -79,7 +79,7 @@ export function isQuietMove(state: GameState, person: Person): boolean {
   return seed < 45;
 }
 
-/** 站在逃生点、且已经决定了要走的人，才会真的翻篱笆 */
+/** 站在出口区域、且已经决定离开的人，才会真正逃出建筑。 */
 export function wantsToLeave(state: GameState, person: Person): boolean {
   if (!state.escapeRooms.length || !state.escapeRooms.includes(person.room)) return false;
   return person.alert >= ESCAPE_ALERT_MIN || person.escapeProgress > 0;
