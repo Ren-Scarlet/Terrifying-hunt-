@@ -5,7 +5,7 @@ import type { RoomId } from './types';
  * 布局算法本身不需要增加新的 if/else 或修改生成逻辑。
  */
 export type LayoutStyle = 'tall' | 'resort' | 'branching' | 'compact' | 'street';
-export type LayoutGround = 'midwich' | 'ormond' | 'badham' | 'asylum' | 'lampkin';
+export type LayoutGround = keyof typeof LAYOUT_TEMPLATES;
 
 export interface LayoutRegion {
   left: number;
@@ -23,7 +23,7 @@ export interface LayoutTemplate {
   extraDoorCount: number;
 }
 
-export const LAYOUT_TEMPLATES: Record<LayoutGround, LayoutTemplate> = {
+export const LAYOUT_TEMPLATES = {
   midwich: {
     style: 'tall', dimensions: [13, 18], extraDoorCount: 2,
     footprint: [
@@ -90,4 +90,4 @@ export const LAYOUT_TEMPLATES: Record<LayoutGround, LayoutTemplate> = {
     roomOrder: ['attic','nursery','bedroom','guestroom','bathroom','balcony','foyer','hall','corridor','study','library','dining','kitchen','conservatory','exit','workshop','storage','laundry','stairwell','basement','wine','chapel','garage'],
     preferredLinks: [['hall','foyer'],['hall','corridor'],['corridor','bedroom'],['corridor','nursery'],['corridor','guestroom'],['bedroom','bathroom'],['kitchen','dining'],['dining','hall'],['stairwell','basement'],['basement','workshop'],['workshop','storage'],['laundry','basement'],['conservatory','balcony']],
   },
-};
+} satisfies Record<string, LayoutTemplate>;
