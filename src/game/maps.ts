@@ -1,6 +1,7 @@
 import { ROOM_MAP, ROOMS } from './rooms';
 import { random } from './random';
 import type { RoomId } from './types';
+import type { LayoutStyle } from './layoutTemplates';
 
 export type HuntingGroundId = 'midwich' | 'ormond' | 'badham' | 'asylum' | 'lampkin';
 
@@ -8,7 +9,7 @@ export interface HuntingGround {
   id: HuntingGroundId;
   name: string;
   file: string;
-  layoutStyle: 'tall' | 'resort' | 'branching' | 'compact' | 'street';
+  layoutStyle: LayoutStyle;
   description: string;
   ruleName: string;
   ruleDescription: string;
