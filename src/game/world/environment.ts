@@ -26,12 +26,12 @@ export function triggerEnvironmentalEvent(host: NpcHost, state: GameState): void
     if (event === 'whiteout') {
       state.alarm = Math.max(0, state.alarm - 6);
       host.syncWanted(state);
-      const room = 'garden' as RoomId;
+      const room = 'balcony' as RoomId;
       state.disturbances.push({ room, turn: state.turn, clock: state.trailClock, label: '暴风雪呼啸' });
       if (state.disturbances.length > 24) state.disturbances.splice(0, state.disturbances.length - 24);
       host.log(state, '【环境事件】奥蒙德 · 白色风墙】暴风雪撞上木屋，窗外一片白茫。风声吞掉了远处的动静，暴露度 -6。');
     } else {
-      const room = randomOf(['balcony', 'garden'] as RoomId[]);
+      const room = randomOf(['balcony', 'foyer'] as RoomId[]);
       const affected = npcs(state).filter((person) => person.hp > 0 && !person.hidden && roomDistance(person.room, room) <= 1);
       affected.forEach((person) => {
         person.alert = clamp(person.alert + 14, 0, 100);
@@ -81,7 +81,7 @@ export function triggerEnvironmentalEvent(host: NpcHost, state: GameState): void
         host.log(state, '【环境事件】兰普金巷 · 街灯熄灭】街灯闪了几下又恢复，窗外仿佛有个人影一闪而过。');
       }
     } else {
-      const room = 'garage' as RoomId;
+      const room = 'foyer' as RoomId;
       state.noiseRoom = room;
       state.disturbances.push({ room, turn: state.turn, clock: state.trailClock, label: '汽车警报' });
       if (state.disturbances.length > 24) state.disturbances.splice(0, state.disturbances.length - 24);

@@ -50,7 +50,6 @@ import {
   ENTRY_ROOM,
   EXIT_ROOM,
   OBSTACLE_ROOMS,
-  POLICE_START,
   ROOM_MAP,
   ROOMS,
   TOTEM_ROOMS,
@@ -408,23 +407,12 @@ function activateEmergency(state: GameState): void {
     person.activity = '警报全面爆发，正在逃离猎场';
   }
   if (!supernatural) {
-    const police = state.people.find((p) => p.role === 'police');
+    const police = state.people.find((person) => person.role === 'police');
     if (police) {
-      for (let i = 0; i < 3; i += 1) {
-        state.people.push({
-          ...police,
-          id: `emergency-police-${i + 1}`,
-          name: ['增援警员 A', '增援警员 B', '增援警员 C'][i],
-          room: POLICE_START,
-          hp: 4,
-          alert: 100,
-          fear: 0,
-          escapeProgress: 0,
-          movesThisTurn: 0,
-        });
-      }
+      police.alert = 100;
+      police.activity = '警报全面爆发，举枪警戒';
     }
-    log(state, '【警报满值】警笛声撕开夜色！多支警队冲入猎场，所有人开始逃亡，警察将主动追捕你！');
+    log(state, '【警报满值】警笛声撕开夜色！幸存者开始逃亡，场内持枪警察进入高度警戒。');
   } else {
     state.people = state.people.filter((p) => p.role !== 'police');
     log(state, '【灵异警报满值】猎场中的人终于意识到自己面对的不是人类。所有幸存者开始不顾一切地逃亡！');
