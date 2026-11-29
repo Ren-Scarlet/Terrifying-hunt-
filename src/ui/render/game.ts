@@ -1,4 +1,5 @@
 import { CARD_MAP } from '../../game/cards';
+import { personLocalPoint } from '../../game/world/perception';
 import { ALERT_LABEL, FEAR_LABEL, alertBand, fearBand } from '../../game/npc/ai/model';
 import { characterImage, POWER_RARITY_BG, uiIcon } from '../../game/assetMap';
 import {
@@ -518,11 +519,7 @@ function roomActionsHtml(state: GameState, roomId: RoomId): string {
 
 /** 房间内的人物站位：按房间与人物 id 稳定散开，避开顶部特性区和底部动作区。 */
 function personSlot(roomId: RoomId, personId: string, index: number): { x: number; y: number } {
-  let hash = 0;
-  for (const ch of roomId + personId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  const x = 42 + (hash % 18) + (index % 3) * 3;
-  const y = 52 + ((hash >> 9) % 13) + Math.floor(index / 3) * 4;
-  return { x: Math.min(61, x), y: Math.min(66, y) };
+  return personLocalPoint(roomId, personId, index);
 }
 
 /**
