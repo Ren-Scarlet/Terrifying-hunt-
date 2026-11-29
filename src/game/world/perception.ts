@@ -1,6 +1,6 @@
 import { KILLER_MAP } from '../killers';
 import { modifierValue } from '../modifiers';
-import { isLocalSegmentBlocked } from './roomGeometry';
+import { hasLocalLineOfSight } from './obstacles';
 /**
  * 房间内部感知模型。
  * 玩家、幸存者、家具统一使用房间内 0–100 百分比坐标。
@@ -42,7 +42,7 @@ export function playerCanSeePerson(state: GameState, person: Person): boolean {
   const player = state.playerLocalPosition ?? { x: 50, y: 50 };
   const target = localPointForPerson(state, person);
   return withinCone(player, target, state.playerFacing ?? { x: 1, y: 0 }, 78, 55)
-    && !isLocalSegmentBlocked(person.room, player, target);
+    && hasLocalLineOfSight(person.room, player, target);
 }
 
 /** 幸存者是否能看见同屋的屠夫；警觉者会在 NPC 回合主动转向玩家。 */
@@ -57,7 +57,7 @@ export function survivorCanSeePlayer(state: GameState, person: Person): boolean 
   const angle = (hash % 360) * Math.PI / 180;
   const facing = state.survivorFacing?.[person.id] ?? { x: Math.cos(angle), y: Math.sin(angle) };
   return withinCone(origin, player, facing, 78, 52)
-    && !isLocalSegmentBlocked(person.room, origin, player);
+    && hasLocalLineOfSight(person.room, origin, player);
 }
 
 /** 供 UI 与 AI 共用，避免人物图标位置和视野判定各算各的。 */
