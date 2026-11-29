@@ -114,8 +114,6 @@ export function createGame(
     accessories,
     modifiers,
     killerRuntime: { killUsed: false, moveUsed: false, attackUsed: false, witnessUsed: false },
-    // 逮捕阈值已废弃（警戒与逮捕合并），保留字段只为兼容旧存档
-    arrestThreshold: 5,
     turn: 1,
     // 走路 / 砍人 / 打牌 / 搜索共用这一个池子，原来「能量 + 步数」两套资源合并
     energy: startingEnergy,
