@@ -1,4 +1,5 @@
 import { createSeededRandom, random, randomOf, shuffle } from './random';
+import { BLOOD } from './bloodpoints';
 import { CARD_MAP } from './cards';
 import { KILLER_MAP } from './killers';
 import { ACCESSORY_MAP, sanitizeAccessoryLoadout } from './accessories';
@@ -290,7 +291,7 @@ export function createGame(
   log(state, `猎场：${ground.name} · ${ground.ruleName}：${ground.ruleDescription}`);
   log(state, `契约已接取：${activeMission.title}`);
   if (lockedHomes.length) log(state, `有 ${lockedHomes.length} 间住屋从内部上锁。封锁房门会阻挡通行与视线；切断对应区域电力可使电子门锁失效，或在门外强行破门。`);
-  if (sacrifice) log(state, `血祭品已标记：${sacrifice.name}。此标记本身没有额外效果。`);
+  if (sacrifice) log(state, `血祭品已标记：${sacrifice.name}。献祭击杀可额外获得 ${BLOOD.sacrificeKill} 血点。`);
   log(state, `你以「${killerId}」的身份行动。每回合 ${startingEnergy} 点行动点：走路、挥刀、出牌、搜索柜子都从这里扣。`);
   const summary = modifierSummary(state);
   if (summary.length) log(state, `配件生效：${summary.join(' · ')}。`);
