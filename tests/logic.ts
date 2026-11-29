@@ -163,7 +163,8 @@ check('房间碰撞：贴着家具边缘平行移动不会被误判为阻挡', (
   for (const room of ROOMS) {
     const rect = ROOM_MAP[room.id].rect;
     const props = PROPS[room.id] ?? [];
-    const prop = props.find((item) => item.rot === undefined || Math.abs(item.rot % 180) < 0.001);
+    const solidKinds = new Set(['bed', 'wardrobe', 'desk', 'chair', 'shelf', 'counter', 'fridge', 'stove', 'table', 'fireplace', 'stairs', 'car', 'boiler', 'pipes', 'crate', 'tree', 'bush', 'fence', 'tires', 'bench', 'plant', 'sheet']);
+    const prop = props.find((item) => solidKinds.has(item.k) && (item.rot === undefined || Math.abs(item.rot % 180) < 0.001));
     if (!prop) continue;
     const radiusX = 2.8 * Math.min(rect.width, rect.height) / rect.width;
     const edgeX = prop.x * 100 - prop.w * 50 - radiusX;
