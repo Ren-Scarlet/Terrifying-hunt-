@@ -664,7 +664,7 @@ export interface GameState {
   itemBoxes: ItemBox[];
   /** 留下尸体的房间：幸存者进入后会看见 */
   corpseRooms: RoomId[];
-  /** 每具已确认死亡的幸存者尸体头像；与尸体房间分开保存，供地图展示黑白头像。 */
+  /** 每具已确认死亡的幸存者标记；地图与幸存者列表使用角色姓名和死亡图标。 */
   corpseMarkers: Array<{ room: RoomId; personId: string; name: string }>;
   /** 本回合已经触发过“第一次使用能力免费”的配件效果 */
   freePowerTurn: number;
