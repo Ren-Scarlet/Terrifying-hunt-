@@ -172,12 +172,10 @@ function showLatestExecutionScene(): void {
   if (event.seq <= lastShownExecutionSeq) return;
   lastShownExecutionSeq = event.seq;
   const room = app.querySelector<HTMLElement>('.room[data-room="' + event.room + '"]');
-  if (!room) return;
   const spot = event.victimId ? personRoomPercent(event.victimId) : null;
-  room.querySelector('.execution-scene-overlay')?.remove();
+  // 地图重绘、切换视图或目标房间暂时未挂载时，文案也必须显示，不能静默 return。
   const overlay = document.createElement('div');
   overlay.className = 'execution-scene-overlay execution-style-' + event.motion;
-  // 血光跟着目标头像的位置走，而不是永远在房间正中（作者反馈动画和头像对不上）
   overlay.style.setProperty('--exec-x', `${(spot?.x ?? 50).toFixed(1)}%`);
   overlay.style.setProperty('--exec-y', `${(spot?.y ?? 54).toFixed(1)}%`);
   overlay.setAttribute('aria-hidden', 'true');
@@ -199,7 +197,13 @@ function showLatestExecutionScene(): void {
   // 2026-11-28：删掉原来的“倒下人影”占位（CSS 画的口袋形状，像一颗导弹），
   // 只保留血光闪白 + 文案，避免角色脚下突然冒出一个图标。
   overlay.append(flash);
-  room.appendChild(overlay);
+  if (room) {
+    room.querySelector('.execution-scene-overlay')?.remove();
+    room.appendChild(overlay);
+  } else {
+    overlay.classList.add('execution-scene-overlay-detached');
+    app.appendChild(overlay);
+  }
   // 桌面端：处决文案做成画面底部字幕，留在房间里会被房名、描述和头像压住（图3）。
   // 手机端仍是紧凑卡片，直接跟随房间，避免与手机 HUD 叠在一起。
   if (app.classList.contains('mobile-game-active')) {
