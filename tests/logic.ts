@@ -1728,7 +1728,7 @@ function caseExecutionTexts(): void {
     normal.title === '恶魔附身' && normal.line === '嘘……别动。' && normal.description.includes(victim));
   const special = resolveExecutionText({ kind: 'special', killer: '迈克尔·迈尔斯', victimId: 'meg_thomas', victimName: victim, siteId: 'fridge', siteName: '冰柜封存', room: 'kitchen' });
   check('处决文本：地点处决优先使用地形描述，并替换受害者名',
-    special.description.includes(victim) && special.description.includes('冰柜') && special.title === '恶魔附身',
+    special.description.includes(victim) && special.description.includes('冰柜') && special.title.includes('冰柜封存'),
     `title=${special.title} desc=${special.description.slice(0, 20)}`);
   const newSite = resolveExecutionText({ kind: 'special', killer: '护士', victimId: 'meg_thomas', victimName: victim, siteId: 'kitchen_fryer', siteName: '沸腾油锅', room: 'kitchen' });
   check('处决文本：新增地点处决能按 site id 精确命中并替换幸存者姓名',
