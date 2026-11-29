@@ -32,10 +32,27 @@ function solidRect(room: RoomId, prop: (typeof PROPS)[RoomId][number], padding =
   };
 }
 
+function insideDepth(point: LocalPoint, rect: { left: number; top: number; right: number; bottom: number }): number {
+  if (point.x < rect.left || point.x > rect.right || point.y < rect.top || point.y > rect.bottom) return -1;
+  return Math.min(point.x - rect.left, rect.right - point.x, point.y - rect.top, rect.bottom - point.y);
+}
+
+export function isLocalMovementBlocked(room: RoomId, from: LocalPoint, to: LocalPoint, radius = 2.8): boolean {
+  return (PROPS[room] ?? []).some((prop) => {
+    const rect = solidRect(room, prop, radius);
+    if (!rect) return false;
+    const startDepth = insideDepth(from, rect);
+    const endDepth = insideDepth(to, rect);
+    // 如果旧存档/出生点刚好落在家具内，允许玩家逐步离开，但不允许继续深入。
+    if (startDepth >= 0) return endDepth > startDepth + 0.01;
+    return segmentHitsRect(from, to, rect);
+  });
+}
+
 export function isLocalPointBlocked(room: RoomId, point: LocalPoint, radius = 2.8): boolean {
   return (PROPS[room] ?? []).some((prop) => {
     const rect = solidRect(room, prop, radius);
-    return !!rect && point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
+    return !!rect && insideDepth(point, rect) >= 0;
   });
 }
 
