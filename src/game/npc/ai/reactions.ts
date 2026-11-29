@@ -32,7 +32,7 @@ export function sameRoomKillerReact(host: NpcHost, state: GameState, armed: bool
   if (!armed || playerIsHidden(state)) return;
   for (const person of npcs(state)) {
     if (state.result) break;
-    if (person.hp <= 0 || person.role === 'police' || person.room !== state.playerRoom) continue;
+    if (person.hp <= 0 || person.hidden || person.role === 'police' || person.room !== state.playerRoom) continue;
     const seesKiller = survivorCanSeePlayer(state, person);
     const darkRoom = !isRoomLit(state, person.room);
     if (seesKiller && !darkRoom) {
@@ -189,6 +189,7 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
   }
 
   here.forEach((person) => {
+    if (person.hidden) return;
     const threat = SURVIVOR_MAP[person.id]?.threat;
 
     // 刚被追上来的人：他已经在你面前了，这一下跑不掉
