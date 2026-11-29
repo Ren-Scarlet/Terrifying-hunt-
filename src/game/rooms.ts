@@ -299,9 +299,44 @@ export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 
     room.neighbors = [];
   });
 
-  const regions: Region[] = [
-    { left: 0, top: 0, width: GRID_COLS, height: GRID_ROWS },
-  ];
+  // 每个场地先生成独立的建筑轮廓，再在轮廓内部切分房间。
+  // 这些矩形是相互不重叠的建筑翼区；它们共同构成带凹口的整体平面，
+  // 不再把整个画布铺满，也不会产生脱离建筑的孤立房间。
+  const footprintByStyle: Record<LayoutStyle, Region[]> = {
+    tall: [
+      { left: 3, top: 0, width: 7, height: 5 },
+      { left: 0, top: 5, width: 5, height: 6 },
+      { left: 5, top: 5, width: 6, height: 8 },
+      { left: 11, top: 5, width: 2, height: 6 },
+      { left: 2, top: 11, width: 5, height: 7 },
+      { left: 7, top: 13, width: 6, height: 5 },
+    ],
+    wide: [
+      { left: 4, top: 0, width: 12, height: 3 },
+      { left: 0, top: 3, width: 7, height: 4 },
+      { left: 7, top: 3, width: 8, height: 5 },
+      { left: 15, top: 3, width: 5, height: 4 },
+      { left: 2, top: 7, width: 7, height: 4 },
+      { left: 9, top: 8, width: 9, height: 3 },
+    ],
+    branching: [
+      { left: 4, top: 0, width: 9, height: 4 },
+      { left: 0, top: 4, width: 8, height: 6 },
+      { left: 8, top: 4, width: 6, height: 7 },
+      { left: 14, top: 4, width: 3, height: 5 },
+      { left: 1, top: 10, width: 7, height: 5 },
+      { left: 8, top: 11, width: 9, height: 4 },
+    ],
+    compact: [
+      { left: 3, top: 0, width: 8, height: 3 },
+      { left: 0, top: 3, width: 6, height: 5 },
+      { left: 6, top: 3, width: 6, height: 6 },
+      { left: 12, top: 3, width: 2, height: 5 },
+      { left: 1, top: 8, width: 5, height: 5 },
+      { left: 6, top: 9, width: 8, height: 4 },
+    ],
+  };
+  const regions: Region[] = footprintByStyle[style].map((region) => ({ ...region }));
 
   // 反复切分面积最大的几个候选区域，避免所有房间都长成相同大小。
   while (regions.length < ROOMS.length) {
