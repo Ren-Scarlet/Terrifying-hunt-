@@ -53,8 +53,8 @@ import {
 } from './game/engine';
 import { applyAlertEvent } from './game/npc/ai/model';
 import { localPointForPerson, survivorCanSeePlayer } from './game/world/perception';
-import { isRoomPointBlocked } from './game/world/roomGeometry';
-import { isLocalMovementBlocked } from './game/world/obstacles';
+import { isLocalPointBlocked, isLocalMovementBlocked } from './game/world/obstacles';
+import { isLocalPointBlocked, isLocalMovementBlocked } from './game/world/obstacles';
 import { playerIsHidden } from './game/npc/ai/predicates';
 import { applyAchievements } from './game/achievements';
 import type { AchievementDef } from './game/achievements';
@@ -425,7 +425,7 @@ function syncLocalVision(): void {
       const next = candidates.map((dir) => {
         const size = Math.hypot(dir.x, dir.y) || 1;
         return { x: Math.max(8, Math.min(92, current.x + dir.x / size * step)), y: Math.max(8, Math.min(92, current.y + dir.y / size * step)), dir };
-      }).find((point) => !isRoomPointBlocked(person.room, { x: point.x / 100, y: point.y / 100 }, 0.012));
+      }).find((point) => !isLocalPointBlocked(person.room, { x: point.x, y: point.y }, 1.2));
       if (next) {
         game.survivorLocalPositions![person.id] = { x: next.x, y: next.y };
         game.survivorFacing![person.id] = { x: next.dir.x, y: next.dir.y };
