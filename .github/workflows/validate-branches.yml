@@ -1,5 +1,5 @@
 name: Validate game build
-# Run the same TypeScript and Vite build on feature branches before merge.
+# Run gameplay regressions, TypeScript, and Vite build on feature branches before merge.
 
 on:
   push:
