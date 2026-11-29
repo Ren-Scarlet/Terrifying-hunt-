@@ -54,6 +54,7 @@ import {
 import { applyAlertEvent } from './game/npc/ai/model';
 import { localPointForPerson, survivorCanSeePlayer } from './game/world/perception';
 import { isRoomPointBlocked, isLocalPointBlocked, isLocalMovementBlocked, isLocalSegmentBlocked, findNearestWalkablePoint } from './game/world/roomGeometry';
+import { advanceSurvivorWorldMovement } from './game/npc/ai/worldWander';
 import { playerIsHidden } from './game/npc/ai/predicates';
 import { applyAchievements } from './game/achievements';
 import type { AchievementDef } from './game/achievements';
@@ -158,9 +159,7 @@ let lastLocalVisionAt = 0;
 let lastStepSoundAt = 0;
 let pendingMapWalk = false;
 let localSpottedIds = new Set<string>();
-let lastSurvivorMotionAt = 0;
 let lastMouseAttackAt = 0;
-const survivorWanderTargets = new Map<string, { x: number; y: number }>();
 type SurvivorRenderLocation = { room: RoomId; point: { x: number; y: number } };
 const lastRenderedSurvivorLocations = new Map<string, SurvivorRenderLocation>();
 let lastRenderedSurvivorGame: GameState | null = null;
@@ -416,66 +415,8 @@ function syncLocalVision(): void {
     if (game.log.length > 80) game.log.length = 80;
   }
 
-  // 日常幸存者也会在房间内持续走动；警戒升高后才切换为主动逃离。
-  // 位置采用连续坐标，目标点避开家具，UI 用 CSS 过渡呈现步行而非瞬移。
-  const now = Date.now();
-  if (now - lastSurvivorMotionAt > 420) {
-    lastSurvivorMotionAt = now;
-    for (const person of localPeople) {
-      if (person.blockedTurns > 0 || person.hp <= 0) continue;
-      const current = game.survivorLocalPositions?.[person.id] ?? localPointForPerson(game, person);
-      if (person.alert >= 40) {
-        const dx = current.x - (game.playerLocalPosition?.x ?? 50);
-        const dy = current.y - (game.playerLocalPosition?.y ?? 50);
-        const length = Math.hypot(dx, dy) || 1;
-        const away = { x: dx / length, y: dy / length };
-        const side = { x: -away.y, y: away.x };
-        const candidates = [away, { x: away.x + side.x * 0.8, y: away.y + side.y * 0.8 }, { x: away.x - side.x * 0.8, y: away.y - side.y * 0.8 }];
-        const step = person.alert >= 75 ? 3.4 : 2.2;
-        const next = candidates.map((dir) => {
-          const size = Math.hypot(dir.x, dir.y) || 1;
-          return { x: Math.max(8, Math.min(92, current.x + dir.x / size * step)), y: Math.max(8, Math.min(92, current.y + dir.y / size * step)), dir };
-        }).find((point) => !isLocalPointBlocked(person.room, { x: point.x, y: point.y }, 1.2));
-        if (next) {
-          game.survivorLocalPositions![person.id] = { x: next.x, y: next.y };
-          game.survivorFacing![person.id] = { x: next.dir.x, y: next.dir.y };
-          person.activity = '在房间内躲避并拉开距离';
-        }
-        survivorWanderTargets.delete(person.id);
-        continue;
-      }
-
-      let destination = survivorWanderTargets.get(person.id);
-      if (!destination || Math.hypot(destination.x - current.x, destination.y - current.y) < 1.5) {
-        destination = undefined;
-        // 每次到达目的地后选一个新的短距离日常路线，优先沿着可走区域。
-        for (let attempt = 0; attempt < 10 && !destination; attempt++) {
-          const angle = Math.random() * Math.PI * 2;
-          const distance = 5 + Math.random() * 9;
-          const candidate = {
-            x: Math.max(10, Math.min(90, current.x + Math.cos(angle) * distance)),
-            y: Math.max(10, Math.min(90, current.y + Math.sin(angle) * distance)),
-          };
-          if (!isLocalPointBlocked(person.room, candidate, 1.3)) destination = candidate;
-        }
-        if (destination) survivorWanderTargets.set(person.id, destination);
-      }
-      if (!destination) continue;
-      const dx = destination.x - current.x;
-      const dy = destination.y - current.y;
-      const distance = Math.hypot(dx, dy);
-      const step = Math.min(distance, 0.95);
-      if (distance > 0.1) {
-        const next = { x: current.x + dx / distance * step, y: current.y + dy / distance * step };
-        if (!isLocalPointBlocked(person.room, next, 1.3)) {
-          game.survivorLocalPositions![person.id] = next;
-          game.survivorFacing![person.id] = { x: dx / distance, y: dy / distance };
-        } else {
-          survivorWanderTargets.delete(person.id);
-        }
-      }
-    }
-  }
+  // 全地图 NPC 自主活动：低警戒时跨房间日常漫游，高警戒时沿门洞逃离。
+  const crossedRooms = advanceSurvivorWorldMovement(game, now);
 
   // 同屋人物图标严格服从玩家视野锥；被遮挡/转到身后时不会继续显示。
   app.querySelectorAll<HTMLElement>('.room.current .map-person-wrap').forEach((wrap) => {
@@ -489,6 +430,8 @@ function syncLocalVision(): void {
     }
     chip.hidden = !person || !isPersonVisible(game!, person);
   });
+  // NPC 到达门洞并换房后重绘一次，让已有的门洞过场动画接管，而不是瞬移。
+  if (crossedRooms) render();
 }
 
 // 日常漫游只在房间内部连续移动。跨房间移动必须有门口路径动画，
