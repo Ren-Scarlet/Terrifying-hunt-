@@ -75,3 +75,9 @@ export function hasLocalLineOfSight(room: RoomId, from: LocalPoint, to: LocalPoi
 export function isLocalSegmentBlocked(room: RoomId, from: LocalPoint, to: LocalPoint): boolean {
   return !hasLocalLineOfSight(room, from, to);
 }
+
+/** 兼容早期调用：坐标为 0–1 时自动换算，0–100 时直接使用。 */
+export function isRoomPointBlocked(room: RoomId, point: LocalPoint, radius = 0.018): boolean {
+  const normalized = point.x <= 1 && point.y <= 1;
+  return isLocalPointBlocked(room, normalized ? { x: point.x * 100, y: point.y * 100 } : point, normalized ? radius * 100 : radius);
+}
