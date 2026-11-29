@@ -11,7 +11,7 @@ import { ROOM_MAP } from '../../rooms';
 import type { GameState, Person } from '../../types';
 import { nextStepToward } from '../../world/pathfinding';
 import { phoneWorks } from '../../world/phones';
-import { cabinetRoomsFor, isRoomLit, peopleInRoom } from '../../world/roomState';
+import { cabinetRoomsFor, isLocked, isRoomLit, peopleInRoom } from '../../world/roomState';
 import { decide, type ActionKind, type DecisionContext } from './behavior';
 import { type ChaseState, afterFlee, canFlee, createChaseState, tickChase } from './chase';
 import { CHASE } from './chase';
@@ -62,11 +62,20 @@ function buildContext(state: GameState, person: Person): DecisionContext {
 /** 日常移动：大部分时间只是原地做自己的事，偶尔走一间；别自己走进玩家怀里 */
 function dailyMove(state: GameState, person: Person): boolean {
   if (random() < 0.18) {
+    const currentDistance = roomDistance(person.room, state.playerRoom);
+    // 日常游走也要遵守门锁/封门，并且不能随机走回屠夫附近造成来回折返。
     const options = ROOM_MAP[person.room].neighbors.filter((room) =>
-      room !== state.playerRoom && !state.barricades.includes(room));
+      room !== state.playerRoom &&
+      !isLocked(state, room) &&
+      !state.barricades.includes(room) &&
+      !state.escapeRooms.includes(room) &&
+      roomDistance(room, state.playerRoom) > currentDistance,
+    );
     if (options.length) {
-      person.room = randomOf(options);
-      person.activity = randomOf(ACTIVITIES);
+      const safestDistance = Math.max(...options.map((room) => roomDistance(room, state.playerRoom)));
+      const safest = options.filter((room) => roomDistance(room, state.playerRoom) === safestDistance);
+      person.room = randomOf(safest);
+      person.activity = `沿着安全方向移动到${roomName(person.room)}`;
       return true;
     }
   }
