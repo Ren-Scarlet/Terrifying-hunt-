@@ -100,41 +100,7 @@ export function createPeople(mission: Mission): Person[] {
   const highValueTarget = people.length ? randomOf(people) : null;
   if (highValueTarget) highValueTarget.highValue = true;
 
-  // 每局只有一名持枪警察：固定驻守在随机房间；不加入幸存者 AI 行动队列，也不能被通用移动效果带走。
-  const policeRoom = randomOf(ROOMS.map((room) => room.id).filter((id) => id !== ENTRY_ROOM && id !== EXIT_ROOM));
-  const police: Person = {
-    id: 'police-0',
-    name: '持枪警察',
-    role: 'police',
-    room: policeRoom,
-    hp: 6,
-    marked: false,
-    bloodSacrifice: false,
-    alert: 0,
-    fear: 0,
-    dialogue: '',
-    activity: '驻守在建筑内',
-    blockedTurns: 0,
-    bleed: 0,
-    downedTurns: 0,
-    escapeProgress: 0,
-    callTurns: 0,
-    hidden: false,
-    armed: true,
-    item: null,
-    itemUses: 0,
-    curse: 0,
-    hasTape: false,
-    sneaky: false,
-    trackedTurns: 0,
-    lastSeenRoom: policeRoom,
-    lastSeenTurn: 0,
-    watchValue: 0,
-    watched: false,
-    movesThisTurn: 0,
-  };
-  people.push(police);
-
+  // 本局只生成契约中的幸存者；不再创建警察或其他特殊敌对 NPC。
   return people;
 }
 
