@@ -297,7 +297,8 @@ function captureAttackGhosts(): Map<string, AttackGhost> {
     const room = chip.closest<HTMLElement>('.room[data-room]');
     if (!id || !room) return;
     const clone = chip.cloneNode(true) as HTMLElement;
-    clone.classList.add('attack-ghost');    clone.removeAttribute('data-action');
+    clone.classList.add('attack-ghost');
+    clone.removeAttribute('data-action');
     clone.removeAttribute('data-person-id');
     clone.removeAttribute('data-attack');
     clone.setAttribute('aria-hidden', 'true');
