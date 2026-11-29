@@ -46,6 +46,7 @@ import {
   qteExecutionBlockReason,
   QTE_EXECUTION_THRESHOLD,
   isRoomLit,
+  attackBlockReason,
 } from '../../game/engine';
 import { executionMethodsAtRoom } from '../../game/execution';
 import { SURVIVOR_MAP } from '../../game/survivors';
@@ -110,7 +111,8 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
     parts.push(`<span class="room-feature item-box ${box.broken ? 'broken' : ''}" title="道具箱：${status}。幸存者可以翻出修理箱、手电筒或医疗箱；杀手可以砸毁它。">${icon('itemBox', 'ui-icon tiny')}<b>道具箱</b></span>`);
   });
   if (state.corpseRooms.includes(roomId)) {
-    parts.push(`<span class="room-feature corpse" title="这里留下了尸体：幸存者进入后会看见，并增加警戒与恐惧。">${icon('statusKill', 'ui-icon tiny')}<b>尸体</b></span>`);
+    const bodies = state.corpseMarkers.filter((body) => body.room === roomId);
+    parts.push(`<span class="room-feature corpse" title="这里留下了尸体：幸存者进入后会看见，并增加警戒与恐惧。">${bodies.map((body) => `<img class="corpse-portrait" src="${characterImage(body.personId)}" alt="${escape(body.name)}的尸体" title="${escape(body.name)}">`).join('') || icon('statusKill', 'ui-icon tiny')}<b>尸体${bodies.length > 1 ? ` ×${bodies.length}` : ''}</b></span>`);
   }
   const placedTraps = state.bearTraps.filter((trap) => trap.room === roomId);
   if (placedTraps.length) {
@@ -678,7 +680,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
                 !isRoomLit(state, p.room),
                 personSlotStyle(room.id, p.id, people.indexOf(p)),
               )).join('')}
-          ${lockedHidden ? '' : (police ? personChip(police) : '')}
+          ${lockedHidden ? '' : (police ? personChip(police, state.playerRoom === room.id && police.hp > 0 && !attackBlockReason(state, police.id)) : '')}
           ${lockedHidden ? '' : ghosts.map(() => '<span class="ghost-chip" title="最后确认位置：人可能已经走了">?</span>').join('')}
         </div>
         ${sensed ? `<div class="room-shadows" title="你感觉到这里有人，但看不清是谁">${shadowFigures(sensed)}</div>` : ''}
