@@ -43,13 +43,14 @@ export function fleeAway(
   // 否则「被追」等于「自动逃生」，玩家把人逼到出口附近反而在帮对手。
   const mayExit =
     person.alert >= 75 || person.hp <= SURVIVOR_INJURED_HP || state.emergencyActive || person.escapeProgress > 0;
+  const shouldRouteToExit = mayExit || Boolean(person.escapeTargetRoom && state.escapeRooms.includes(person.escapeTargetRoom));
   const options = ROOM_MAP[person.room].neighbors.filter(
     (r) =>
       r !== state.playerRoom &&
       !isLocked(state, r) &&
       canStand(state, r) &&
       !state.barricades.includes(r) &&
-      (mayExit || !state.escapeRooms.includes(r)),
+      (shouldRouteToExit || !state.escapeRooms.includes(r)),
   );
   if (!options.length) return false;
   const from = roomName(person.room);
@@ -57,7 +58,6 @@ export function fleeAway(
 
   // 高警觉或最终危机时，不再随机朝「更远一点」的房间乱跑：锁定一个出口，沿 BFS 最短路持续前进。
   let destination: (typeof options)[number] | null = null;
-  const shouldRouteToExit = mayExit || Boolean(person.escapeTargetRoom && state.escapeRooms.includes(person.escapeTargetRoom));
   if (shouldRouteToExit && state.escapeRooms.includes(person.room)) {
     person.activity = '守在逃生出口附近';
     return false;
