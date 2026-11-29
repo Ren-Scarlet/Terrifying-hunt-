@@ -1116,7 +1116,11 @@ export function rollD6Check(state: GameState, label: string, successOn = 4): boo
 export function breakBarricade(state: GameState, room: RoomId): boolean { return aiBreakBarricade(aiHost, state, room); }
 export function breakDoor(state: GameState, room: RoomId): boolean { return aiBreakDoor(aiHost, state, room); }
 export function waitAction(state: GameState): boolean { return aiWaitAction(aiHost, state); }
-export function movePlayer(state: GameState, room: RoomId): boolean { return aiMovePlayer(aiHost, state, room); }
+export function movePlayer(state: GameState, room: RoomId): boolean {
+  const moved = aiMovePlayer(aiHost, state, room);
+  if (moved) state.playerLocalPosition = { x: 50, y: 50 };
+  return moved;
+}
 export function lookAround(state: GameState): boolean { return aiLookAround(aiHost, state); }
 export function cancelLookSelection(state: GameState): boolean { return aiCancelLookSelection(aiHost, state); }
 export function lookAtRoom(state: GameState, room: RoomId): boolean { return aiLookAtRoom(aiHost, state, room); }
