@@ -111,6 +111,9 @@ check('其他地图不额外开放这三间',
 
 check('餐厅桌子占据真实碰撞空间', isLocalPointBlocked('dining', { x: 50, y: 50 }),
   'table center should block');
+check('旧出生点若与家具重叠，可以沿边缘逐步走出',
+  !isLocalMovementBlocked('dining', { x: 50, y: 50 }, { x: 50, y: 45 }),
+  'movement should permit gradual escape from overlap');
 check('不能沿直线穿过餐桌', isLocalMovementBlocked('dining', { x: 10, y: 50 }, { x: 90, y: 50 }),
   'cross-table movement should be blocked');
 check('餐桌会遮挡两侧人物之间的视线', isLocalSegmentBlocked('dining', { x: 10, y: 50 }, { x: 90, y: 50 }),
