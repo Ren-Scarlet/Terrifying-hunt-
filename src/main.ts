@@ -541,7 +541,9 @@ function movementFrame(now: number): void {
     const edgeKey = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'a' : 'd') : (dy < 0 ? 'w' : 's');
     if ((rawX < 8 || rawX > 92 || rawY < 8 || rawY > 92)
       && tryCrossRoomAtEdge(edgeKey, rawX, rawY)) {
-      clearHeldMovement();
+      // 穿门不打断当前按键：角色在新房间门内侧继续沿原方向走，避免每过一扇门都要重新按键。
+      heldMoveLastAt = now;
+      if (heldMoveKeys.size > 0) heldMoveFrame = window.requestAnimationFrame(movementFrame);
       return;
     }
     let nextX = Math.max(8, Math.min(92, rawX));
