@@ -1,6 +1,7 @@
 import { isLocked, isRoomExplored } from '../game/engine';
 import { ROOMS, ROOM_MAP, ROOM_EDGE_GAP_TOLERANCE } from '../game/rooms';
-import { BULBS, PROPS, ROOM_AMBIENT, ROOM_MATERIAL, ROOM_TINT, WINDOWS, type Bulb, type MatKind, type Prop, type WindowLight } from './scene/config';
+import { getRoomProps } from '../game/world/roomGeometry';
+import { BULBS, ROOM_AMBIENT, ROOM_MATERIAL, ROOM_TINT, WINDOWS, type Bulb, type MatKind, type Prop, type WindowLight } from './scene/config';
 import type { GameState, RoomId } from '../game/types';
 
 /**
@@ -743,7 +744,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
       c.beginPath();
       c.rect(r.x, r.y, r.w, r.h);
       c.clip();
-      PROPS[room.id].forEach((p, j) => drawProp(c, p, r, i * 130 + j * 17 + 5));
+      getRoomProps(room.id).forEach((p, j) => drawProp(c, p, r, i * 130 + j * 17 + 5));
       c.restore();
     });
 
