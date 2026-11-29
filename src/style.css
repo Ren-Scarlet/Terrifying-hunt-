@@ -4077,7 +4077,8 @@ button, .room-hit, .hand-row { touch-action: manipulation; }
 .global-tv b { font-size: 10px; letter-spacing: .08em; }
 .global-tv small { font-size: 7px; color: #8fb6c4; }
 .global-tv.open { box-shadow: 0 0 14px rgba(120, 200, 230, .65); animation: tvGlow 1.8s ease-in-out infinite; }
-.global-tv.closed { opacity: .55; filter: grayscale(1); cursor: not-allowed; }
+.global-tv.closed,
+.global-tv.unavailable { opacity: .55; filter: grayscale(1); cursor: not-allowed; }
 @keyframes tvGlow {
   0%, 100% { box-shadow: 0 0 8px rgba(120, 200, 230, .35); }
   50% { box-shadow: 0 0 18px rgba(150, 220, 245, .9); }

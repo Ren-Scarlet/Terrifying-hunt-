@@ -6,6 +6,7 @@
 import { KILLER_MAP } from '../killers';
 import { randomOf } from '../random';
 import { BLOOD, awardBlood } from '../bloodpoints';
+import { TV_TELEPORT_COST } from '../constants';
 import { effectsOf, effectTotal, hasEffect } from '../accessoryEffects';
 import { applyFearEvent } from '../npc/ai/model';
 import { blinkRangeOf, blinkWithinRange, hatchetDamageOf, hatchetMax, modifierValue, possessCost } from '../modifiers';
@@ -41,6 +42,14 @@ export function sadakoTeleport(host: NpcHost, state: GameState, room: RoomId): b
     host.log(state, '这台电视机已经关闭，无法传送。');
     return false;
   }
+  if (state.energy < TV_TELEPORT_COST) {
+    host.log(state, `行动点不足：电视传送需要 ${TV_TELEPORT_COST} 点。`);
+    return false;
+  }
+  state.energy -= TV_TELEPORT_COST;
+  // 从屏幕里爬出来就不再隐匿：屋内幸存者会按正常流程察觉，不能白拿一次潜入。
+  const wasHidden = state.sadakoHidden;
+  state.sadakoHidden = false;
   state.playerRoom = room;
   state.tvClosed.push(room);
   state.tvClosedAt[room] = state.turn + 2;
@@ -53,7 +62,7 @@ export function sadakoTeleport(host: NpcHost, state: GameState, room: RoomId): b
     host.log(state, `${person.name} 的咒怨达到 7 层，录像带的诅咒应验了。`);
     host.killPerson(state, person);
   });
-  host.log(state, `你从${roomName(room)}的电视机里爬了出来，屏幕随即熄灭。`);
+  host.log(state, `你从${roomName(room)}的电视机里爬了出来（消耗 ${TV_TELEPORT_COST} 点行动点${wasHidden ? '，退出隐匿' : ''}），屏幕随即熄灭。`);
   host.npcOnPlayerEnter(state);
   host.afterPlayerAction(state);
   host.checkImmediateWin(state);

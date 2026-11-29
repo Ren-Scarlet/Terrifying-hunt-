@@ -1877,15 +1877,47 @@ function caseSadako(): void {
   check('贞子：现身消耗 1 点行动点，隐匿免费',
     usePower(game, 'sadako_deluge') && !game.sadakoHidden && game.energy === energyBefore - 1
     && usePower(game, 'sadako_deluge') && game.sadakoHidden && game.energy === energyBefore - 1);
+  const poor = createGame(STARTING_DECK, undefined, '贞子');
+  poor.energy = 0;
+  const noApTv = poor.tvRooms[0];
+  check('贞子：行动点不足时不能传送',
+    !sadakoTeleport(poor, noApTv) && poor.energy === 0 && poor.sadakoHidden && !poor.tvClosed.includes(noApTv),
+    `energy=${poor.energy} hidden=${poor.sadakoHidden} closed=${poor.tvClosed.includes(noApTv)}`);
+
+  const alerted = createGame(STARTING_DECK, undefined, '贞子');
+  alerted.energy = BASE_AP;
+  alerted.ambushTurn = -1;
+  const alertTv = alerted.tvRooms[0];
+  alerted.playerRoom = ROOMS.find((room) => room.id !== alertTv)!.id;
+  alerted.powerCircuits = [{ id: 'tv-test', name: '电视测试照明', breakerRoom: alertTv, affectedRooms: [alertTv], broken: false, enabled: true }];
+  const witness = alerted.people.find((person) => person.role !== 'police')!;
+  alerted.people.filter((person) => person.id !== witness.id).forEach((person) => { person.room = 'attic'; person.hidden = true; });
+  witness.room = alertTv;
+  witness.hidden = false;
+  witness.armed = false;
+  witness.hp = 4;
+  witness.alert = 0;
+  witness.fear = 0;
+  witness.curse = 0;
+  witness.statusEffects = {};
+  const energyBeforeAlert = alerted.energy;
+  const teleportedAlert = sadakoTeleport(alerted, alertTv);
+  check('贞子：传送后退出隐匿，屋内幸存者正常获得警觉',
+    teleportedAlert && !alerted.sadakoHidden && alerted.energy === energyBeforeAlert - 1 && witness.alert > 0,
+    `hidden=${alerted.sadakoHidden} energy=${alerted.energy} alert=${witness.alert}`);
+
   const victim = game.people.find((person) => person.role !== 'police')!;
   const tv = game.tvRooms[0];
   victim.room = tv;
   victim.hp = 4;
   victim.curse = 0;
   game.playerRoom = tv;
-  check('贞子：电视传送会关闭电视并叠加咒怨',
-    sadakoTeleport(game, tv) && game.tvClosed.includes(tv) && victim.curse === 1,
-    `closed=${game.tvClosed.includes(tv)} curse=${victim.curse}`);
+  const energyBeforeTeleport = game.energy;
+  const teleported = sadakoTeleport(game, tv);
+  check('贞子：电视传送消耗行动点、退出隐匿并叠加咒怨',
+    teleported && game.energy === energyBeforeTeleport - 1 && !game.sadakoHidden
+    && game.tvClosed.includes(tv) && victim.curse === 1,
+    `energy=${game.energy} hidden=${game.sadakoHidden} closed=${game.tvClosed.includes(tv)} curse=${victim.curse}`);
   victim.curse = 6;
   const secondTv = game.tvRooms[1];
   victim.room = secondTv;

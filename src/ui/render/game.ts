@@ -53,6 +53,7 @@ import { getHuntingGround } from '../../game/maps';
 import { KILLERS, KILLER_MAP, type KillerProfile } from '../../game/killers';
 import { roomName } from '../../game/missions';
 import { roomDistance } from '../../game/navigation';
+import { TV_TELEPORT_COST } from '../../game/constants';
 import {
   CABINET_ROOMS,
   EXIT_ROOM,
@@ -637,7 +638,14 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
         ${state.killer === '贞子' && state.tvRooms.includes(room.id)
           ? (() => {
               const closed = state.tvClosed.includes(room.id);
-              return `<button type="button" class="global-tv ${closed ? 'closed' : 'open'}" data-action="sadako-tv" data-room="${room.id}" ${closed ? 'disabled' : ''} title="${closed ? '电视已关闭：无法传送到这里' : '贞子可以传送到这台电视，并让房间里的人咒怨 +1'}"><b>TV</b><small>${closed ? '已关' : '可传送'}</small></button>`;
+              const noAp = !closed && state.energy < TV_TELEPORT_COST;
+              const blocked = closed || noAp;
+              const title = closed
+                ? '电视已关闭：无法传送到这里'
+                : noAp
+                  ? `行动点不足：电视传送需要 ${TV_TELEPORT_COST} 点`
+                  : `消耗 ${TV_TELEPORT_COST} 点行动点传送到这台电视：退出隐匿，房间里的人会正常察觉，咒怨 +1`;
+              return `<button type="button" class="global-tv ${closed ? 'closed' : noAp ? 'unavailable' : 'open'}" data-action="sadako-tv" data-room="${room.id}" ${blocked ? 'disabled' : ''} title="${title}"><b>TV</b><small>${closed ? '已关' : noAp ? 'AP不足' : `${TV_TELEPORT_COST}点`}</small></button>`;
             })()
           : ''}
         <div class="room-head">

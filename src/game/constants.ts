@@ -43,6 +43,9 @@ export const WATCH_GAIN = 34;
 export const SEARCH_COST = 1;
 export const LOOK_COST = 1;
 
+/** 贞子从电视机传送的行动点成本；传送会同时退出隐匿。 */
+export const TV_TELEPORT_COST = 1;
+
 /** 挥刀消耗的行动点：唯一的伤害来源，不能免费 */
 export const ATTACK_COST = 1;
 
