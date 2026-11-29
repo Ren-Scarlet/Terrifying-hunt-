@@ -23,7 +23,7 @@ export function moveCost(state: GameState, room: RoomId): number {
 export function moveBlockReason(state: GameState, room: RoomId): string | null {
   if (state.phase !== 'playing') return '现在还不能行动。';
   if (room === state.playerRoom) return '你已经在这个房间了。';
-  const adjacent = ROOM_MAP[state.playerRoom].neighbors.includes(room);
+  const adjacent = ROOM_MAP[state.playerRoom].neighbors.includes(room) || ROOM_MAP[room].neighbors.includes(state.playerRoom);
   if (!adjacent && !state.freeMove) return `${roomName(room)}不相邻：只能一间一间走过去。`;
   if (state.barricades.includes(room)) return `${roomName(room)}门口堆着木板，先点「破坏木板」。`;
   if (isLocked(state, room)) return `${roomName(room)}的门被锁住了。`;
@@ -46,5 +46,5 @@ export function canMoveTo(state: GameState, room: RoomId): boolean {
   if (isObstacle(room) && !state.clearedObstacles.includes(room) && !state.possessed) return false;
   if (state.freeMove) return !isLocked(state, room) && !isLocked(state, state.playerRoom);
   if (isLocked(state, room) || isLocked(state, state.playerRoom)) return false;
-  return ROOM_MAP[state.playerRoom].neighbors.includes(room);
+  return ROOM_MAP[state.playerRoom].neighbors.includes(room) || ROOM_MAP[room].neighbors.includes(state.playerRoom);
 }
