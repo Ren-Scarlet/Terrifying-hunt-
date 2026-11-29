@@ -417,8 +417,9 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
       }
 
       // 两栋住宅的门廊边各摆南瓜灯，形成哈登菲尔德的标志性街景。
-      if (state.mapId === 'lampkin' && (room.id === 'hall' || room.id === 'study')) {
-        const px = room.id === 'hall' ? r.x + r.w * 0.86 : r.x + r.w * 0.14;
+      if (state.mapId === 'lampkin' && ['hall', 'study', 'garage', 'workshop'].includes(room.id)) {
+        const facesRight = room.id === 'hall' || room.id === 'study';
+        const px = facesRight ? r.x + r.w * 0.86 : r.x + r.w * 0.14;
         const py = r.y + r.h * 0.78;
         c.save();
         c.translate(px, py);
