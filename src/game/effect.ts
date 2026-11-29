@@ -214,8 +214,6 @@ export type Op =
   | { op: 'discount'; amount: number }
   /** 本回合下次攻击的额外伤害 */
   | { op: 'bonusDamage'; amount: number }
-  /** 提高警察的逮捕阈值 */
-  | { op: 'arrestThreshold'; amount: number }
   /** 暴露全场所有人的位置（写进日志 + 地图上显示意图） */
   | { op: 'reveal' }
   /** 只显露一名「恐惧（60+）」以上的幸存者气场，持续 turns 次行动 */
