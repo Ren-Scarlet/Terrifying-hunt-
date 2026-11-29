@@ -3,14 +3,12 @@
 // Animation is event-driven: no permanent RAF loop and no layout reads per frame.
 type CameraMode = 'center' | 'smooth';
 
-/** 手机端布局：地图窗口只有中间一条，镜头固定为「整张地图缩放到窗口内」。 */
+/** 手机端使用同一套当前房间跟随视角；全局地图仍由玩家主动打开。 */
 const MOBILE_LAYOUT_QUERY = '(max-width: 920px) and (pointer: coarse)';
 
 function isMobileLayout(): boolean {
   return window.matchMedia(MOBILE_LAYOUT_QUERY).matches;
 }
-
-/** 手机端跟随视角的默认放大倍率：房间约 60px，能看清名字也点得准。 */
 
 
 let root: HTMLElement | null = null;
@@ -252,7 +250,7 @@ export function syncImmersiveCamera(nextRoot: HTMLElement): void {
   mapElement = root.querySelector<HTMLElement>('.floorplan');
   const marker = root.querySelector<HTMLElement>('.player-marker');
   if (!viewportElement || !mapElement || !marker) return;
-  // 手机端默认「跟随 + 放大」：整图适配会让房间只有 30px，看不清也点不准。
+  // 手机端首次进入同样默认跟随当前房间；全局俯瞰由玩家主动切换。
   // 玩家随时可以用顶部「全局」按钮切到整图俯瞰。
   if (isMobileLayout() && !mobileCameraReady) {
     mobileCameraReady = true;
@@ -282,7 +280,7 @@ export function syncImmersiveCamera(nextRoot: HTMLElement): void {
   playerY = point.y;
   const currentRoom = mapElement.querySelector<HTMLElement>('.room.current');
   const currentRoomId = currentRoom?.dataset.room ?? '';
-  if (currentRoomId && currentRoomId !== focusedRoomId) {
+  if (following && !globalView && currentRoomId && currentRoomId !== focusedRoomId) {
     zoom = roomFocusZoom();
     focusedRoomId = currentRoomId;
   }
