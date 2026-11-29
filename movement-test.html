@@ -105,7 +105,7 @@ order.forEach(id=>{const b=document.createElement("button");b.textContent=rooms[
 }
 function blocked(x,y){return x<3||x>97||y<3||y>97;}
 function move(dt){let dx=0,dy=0;if(keys.has("w")||keys.has("arrowup"))dy--;if(keys.has("s")||keys.has("arrowdown"))dy++;if(keys.has("a")||keys.has("arrowleft"))dx--;if(keys.has("d")||keys.has("arrowright"))dx++;if(!dx&&!dy)return;const len=Math.hypot(dx,dy);dx/=len;dy/=len;const speed=27*dt,nx=state.x+dx*speed,ny=state.y+dy*speed;
-const near=(side)=>{const d=rooms[state.room].doors[side];if(!d)return false;const p=doorPoint(side,d.pos);return side==="n"?ny<=3.5&&Math.abs(nx-p.x)<9:side==="s"?ny>=96.5&&Math.abs(nx-p.x)<9:side==="w"?nx<=3.5&&Math.abs(ny-p.y)<9:nx>=96.5&&Math.abs(ny-p.y)<9;};
+const near=(side)=>{const d=rooms[state.room].doors[side];if(!d)return false;const p=doorPoint(side,d.pos);return side==="n"?dy<0&&ny<=9&&Math.abs(nx-p.x)<12:side==="s"?dy>0&&ny>=91&&Math.abs(nx-p.x)<12:side==="w"?dx<0&&nx<=9&&Math.abs(ny-p.y)<12:dx>0&&nx>=91&&Math.abs(ny-p.y)<12;};
 if(near("n")){enterDoor("n",rooms[state.room].doors.n);return;}if(near("s")){enterDoor("s",rooms[state.room].doors.s);return;}if(near("w")){enterDoor("w",rooms[state.room].doors.w);return;}if(near("e")){enterDoor("e",rooms[state.room].doors.e);return;}
 let tx=nx,ty=ny;
 if(tx<3||tx>97)tx=state.x;if(ty<3||ty>97)ty=state.y;
