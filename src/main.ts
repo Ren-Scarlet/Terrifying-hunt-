@@ -488,6 +488,11 @@ function syncLocalVision(): void {
   });
 }
 
+// 即使玩家停在原地观察，幸存者也会继续走动；不触发整页重绘。
+window.setInterval(() => {
+  if (game && inGame() && game.phase === 'playing') syncLocalVision();
+}, 180);
+
 function setLocalPlayerPosition(x: number, y: number, now: number): void {
   if (!game) return;
   const position = game.playerLocalPosition ?? (game.playerLocalPosition = { x: 50, y: 50 });
@@ -724,7 +729,10 @@ function syncKeyboardHints(): void {
   }
   app.querySelectorAll<HTMLElement>('[data-action="play"][data-uid]').forEach((button) => {
     const index = game!.hand.findIndex((card) => card.uid === button.dataset.uid);
-    if (index >= 0 && index < 5) button.title = `快捷键 ${index + 1} · ${button.title || '打出这张牌'}`;
+    if (index >= 0 && index < 5) {
+      button.dataset.baseTitle ??= button.title || '打出这张牌';
+      button.title = `快捷键 ${index + 1} · ${button.dataset.baseTitle}`;
+    }
   });
 }
 
