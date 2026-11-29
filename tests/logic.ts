@@ -1873,7 +1873,7 @@ function caseNpcChapterOne(): void {
   const beforeHp = target.hp;
   withRandomSource(() => 0, () => attack(dodge));
   check('闪避：高警戒目标会躲开攻击并显示提示',
-    target.hp === beforeHp && dodge.energy === 3 && dodge.log.some((line) => line.includes('攻击被躲开了')),
+    target.hp === beforeHp && dodge.energy === 4 && dodge.log.some((line) => line.includes('攻击被躲开了')),
     `hp=${target.hp} energy=${dodge.energy}`);
 
   const corpse = newGame();
@@ -2239,8 +2239,8 @@ function caseNewPerkSystem(): void {
   const energyAfterHit = freeWipe.energy;
   const freeWipePlayed = playCard(freeWipe, 'test-unbreakable');
   check(
-    '不屈不挠：0行动点时仍能抽牌并免费擦刀',
-    firstHit && energyAfterHit === 0 && freeWipePlayed && freeWipe.energy === 0 && freeWipe.attackReady,
+    '不屈不挠：普通攻击不消耗 AP，0 AP 时仍能抽牌并免费擦刀',
+    firstHit && energyAfterHit === 1 && freeWipePlayed && freeWipe.energy === 1 && freeWipe.attackReady,
     `攻击后行动点=${energyAfterHit}，结算后=${freeWipe.energy}，attackReady=${freeWipe.attackReady}`,
   );
   check('不屈不挠：免费擦刀同样移除至多两枚终局印记', freeWipe.myersLastBestMarks === 1, `攻击获得 1 枚后移除 2 枚，剩余=${freeWipe.myersLastBestMarks}`);
