@@ -123,7 +123,6 @@ export function createGame(
     // 与初始 alarm:12 对齐：wanted 只是暴露度 /10 的镜像
     wanted: 2,
     heatTurn: 0,
-    policeLock: 0,
     ambushTurn: 0,
     revealAuraActions: 0,
     trailRevealActions: 0,
@@ -191,7 +190,6 @@ export function createGame(
     nurseFollowUp: false,
     nurseFatiguePending: false,
     poltergeist: false,
-    policeBlocked: false,
     pinnedPeople: [],
     fearRadius: Math.max(0, Math.min(2, baseFearRadius + modifiers.fearRadius)),
     myersStalking: false,
@@ -232,7 +230,6 @@ export function createGame(
     nightfallActive: false,
     ghostfaceLockTurn: -1,
     lastAttackedId: null,
-    policeAssaulted: false,
     cooldowns: {},
     roomLocks: {},
     revealedThisTurn: false,
@@ -261,8 +258,6 @@ export function createGame(
     tvClosedAt: {},
     nurseMissesLeft: 1,
     deepWoundNextHit: false,
-    policeShots: 0,
-    playerSkipTurn: false,
     powerCircuits: [
       { id: 'main-floor', name: '主楼照明', breakerRoom: 'basement', affectedRooms: ['basement', 'hall', 'kitchen', 'dining', 'study'], broken: false, enabled: true },
       { id: 'upper-floor', name: '二层照明', breakerRoom: 'workshop', affectedRooms: ['workshop', 'bedroom', 'nursery', 'guestroom', 'attic'], broken: false, enabled: true },
