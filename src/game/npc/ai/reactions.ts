@@ -185,8 +185,6 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
 
   // 恐惧范围为 0 时，幸存者无法侦测玩家；迈尔斯可在同屋静默尾随。
   if (effectiveFearRadius(state) === 0) {
-    // 静止隐身的持续次数按「进入一间新房」消耗；迈尔斯尾随等其他零恐惧状态不消耗。
-    if (state.stealthActions > 0) state.stealthActions = Math.max(0, state.stealthActions - 1);
     here.forEach((person) => { person.activity = '没有察觉到你的存在'; });
     return;
   }
