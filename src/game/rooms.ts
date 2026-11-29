@@ -1,5 +1,6 @@
 import { random } from './random';
 import type { Room, RoomId } from './types';
+import { LAYOUT_TEMPLATES, type LayoutStyle, type LayoutGround } from './layoutTemplates';
 
 /**
  * 房间没有固定的位置。
@@ -253,36 +254,12 @@ export function doorMarkerPosition(fromId: RoomId, toId: RoomId): DoorMarkerPosi
  * 按猎场模板生成稳定的平面图：相同地图的核心房间位置与门网固定，便于玩家形成路线记忆。
  * 邻接关系由矩形真实共边计算，随后只在这些真实门位中选出连通的门网。
  */
-export type LayoutStyle = 'tall' | 'resort' | 'branching' | 'compact' | 'street';
-
-export type LayoutGround = 'midwich' | 'ormond' | 'badham' | 'asylum' | 'lampkin';
-
-const ROOM_ORDER_BY_GROUND: Record<LayoutGround, RoomId[]> = {
-  midwich: ['attic','chapel','library','study','nursery','bedroom','guestroom','bathroom','foyer','hall','corridor','conservatory','dining','kitchen','workshop','storage','laundry','basement','wine','balcony','exit','garage','stairwell'],
-  ormond: ['attic','guestroom','bedroom','nursery','bathroom','balcony','conservatory','library','chapel','foyer','hall','dining','kitchen','corridor','workshop','storage','laundry','basement','wine','exit','stairwell','garage','study'],
-  badham: ['attic','nursery','guestroom','bedroom','bathroom','library','foyer','hall','corridor','dining','kitchen','conservatory','exit','workshop','storage','laundry','stairwell','basement','wine','study','chapel','balcony','garage'],
-  asylum: ['attic','nursery','bedroom','guestroom','bathroom','study','library','foyer','hall','corridor','chapel','dining','kitchen','conservatory','exit','storage','laundry','workshop','stairwell','basement','wine','balcony','garage'],
-  lampkin: ['attic','nursery','bedroom','guestroom','bathroom','balcony','foyer','hall','corridor','study','library','dining','kitchen','conservatory','exit','workshop','storage','laundry','stairwell','basement','wine','chapel','garage'],
-};
-
-const ROOM_LINKS_BY_GROUND: Record<LayoutGround, Array<[RoomId, RoomId]>> = {
-  midwich: [['hall','corridor'],['corridor','nursery'],['corridor','study'],['study','library'],['corridor','chapel'],['hall','foyer'],['dining','kitchen'],['dining','hall'],['stairwell','basement'],['basement','workshop'],['workshop','storage'],['laundry','storage']],
-  ormond: [['hall','foyer'],['hall','dining'],['dining','kitchen'],['hall','corridor'],['corridor','bedroom'],['corridor','guestroom'],['bedroom','bathroom'],['hall','library'],['library','chapel'],['basement','workshop'],['workshop','storage'],['laundry','basement'],['conservatory','balcony']],
-  badham: [['hall','foyer'],['hall','corridor'],['corridor','nursery'],['corridor','guestroom'],['corridor','bedroom'],['nursery','storage'],['dining','kitchen'],['kitchen','hall'],['stairwell','basement'],['basement','wine'],['laundry','storage'],['library','nursery']],
-  asylum: [['hall','foyer'],['hall','corridor'],['corridor','bedroom'],['corridor','nursery'],['corridor','guestroom'],['corridor','study'],['study','library'],['library','wine'],['stairwell','basement'],['basement','workshop'],['laundry','storage'],['kitchen','dining'],['chapel','foyer']],
-  lampkin: [['hall','foyer'],['hall','corridor'],['corridor','bedroom'],['corridor','nursery'],['corridor','guestroom'],['bedroom','bathroom'],['kitchen','dining'],['dining','hall'],['stairwell','basement'],['basement','workshop'],['workshop','storage'],['laundry','basement'],['conservatory','balcony']],
-};
+export type { LayoutStyle, LayoutGround } from './layoutTemplates';
 
 export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround = 'lampkin'): string {
   // 地图主题不仅改房间名称，也改变画布比例和门网密度。
-  const dimensions: Record<LayoutStyle, [number, number]> = {
-    tall: [13, 18],
-    resort: [22, 14],
-    branching: [17, 15],
-    compact: [14, 13],
-    street: [22, 12],
-  };
-  [GRID_COLS, GRID_ROWS] = dimensions[style];
+  const template = LAYOUT_TEMPLATES[ground];
+  [GRID_COLS, GRID_ROWS] = template.dimensions;
 
   // 主题建筑使用完整的 23 间核心功能房，不再混入与场地无关的随机房间。
   const activeBlueprints = [...CORE_BLUEPRINTS];
@@ -301,50 +278,7 @@ export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround 
   // 不再把整个画布铺满，也不会产生脱离建筑的孤立房间。
   // 每种猎场有独立的建筑轮廓：学校纵向教学楼、度假村主楼与侧翼、
   // 幼儿园分支建筑、医院紧凑病区、住宅街多翼平面。
-  const footprintByStyle: Record<LayoutStyle, Region[]> = {
-    tall: [
-      { left: 3, top: 0, width: 7, height: 5 },
-      { left: 0, top: 5, width: 5, height: 6 },
-      { left: 5, top: 5, width: 6, height: 8 },
-      { left: 11, top: 5, width: 2, height: 6 },
-      { left: 0, top: 11, width: 5, height: 7 },
-      { left: 7, top: 13, width: 6, height: 5 },
-    ],
-    resort: [
-      { left: 6, top: 0, width: 10, height: 4 },
-      { left: 2, top: 4, width: 9, height: 5 },
-      { left: 11, top: 4, width: 9, height: 5 },
-      { left: 0, top: 9, width: 7, height: 5 },
-      { left: 8, top: 9, width: 8, height: 5 },
-      { left: 16, top: 9, width: 6, height: 5 },
-    ],
-    branching: [
-      { left: 4, top: 0, width: 9, height: 4 },
-      { left: 0, top: 4, width: 8, height: 6 },
-      { left: 8, top: 4, width: 6, height: 7 },
-      { left: 14, top: 4, width: 3, height: 5 },
-      { left: 1, top: 10, width: 7, height: 5 },
-      { left: 8, top: 11, width: 9, height: 4 },
-    ],
-    compact: [
-      { left: 3, top: 0, width: 8, height: 3 },
-      { left: 0, top: 3, width: 6, height: 5 },
-      { left: 6, top: 3, width: 6, height: 6 },
-      { left: 12, top: 3, width: 2, height: 5 },
-      { left: 1, top: 8, width: 5, height: 5 },
-      { left: 6, top: 9, width: 8, height: 4 },
-    ],
-    street: [
-      { left: 4, top: 0, width: 14, height: 3 },
-      { left: 0, top: 3, width: 7, height: 4 },
-      { left: 7, top: 3, width: 8, height: 4 },
-      { left: 15, top: 3, width: 7, height: 4 },
-      { left: 0, top: 7, width: 6, height: 5 },
-      { left: 7, top: 7, width: 8, height: 5 },
-      { left: 15, top: 7, width: 7, height: 5 },
-    ],
-  };
-  const regions: Region[] = footprintByStyle[style].map((region) => ({ ...region }));
+  const regions: Region[] = template.footprint.map((region) => ({ ...region }));
 
   // 使用固定切分顺序；随机性留给 NPC、事件与局内资源，不再打乱地图骨架。
   while (regions.length < ROOMS.length) {
@@ -455,7 +389,7 @@ export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround 
       const ay = ra.top + ra.height / 2, by = rb.top + rb.height / 2;
       return ay - by || (ra.left + ra.width / 2) - (rb.left + rb.width / 2);
     });
-  const freeRooms = ROOM_ORDER_BY_GROUND[ground]
+  const freeRooms = template.roomOrder
     .filter((id) => id !== ENTRY_ROOM && id !== EXIT_ROOM)
     .map((id) => roomById.get(id))
     .filter((room): room is Room => Boolean(room));
@@ -496,7 +430,7 @@ export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround 
 
   // 以主题功能关系为优先级，从真实共边中生成连通门网；无法满足偏好时仍保证全图连通。
   const pairKey = (a: RoomId, b: RoomId): string => [a, b].sort().join('|');
-  const preferredPairs = new Set(ROOM_LINKS_BY_GROUND[ground].map(([a, b]) => pairKey(a, b)));
+  const preferredPairs = new Set(template.preferredLinks.map(([a, b]) => pairKey(a, b)));
   const linkScore = (edge: RegionEdge): number => preferredPairs.has(pairKey(regionRooms.get(edge.a)!.id, regionRooms.get(edge.b)!.id)) ? 10 : 0;
   const selectedEdges: RegionEdge[] = [];
   const connectedRooms = new Set<number>([hallIndex]);
@@ -516,7 +450,7 @@ export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround 
   const extraEdges = physicalEdges.filter((edge) =>
     !selectedEdges.some((tree) => (tree.a === edge.a && tree.b === edge.b) || (tree.a === edge.b && tree.b === edge.a))
     && edge.a !== exitIndex && edge.b !== exitIndex,
-  ).slice(0, style === 'tall' ? 2 : style === 'resort' ? 5 : style === 'branching' ? 3 : style === 'street' ? 4 : 3);
+  ).slice(0, template.extraDoorCount);
   selectedEdges.push(...extraEdges);
 
   selectedEdges.forEach(({ a, b }) => {
