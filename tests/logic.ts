@@ -2388,7 +2388,7 @@ function caseNewPerkSystem(): void {
   markedCombo.energy = 4;
   markedCombo.attackReady = true;
   const strikePlayed = playCard(markedCombo, 'test-marked-strike');
-  check('卡牌联动：猎物标记 → 追猎处刑，指定目标并兑现 +1 伤害',
+  check('卡牌联动：猎物标记 → 追猎突袭，指定目标并兑现 +1 伤害',
     markPlayed && markPrimed && strikePlayed && markedTarget.hp === 2 &&
     markedTarget.bleed >= 1 && (markedTarget.statusEffects?.deepWound ?? 0) > 0,
     `hp=${markedTarget.hp} tracked=${markedTarget.trackedTurns} bleed=${markedTarget.bleed}`);
