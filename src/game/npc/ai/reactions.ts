@@ -31,7 +31,7 @@ export function sameRoomKillerReact(host: NpcHost, state: GameState, armed: bool
   if (!armed || playerIsHidden(state)) return;
   for (const person of npcs(state)) {
     if (state.result) break;
-    if (person.hp <= 0 || person.role === 'police' || person.room !== state.playerRoom) continue;
+    if (person.hp <= 0 || person.room !== state.playerRoom) continue;
     const effects = person.statusEffects ?? {};
     // 杀手自身是否不可侦测已在函数入口统一判断；这里仅处理幸存者自身的感知障碍。
     const survivorBlind = (effects.blind ?? 0) > 0 || (effects.oblivious ?? 0) > 0 || !isRoomLit(state, person.room);
@@ -178,7 +178,7 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
   const ambush = ambushActive(state);
   const before = host.snapshotRooms(state);
   const here = peopleInRoom(state, state.playerRoom).filter(
-    (p) => p.role !== 'police' && p.hp > 0,
+    (p) => p.hp > 0,
   );
 
   // 恐惧范围为 0 时，幸存者无法侦测玩家；迈尔斯可在同屋静默尾随。
