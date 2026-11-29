@@ -1294,6 +1294,7 @@ export function dropCarriedCorpse(state: GameState): boolean {
   if (!body) { state.carriedCorpseId = null; return false; }
   body.room = state.playerRoom;
   body.carried = false;
+  if (!state.corpseRooms.includes(state.playerRoom)) state.corpseRooms.push(state.playerRoom);
   state.carriedCorpseId = null;
   log(state, `你将 ${body.name} 的尸体放在了${roomName(state.playerRoom)}。`);
   state.attackReady = true;
