@@ -76,7 +76,6 @@ export function npcTurn(host: NpcHost, state: GameState): void {
     }
 
     person.statusEffects ??= {};
-    const effectsNow = person.statusEffects;
     if ((person.statusEffects.cursed ?? 0) > 0) {
       if (state.totems.length === 0) {
         person.statusEffects.cursed = 0;
