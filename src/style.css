@@ -450,8 +450,10 @@ button { font-family: inherit; cursor: pointer; }
 }
 .room-actions .btn.danger { border-color: #84433d; color: #e6b0a6; }
 .room-actions .btn:disabled { opacity: .45; cursor: not-allowed; }
-.room-feature.corpse { gap: 8px; min-height: 36px; }
-.corpse-person-marker { gap: 6px; font-size: 11px; }
+.room-feature.corpse { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 7px; min-height: 0; width: auto; height: auto; padding: 2px; border: 0; background: transparent; box-shadow: none; }
+.corpse-person-marker { display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; min-width: 30px; padding: 2px 3px; color: #d7c8b7; font-size: 9px; line-height: 1.1; text-shadow: 0 1px 3px #000; }
+.corpse-person-marker .corpse-death-icon { display: block; width: 30px; height: 30px; object-fit: contain; }
+.corpse-person-marker b { max-width: 66px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 
 /* 移动热区：铺满房间的真实按钮，键盘可聚焦 */
 .room-hit {
@@ -487,6 +489,13 @@ button { font-family: inherit; cursor: pointer; }
   box-shadow: 0 2px 8px #000b;
   transition: border-color .15s, transform .15s;
 }
+.roster-avatar-wrap { position: relative; display: inline-grid; flex: 0 0 34px; width: 34px; height: 34px; place-items: center; }
+.roster-avatar-wrap > img:first-child { width: 30px; height: 30px; object-fit: cover; }
+.roster-avatar-wrap.blood-sacrifice-avatar { outline: 2px solid rgba(255,255,255,.95); outline-offset: 1px; box-shadow: 0 0 0 3px rgba(255,255,255,.18), 0 0 9px rgba(255,255,255,.28); }
+.roster-avatar-wrap .blood-sacrifice-icon { position: absolute; right: -7px; top: -7px; width: 15px; height: 15px; object-fit: contain; filter: drop-shadow(0 1px 2px #000); pointer-events: none; }
+.killer-face-status-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.killer-face-status-wrap .killer-undetectable-icon { position: absolute; right: -8px; bottom: -5px; z-index: 5; width: 22px; height: 22px; object-fit: contain; padding: 2px; border: 1px solid rgba(225,220,205,.85); border-radius: 50%; background: rgba(8,10,12,.95); box-shadow: 0 0 9px rgba(210,220,230,.5); }
+
 .person-chip img {
   width: 26px; height: 26px; border-radius: 1px;
   object-fit: cover; object-position: top center;
