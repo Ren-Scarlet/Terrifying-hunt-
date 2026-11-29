@@ -1499,8 +1499,8 @@ function drawForPlayer(state: GameState, count: number): number {
 /** 主动抽 1 张牌，消耗 1 点行动点；手牌超限时必须先弃牌。 */
 export function drawCardAction(state: GameState): boolean {
   if (state.phase !== 'playing') return false;
-  if (state.hand.length > HAND_LIMIT) {
-    log(state, `手牌超过上限 ${HAND_LIMIT} 张，请先选择弃牌。`);
+  if (state.hand.length >= HAND_LIMIT) {
+    log(state, `手牌已满（${HAND_LIMIT} 张），本次无法主动抽牌。`);
     return false;
   }
   if (state.energy < DRAW_CARD_COST) {
@@ -1524,7 +1524,7 @@ export function drawCardAction(state: GameState): boolean {
 
 /** 玩家选择一张手牌弃掉；弃牌不消耗行动点，也不触发幸存者行动。 */
 export function discardCard(state: GameState, cardUid: string): boolean {
-  if (state.phase !== 'playing' || state.hand.length <= HAND_LIMIT) return false;
+  if (state.phase !== 'playing') return false;
   const index = state.hand.findIndex((card) => card.uid === cardUid);
   if (index < 0) return false;
   const [card] = state.hand.splice(index, 1);
