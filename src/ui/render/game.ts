@@ -52,6 +52,7 @@ import { SURVIVOR_MAP } from '../../game/survivors';
 import { getHuntingGround } from '../../game/maps';
 import { KILLERS, KILLER_MAP, type KillerProfile } from '../../game/killers';
 import { roomName } from '../../game/missions';
+import { roomDistance } from '../../game/navigation';
 import {
   CABINET_ROOMS,
   EXIT_ROOM,
@@ -209,15 +210,38 @@ function doorMarkersHtml(state: GameState): string {
 
 /** 把最近发生的关键行动投射到地图上；完整记录仍保留在情报抽屉。 */
 function mapEventFeedHtml(state: GameState): string {
-  const important = /没能再起来|停止了呼吸|处决了|特殊处决|砸毁了|砸烂了|你砸了|立即断电|电话线被剪断|封锁了|放下木板|踩中捕兽夹|报警成功|成功逃离|逃出了房子|通过出口|已抵达逃生点|地图出现两个逃生点|逃生点开启|大门开启|警报升高！猎场出现逃生点|被警察逮捕|被同伴救起|【环境事件】|【狩猎信号】|雷雨|电话突然响起|玻璃碎裂声|灯光突然闪烁|飞斧未投出|行动点不足|未解锁|未满足|不可用|被阻|无法|不能|需要|未能|没有|尚未|不在|失败/;
+  const important = /没能再起来|停止了呼吸|处决了|特殊处决|砸毁了|砸烂了|你砸了|立即断电|电话线被剪断|封锁了|放下木板|踩中捕兽夹|报警成功|成功逃离|逃出了房子|通过出口|已抵达逃生点|地图出现两个逃生点|逃生点开启|大门开启|警报升高！猎场出现逃生点|被警察逮捕|被同伴救起|【环境事件】|雷雨|电话突然响起|玻璃碎裂声|灯光突然闪烁|飞斧未投出|行动点不足|未解锁|未满足|不可用|被阻|无法|不能|需要|未能|没有|尚未|不在|失败/;
   const recent = state.log.filter((line) => {
     const match = line.match(/^\[第 (\d+) 回合\]/);
     const turn = match ? Number(match[1]) : state.turn;
-    return state.turn - turn <= 3 && important.test(line);
-  }).slice(0, 5).reverse();
-  if (!recent.length) return '';
+    return state.turn - turn <= 2 && important.test(line);
+  }).slice(0, 3).reverse();
+
+  const heard = state.disturbances
+    .filter((disturbance) => state.trailClock - disturbance.clock <= 3)
+    .map((disturbance) => ({ disturbance, distance: roomDistance(state.playerRoom, disturbance.room) }))
+    .filter(({ distance, disturbance }) => distance > 0 && distance <= 3 && !state.explored.includes(disturbance.room))
+    .sort((a, b) => b.disturbance.clock - a.disturbance.clock)
+    .slice(0, 2)
+    .map(({ disturbance }) => {
+      const from = ROOM_MAP[state.playerRoom].cell;
+      const to = ROOM_MAP[disturbance.room].cell;
+      const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+      const dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+      const direction = Math.abs(dx) + Math.abs(dy) < 2
+        ? '附近'
+        : Math.abs(dx) > Math.abs(dy)
+          ? (dx < 0 ? '左侧' : '右侧')
+          : (dy < 0 ? '楼上方向' : '楼下方向');
+      return `<div class="map-event sound-clue"><b>声音线索</b> · ${direction}传来${escape(disturbance.label)}，来源尚未确认。</div>`;
+    });
+
+  if (!recent.length && !heard.length) {
+    return '<div class="map-event-feed quiet" aria-live="polite"><span class="map-event-feed-title">现场动态</span><div class="map-event">暂时没有可辨认的新动静。安静不代表这里没有人。</div></div>';
+  }
   return `<div class="map-event-feed" aria-live="polite">
-    <span class="map-event-feed-title">现场动态 · 行动反馈</span>
+    <span class="map-event-feed-title">现场动态 · 即时情报</span>
+    ${heard.join('')}
     ${recent.map((line, index) => `<div class="map-event ${index === recent.length - 1 ? 'latest' : ''}">${escape(line.replace(/^\[第 \d+ 回合\]\s*/, ''))}</div>`).join('')}
   </div>`;
 }
