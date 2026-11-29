@@ -35,7 +35,7 @@ function doorClearanceBounds(room: RoomId): Bounds[] {
     const vertical = door.orientation === 'vertical';
     const doorSpanOnMapAxis = 3.2 * (vertical ? layoutAspectNum() : 1);
     const span = Math.max(18, Math.min(58, doorSpanOnMapAxis / (vertical ? rect.height : rect.width) * 100 + 7));
-    const depth = 28;
+    const depth = 18;
     if (vertical) {
       return [{
         left: x < 50 ? 0 : 100 - depth,
