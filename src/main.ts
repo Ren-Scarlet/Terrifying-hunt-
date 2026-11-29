@@ -329,7 +329,7 @@ function syncLocalVision(): void {
     person.room === game!.playerRoom && person.role !== 'police' && person.hp > 0 && !person.hidden,
   );
   for (const person of localPeople) {
-    if (!survivorCanSeePlayer(game, person) || localSpottedIds.has(person.id)) continue;
+    if (playerIsHidden(game) || !survivorCanSeePlayer(game, person) || localSpottedIds.has(person.id)) continue;
     localSpottedIds.add(person.id);
     if (isRoomLit(game, person.room)) {
       if (person.alert < 40) applyAlertEvent(person, 'player_enters');
