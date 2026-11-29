@@ -775,13 +775,16 @@ button { font-family: inherit; cursor: pointer; }
   text-align: left;
   transition: border-color .15s, background .15s;
 }
-.roster-person.dead { cursor: default; opacity: .78; border-color: #382827; background: #100d0e; }
+.roster-person.dead { cursor: default; opacity: .9; border-color: #382827; background: #100d0e; }
+.execution-site.exhausted { opacity: .42; filter: grayscale(.8); cursor: not-allowed; }
+.execution-site small { margin-left: 4px; color: #d2a18a; font-size: 9px; }
 .roster-person.dead .roster-death-icon {
   width: 42px; height: 42px; flex: 0 0 42px; padding: 5px;
   object-fit: contain; border: 1px solid #63312e; background: #170d0e;
   filter: none;
 }
 .roster-dead-tag { margin-left: 4px; color: #d17b72; font-size: 9px; font-style: normal; }
+.roster-person .roster-death-method { display: block; color: #d39a82; font-size: 9px; letter-spacing: .2px; }
 .survivor-roster { max-height: 390px; grid-template-columns: 1fr; }
 .intel-grid .roster.survivor-roster { grid-template-columns: 1fr; }
 .survivor-roster .roster-person { min-width: 0; }

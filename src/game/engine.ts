@@ -1382,8 +1382,7 @@ export function powerBlockReason(state: GameState, powerId: string): string { re
 export function beginGhostfaceNightfall(state: GameState): string | null {
   if (state.killer !== '鬼面' || state.energy < 1 || state.ghostfaceLockTurn === state.turn) return null;
   const targets = state.people.filter((person) =>
-    person.hp > 0 && !person.hidden &&
-    (person.room === state.playerRoom || ROOM_MAP[state.playerRoom].neighbors.includes(person.room)),
+    person.hp > 0 && person.role !== 'police' && isPersonVisible(state, person),
   );
   const target = targets.sort((a, b) => (b.watchValue ?? 0) - (a.watchValue ?? 0))[0];
   if (!target) return null;
@@ -1404,7 +1403,8 @@ export function resolveGhostfaceNightfall(state: GameState, targetId: string, su
   if (!success) {
     state.nightfallActive = false;
     state.ghostfaceLockTurn = state.turn;
-    log(state, '机会从指缝里溜走：夜幕解除，你失去无法侦测，本回合不能再使用夜幕。');
+    target.alert = Math.min(100, Math.max(0, target.alert) + 20);
+    log(state, `机会从指缝里溜走：${target.name}察觉到异样，警觉 +20（${target.alert}/100）。夜幕解除，本回合不能再次使用。`);
     return true;
   }
   const dark = !isRoomLit(state, state.playerRoom);

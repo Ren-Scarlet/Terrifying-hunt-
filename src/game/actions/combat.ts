@@ -109,7 +109,9 @@ export function executeQtePerson(host: NpcHost, state: GameState, targetId: stri
   state.energy -= 1;
   host.executePerson(state, target);
   if (!state.people.some((person) => person.id === target.id)) {
-    createExecutionScene(state, { kind: 'qte', victim: target, success });
+    const qteScene = createExecutionScene(state, { kind: 'qte', victim: target, success });
+    const corpse = state.corpseMarkers.find((body) => body.personId === target.id);
+    if (corpse) corpse.deathMethod = `QTE处决 · ${qteScene.title}`;
     if (success) {
       awardBlood(state, 'brutal', `完美 QTE 处决 · ${target.name}`, QTE_PERFECT_BONUS, { key: `execution:qte:${target.id}`, limit: 1 });
       markBloodEvent(state, 'execution:qte');
@@ -138,6 +140,11 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   if (reason) {
     host.log(state, reason);
     return false;
+  }
+  // 鬼面一旦发动攻击（即使被躲开），夜幕的无法侦测立即结束。
+  if (state.killer === '鬼面' && state.nightfallActive) {
+    state.nightfallActive = false;
+    host.log(state, '鬼面发动攻击，夜幕隐匿解除。');
   }
   const target = host.findVictim(state, state.playerRoom, Infinity, false, targetId)!;
   state.chaseTargetId = target.id;

@@ -247,6 +247,7 @@ export function createGame(
     itemBoxes: [],
     corpseRooms: [],
     corpseMarkers: [],
+    executionSiteUses: {},
     exhaustPile: [],
     powerPile: [],
     sadakoHidden: killerId === '贞子',

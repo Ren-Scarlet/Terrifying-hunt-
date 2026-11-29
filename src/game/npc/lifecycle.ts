@@ -34,7 +34,13 @@ export function killPerson(host: NpcHost, state: GameState, person: Person): voi
   if (!state.corpseRooms.includes(person.room)) state.corpseRooms.push(person.room);
   if (person.role !== 'police') {
     // 保留死者身份与房间；地图和幸存者列表统一显示姓名 + 已上传的死亡图标。
-    state.corpseMarkers.push({ room: person.room, personId: person.id, name: person.name });
+    const scene = state.executionScene?.victimId === person.id ? state.executionScene : null;
+    const deathMethod = scene
+      ? scene.kind === 'special' ? scene.title : scene.kind === 'qte' ? `QTE处决 · ${scene.title}` : `处决 · ${scene.title}`
+      : person.bleed > 0 || /流血/.test(person.activity) ? '流血死亡'
+        : (person.curse ?? 0) >= 7 ? '录像带诅咒'
+          : '被杀手击杀';
+    state.corpseMarkers.push({ room: person.room, personId: person.id, name: person.name, deathMethod });
   }
   if (state.bitterMurmurReady && person.role !== 'police') {
     state.bitterMurmurReady = false;
@@ -224,6 +230,11 @@ export function executeCarriedPerson(host: NpcHost, state: GameState, methodId: 
     host.log(state, '这里没有可用的特殊处决场地。');
     return false;
   }
+  const roomUses = state.executionSiteUses?.[state.playerRoom] ?? 0;
+  if (roomUses >= 3) {
+    host.log(state, `这间屋子的特殊处决点已经达到使用上限（${roomUses}/3）。换一间屋子继续处决吧。`);
+    return false;
+  }
   if (state.energy < 1) { host.log(state, '行动点不足，无法完成特殊处决。'); return false; }
   state.energy -= 1;
   const name = person.name;
@@ -238,6 +249,8 @@ export function executeCarriedPerson(host: NpcHost, state: GameState, methodId: 
   markBloodEvent(state, 'execution:location');
   killPerson(host, state, person);
   if (!state.executionMethodsUsed.includes(method.id)) state.executionMethodsUsed.push(method.id);
+  state.executionSiteUses ??= {};
+  state.executionSiteUses[method.room] = roomUses + 1;
   state.attackReady = true;
   host.addAlarm(state, 8);
   host.afterPlayerAction(state);
