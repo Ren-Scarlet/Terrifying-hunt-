@@ -1342,17 +1342,17 @@ function createGameActions(): ActionTable {
       const game = currentGame();
       const personId = target.dataset.personId;
       const ghosts = captureAttackGhosts();
-      const victimIsSurvivor = !!personId && game.people.some((person) => person.id === personId && person.role !== 'police');
       const killsBefore = game.kills;
       if (personId && throwHuntressHatchet(game, personId)) {
         const hitId = game.lastAttackedId ?? personId;
+        const hitSurvivor = game.people.some((person) => person.id === hitId && person.role !== 'police');
         pendingHatchetTarget = hitId;
         pendingMapAttackTarget = hitId;
         pendingMapAttackGhost = ghosts.get(hitId) ?? null;
         updateAttackGhostEscapeDirection(pendingMapAttackGhost, hitId);
         playSfx('huntressAxe');
-        if (victimIsSurvivor) playSurvivorHit(personId ? SURVIVOR_MAP[personId]?.gender ?? 'male' : 'male');
-        if (game.kills > killsBefore) playSurvivorDeath(SURVIVOR_MAP[personId]?.gender ?? 'male');
+        if (hitSurvivor) playSurvivorHit(SURVIVOR_MAP[hitId]?.gender ?? 'male');
+        if (game.kills > killsBefore) playSurvivorDeath(SURVIVOR_MAP[hitId]?.gender ?? 'male');
         lastLogHead = game.log[0] ?? '';
       }
       afterAction();
