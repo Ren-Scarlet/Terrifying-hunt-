@@ -59,7 +59,13 @@ export function isLocalPointBlocked(room: RoomId, point: LocalPoint, radius = 2.
 /** 连续移动的扫掠碰撞，防止一步跨过窄家具或穿过床沿。 */
 export function isLocalMovementBlocked(room: RoomId, from: LocalPoint, to: LocalPoint, radius = 2.8): boolean {
   return solidBounds(room, radius).some((rect) => {
-    if (inside(from, rect)) return inside(to, rect);
+    if (inside(from, rect)) {
+      if (!inside(to, rect)) return false;
+      const depth = (point: LocalPoint): number =>
+        Math.min(point.x - rect.left, rect.right - point.x, point.y - rect.top, rect.bottom - point.y);
+      // 玩家若从出生点/旧位置的家具重叠处开始，允许沿边缘方向逐步脱离。
+      return depth(to) >= depth(from) - 0.01;
+    }
     return segmentHitsRect(from, to, rect);
   });
 }
