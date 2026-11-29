@@ -353,12 +353,20 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
       c.beginPath();
       c.rect(r.x, r.y, r.w, r.h);
       c.clip();
-      tileFill(c, texture(mat), r, i + 1);
-      // 环境色：统一压低饱和度，同时给每个房间不同的冷暖
-      c.globalCompositeOperation = 'multiply';
-      c.fillStyle = ROOM_TINT[room.id];
-      c.fillRect(r.x, r.y, r.w, r.h);
-      c.globalCompositeOperation = 'source-over';
+      const isHaddonfieldStreet = state.mapId === 'lampkin' && room.id === 'garden';
+      if (isHaddonfieldStreet) {
+        // 兰普金的 garden 节点不再是草地，而是贯穿地图的住宅街道。
+        tileFill(c, texture('concrete'), r, i + 1);
+        c.fillStyle = 'rgba(22,25,28,.82)';
+        c.fillRect(r.x, r.y, r.w, r.h);
+      } else {
+        tileFill(c, texture(mat), r, i + 1);
+        // 环境色：统一压低饱和度，同时给每个房间不同的冷暖
+        c.globalCompositeOperation = 'multiply';
+        c.fillStyle = ROOM_TINT[room.id];
+        c.fillRect(r.x, r.y, r.w, r.h);
+        c.globalCompositeOperation = 'source-over';
+      }
       // 房角的灰与污渍
       const rand = rng(i * 31 + 7);
       for (let s = 0; s < 4; s++) {
@@ -383,6 +391,52 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
       g2.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = g2;
       c.fillRect(r.x, r.y, r.w * 0.14, r.h);
+
+      if (isHaddonfieldStreet) {
+        // 住宅大马路的双侧路缘与断续中心线。
+        c.save();
+        c.strokeStyle = 'rgba(188,176,142,.42)';
+        c.lineWidth = Math.max(1.2, r.w * 0.012);
+        c.beginPath();
+        c.moveTo(r.x + r.w * 0.12, r.y);
+        c.lineTo(r.x + r.w * 0.12, r.y + r.h);
+        c.moveTo(r.x + r.w * 0.88, r.y);
+        c.lineTo(r.x + r.w * 0.88, r.y + r.h);
+        c.stroke();
+        c.strokeStyle = 'rgba(216,190,118,.48)';
+        c.lineWidth = Math.max(1, r.w * 0.008);
+        c.setLineDash([r.h * 0.035, r.h * 0.028]);
+        c.beginPath();
+        c.moveTo(r.x + r.w * 0.5, r.y);
+        c.lineTo(r.x + r.w * 0.5, r.y + r.h);
+        c.stroke();
+        c.restore();
+      }
+
+      // 两栋住宅的门廊边各摆南瓜灯，形成哈登菲尔德的标志性街景。
+      if (state.mapId === 'lampkin' && (room.id === 'hall' || room.id === 'study')) {
+        const px = room.id === 'hall' ? r.x + r.w * 0.86 : r.x + r.w * 0.14;
+        const py = r.y + r.h * 0.78;
+        c.save();
+        c.translate(px, py);
+        c.fillStyle = 'rgba(0,0,0,.35)';
+        c.beginPath();
+        c.ellipse(1, 4, r.w * 0.045, r.h * 0.035, 0, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#b95d20';
+        c.beginPath();
+        c.ellipse(0, 0, r.w * 0.045, r.h * 0.04, 0, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = 'rgba(65,35,18,.75)';
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(-r.w * 0.02, 0);
+        c.lineTo(r.w * 0.02, 0);
+        c.stroke();
+        c.fillStyle = '#52613a';
+        c.fillRect(-1, -r.h * 0.05, 2, r.h * 0.05);
+        c.restore();
+      }
       c.restore();
     });
   }
@@ -743,7 +797,9 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
       c.beginPath();
       c.rect(r.x, r.y, r.w, r.h);
       c.clip();
-      propsForRoom(room.id).forEach((p, j) => drawProp(c, p, r, i * 130 + j * 17 + 5));
+      if (!(state.mapId === 'lampkin' && room.id === 'garden')) {
+        propsForRoom(room.id).forEach((p, j) => drawProp(c, p, r, i * 130 + j * 17 + 5));
+      }
       c.restore();
     });
 
