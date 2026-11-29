@@ -442,10 +442,10 @@ export function propsForRoom(roomId: RoomId): Prop[] {
     const x = (door.left - room.rect.left) / room.rect.width;
     const y = (door.top - room.rect.top) / room.rect.height;
     if (door.orientation === 'vertical') {
-      // 入口向内保留约三分之一房深的通道；不把房间中心整条走廊清空，家具仍可形成绕行路线。
-      return [{ left: x < 0.5 ? 0 : 0.65, right: x < 0.5 ? 0.35 : 1, top: Math.max(0, y - 0.17), bottom: Math.min(1, y + 0.17) }];
+      // 入口向内保留约四成房深的通道；不把房间中心整条走廊清空，家具仍可形成绕行路线。
+      return [{ left: x < 0.5 ? 0 : 0.58, right: x < 0.5 ? 0.42 : 1, top: Math.max(0, y - 0.17), bottom: Math.min(1, y + 0.17) }];
     }
-    return [{ left: Math.max(0, x - 0.17), right: Math.min(1, x + 0.17), top: y < 0.5 ? 0 : 0.65, bottom: y < 0.5 ? 0.35 : 1 }];
+    return [{ left: Math.max(0, x - 0.17), right: Math.min(1, x + 0.17), top: y < 0.5 ? 0 : 0.58, bottom: y < 0.5 ? 0.42 : 1 }];
   });
 
   return props.filter((prop) => {
