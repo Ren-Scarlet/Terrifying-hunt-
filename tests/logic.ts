@@ -2106,7 +2106,7 @@ function caseChaseAndGhostface(): void {
   ghostFail.energy = 4;
   const blindSide = ROOM_MAP[ghostFail.playerRoom].neighbors.find((room) => !isRoomVisible(ghostFail, room));
   if (blindSide) {
-    failTarget.room = blindSide;
+    ghostFail.people.forEach((person) => { person.room = blindSide; person.hidden = false; person.trackedTurns = 0; });
     check('鬼面：夜幕不会锁定视野外相邻房间的人', beginGhostfaceNightfall(ghostFail) === null);
     failTarget.room = ghostFail.playerRoom;
   }
