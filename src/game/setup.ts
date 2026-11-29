@@ -308,26 +308,7 @@ export function createGame(
   // 电话放在最后抽：不改变前面布局 / NPC 的随机序列，避免影响既有对局与测试。
   state.phones = pickPhoneRooms(state);
   state.crows = pickCrowRooms(state, state.phones);
-  // 狩猎信号只报告大致方位，不暴露姓名或精确房间，避免把鬼怪变成侦探。
-  const maxX = Math.max(...ROOMS.map((room) => room.cell.left + room.cell.width));
-  const maxY = Math.max(...ROOMS.map((room) => room.cell.top + room.cell.height));
-  const quadrantOf = (roomId: RoomId): string => {
-    const cell = ROOM_MAP[roomId].cell;
-    const left = cell.left + cell.width / 2 < maxX / 2;
-    const upper = cell.top + cell.height / 2 < maxY / 2;
-    return upper ? (left ? '左上' : '右上') : (left ? '左下' : '右下');
-  };
-  const livingPeople = state.people.filter((person) => person.role !== 'police' && person.hp > 0);
-  const remotePeople = livingPeople.filter((person) => !state.explored.includes(person.room));
-  if (livingPeople.length) {
-    const source = randomOf(remotePeople.length ? remotePeople : livingPeople);
-    log(state, `【狩猎信号】${quadrantOf(source.room)}区域传来一声短促的碰撞声，随后又安静下来。`);
-  }
-  const breakerSignal = [...state.powerCircuits].sort((a, b) => {
-    const ca = ROOM_MAP[a.breakerRoom].cell, cb = ROOM_MAP[b.breakerRoom].cell;
-    return (cb.left + cb.width / 2 + cb.top + cb.height / 2) - (ca.left + ca.width / 2 + ca.top + ca.height / 2);
-  })[0];
-  if (breakerSignal) log(state, `【狩猎信号】${quadrantOf(breakerSignal.breakerRoom)}区域传来持续的电流嗡鸣，那里似乎有区域电闸。`);
+  // 开局不再强制给出幸存者方位或电闸方向；情报由本局真实行动动态产生。
 
   return state;
 }
