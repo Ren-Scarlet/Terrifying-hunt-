@@ -7,7 +7,7 @@
  * 运行：npm run check
  */
 import { STARTING_DECK } from '../src/game/data/cards';
-import { ROOM_MAP } from '../src/game/rooms';
+import { ROOM_MAP, ROOMS } from '../src/game/rooms';
 import { createGame } from '../src/game/setup';
 import {
   cabinetRoomsFor,
