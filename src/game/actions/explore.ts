@@ -289,6 +289,7 @@ export function searchRoom(host: NpcHost, state: GameState): boolean {
   const here = peopleInRoom(state, state.playerRoom).filter((p) => p.role !== 'police');
   const found = here.filter((p) => p.hidden);
   const hasCabinet = cabinetRoomsFor(state).includes(state.playerRoom) || (state.mapId === 'badham' && ['nursery', 'storage', 'guestroom'].includes(state.playerRoom));
+  const hiddenBodies = hasCabinet ? state.corpseMarkers.filter((body) => body.room === state.playerRoom && body.hidden) : [];
   host.log(state, `你翻查${roomName(state.playerRoom)}（消耗 ${SEARCH_COST} 点行动点）。`);
   // 先无条件把藏着的人揪出来：卡牌可能把人挪到没有柜子的房间，不能让他白藏
   found.forEach((p) => {
@@ -298,7 +299,13 @@ export function searchRoom(host: NpcHost, state: GameState): boolean {
     awardBlood(state, 'hunt', `捕获躲藏者 · ${p.name}`, BLOOD.hiddenCapture, { key: `capture-hidden:${p.id}`, limit: 1 });
     host.log(state, `${p.name} 被你从藏身处拖了出来。`);
   });
-  if (!found.length) {
+  if (hiddenBodies.length) {
+    hiddenBodies.forEach((body) => {
+      body.hidden = false;
+      host.log(state, `你打开柜门，发现了 ${body.name} 的尸体。尸体被拖出后，柜子重新腾出了藏身空间。`);
+    });
+  }
+  if (!found.length && !hiddenBodies.length) {
     host.log(state, hasCabinet ? '柜子里空空的，只有旧衣服和灰。' : '这间屋子没有能藏人的柜子。');
   }
   host.scoutRoom(state, state.playerRoom, 1);
