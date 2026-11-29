@@ -391,10 +391,10 @@ function caseMyersStalkingAndFearRadius(): void {
   stalking.energy = 5;
   stalking.stealthActions = 1;
   const stalkStart = stalking.stalkMeter;
-  check('迈尔斯：落单目标提供基础尾随值与额外收益',
+  check('迈尔斯：无法侦测时仍获得尾随收益，但不增加目标警戒',
     usePower(stalking, 'myers_gaze') && stalking.stalkMeter === stalkStart + 20 && stalking.energy === 4 &&
-    stalking.stalkPressure === 0 && prey.alert >= 60,
-    `stalk=${stalking.stalkMeter} AP=${stalking.energy}`);
+    stalking.stalkPressure === 0 && prey.alert === 0,
+    `stalk=${stalking.stalkMeter} AP=${stalking.energy} alert=${prey.alert}`);
 
   const groupStalk = createGame(STARTING_DECK, undefined, '迈克尔·迈尔斯');
   const visibleGroup = groupStalk.people.filter((person) => person.role !== 'police');
@@ -2388,7 +2388,7 @@ function caseNewPerkSystem(): void {
   markedCombo.energy = 4;
   markedCombo.attackReady = true;
   const strikePlayed = playCard(markedCombo, 'test-marked-strike');
-  check('卡牌联动：猎物标记 → 追猎处刑，指定目标并兑现 +1 伤害',
+  check('卡牌联动：猎物标记 → 追猎突袭，指定目标并兑现 +1 伤害',
     markPlayed && markPrimed && strikePlayed && markedTarget.hp === 2 &&
     markedTarget.bleed >= 1 && (markedTarget.statusEffects?.deepWound ?? 0) > 0,
     `hp=${markedTarget.hp} tracked=${markedTarget.trackedTurns} bleed=${markedTarget.bleed}`);
