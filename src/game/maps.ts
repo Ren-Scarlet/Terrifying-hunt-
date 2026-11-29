@@ -1,5 +1,5 @@
 import { ROOM_MAP, ROOMS } from './rooms';
-import type { LayoutGround } from './layoutTemplates';
+import type { LayoutGround, LayoutStyle } from './layoutTemplates';
 import { random } from './random';
 import type { RoomId } from './types';
 import type { LayoutStyle } from './layoutTemplates';
