@@ -183,7 +183,7 @@ export function npcTurn(host: NpcHost, state: GameState): void {
     // 普通情况下锁门能暂时保护幸存者；但杀手已瞬移/进入同一房间时，
     // 幸存者会立即解锁并夺门逃跑，避免被困在房间里只能等死。
     if (isLocked(state, person.room)) {
-      if (state.playerRoom === person.room && person.alert >= 25 && person.movesThisTurn < REACT_MOVE_CAP) {
+      if (state.playerRoom === person.room && person.movesThisTurn < REACT_MOVE_CAP) {
         state.roomLocks[person.room] = 0;
         person.alert = Math.max(person.alert, 80);
         person.fear = clamp(person.fear + 12, 0, 100);
