@@ -411,8 +411,9 @@ export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround 
       const ay = ra.top + ra.height / 2, by = rb.top + rb.height / 2;
       return ay - by || (ra.left + ra.width / 2) - (rb.left + rb.width / 2);
     });
+  const fixedRoomIds = new Set(fixedRooms.map((fixed) => fixed.room));
   const freeRooms = template.roomOrder
-    .filter((id) => id !== ENTRY_ROOM && id !== EXIT_ROOM)
+    .filter((id) => id !== ENTRY_ROOM && id !== EXIT_ROOM && !fixedRoomIds.has(id))
     .map((id) => roomById.get(id))
     .filter((room): room is Room => Boolean(room));
   // 走廊优先分配给接近方形的区域，避免偶尔生成一整条横跨地图的极长走廊。

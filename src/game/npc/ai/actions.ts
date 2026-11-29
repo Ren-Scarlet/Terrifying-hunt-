@@ -8,7 +8,7 @@ import { SURVIVOR_INJURED_HP } from '../../constants';
 import { roomName } from '../../missions';
 import { roomDistance } from '../../navigation';
 import { nextStepToward } from '../../world/pathfinding';
-import { random, randomOf } from '../../random';
+import { random } from '../../random';
 import { ROOM_MAP } from '../../rooms';
 import type { GameState, Person } from '../../types';
 import { canStand, isLocked, peopleInRoom } from '../../world/roomState';
