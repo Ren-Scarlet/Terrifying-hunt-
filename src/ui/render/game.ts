@@ -1022,7 +1022,7 @@ function personSlotStyle(state: GameState, roomId: RoomId, personId: string, ind
               ? `<small class="killer-addon-mods" title="本局配件加成">${escape(modifierSummary(state).join(' · '))}</small>`
               : ''}
           </div>
-          <div class="killer-hud-abilities" aria-label="杀手能力图标 · 按 1–4 使用">
+          <div class="killer-hud-abilities" aria-label="杀手能力图标 · 鼠标右键使用">
             <div class="killer-power-grid">${powerButtonHtml(state, killer)}</div>
           </div>
           <div class="killer-hud-resources" aria-label="杀戮值与行动点">
