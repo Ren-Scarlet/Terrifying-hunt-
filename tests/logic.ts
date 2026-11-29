@@ -2561,7 +2561,7 @@ let layoutDoorMarkerFailures = 0;
 for (let seed = 1; seed <= 40; seed += 1) {
   withRandomSource(createSeededRandom(seed), () => buildLayout());
   layoutCounts.add(ROOMS.length);
-  if (ROOMS.length !== 23) layoutCountFailures += 1;
+  if (ROOMS.length !== 28) layoutCountFailures += 1;
   const rects = ROOMS.map((room) => room.rect);
   for (let i = 0; i < rects.length; i += 1) {
     for (let j = i + 1; j < rects.length; j += 1) {
@@ -2602,10 +2602,14 @@ for (let seed = 1; seed <= 40; seed += 1) {
   if (new Set(ROOMS.map((room) => room.size)).size < 2) layoutSizeVarietyFailures += 1;
 }
 buildLayout();
+const lampkinRoad = ['street_exit_west','street_west','street_center','street_east','street_exit_east'] as const;
+const roadRooms = lampkinRoad.map((id) => ROOM_MAP[id]);
+check('兰普金街：中央马路由五个独立网格房间组成', roadRooms.every((room) => room.cell.top === roadRooms[0].cell.top && room.cell.height === roadRooms[0].cell.height) && roadRooms.every((room, index) => index === 0 || room.cell.left > roadRooms[index - 1].cell.left));
+check('兰普金街：中央马路分段连续连通，左右出口固定', roadRooms.every((room, index) => index === 0 || room.neighbors.includes(lampkinRoad[index - 1])) && HUNTING_GROUNDS.find((ground) => ground.id === 'lampkin')?.escapeRooms?.join('|') === 'street_exit_west|street_exit_east');
 check('不规则地图：40 组随机布局无房间重叠', layoutOverlapFailures === 0, `overlap=${layoutOverlapFailures}`);
 check('不规则地图：所有门都位于真实共边处', layoutAdjacencyFailures === 0, `invalid doors=${layoutAdjacencyFailures}`);
 check('不规则地图：每条可通行邻接边都有门形标记位置', layoutDoorMarkerFailures === 0, `missing door markers=${layoutDoorMarkerFailures}`);
-check('主题地图：每局固定使用 23 间核心房间', layoutCountFailures === 0 && layoutCounts.size === 1 && layoutCounts.has(23), `counts=${[...layoutCounts].sort((a,b)=>a-b).join(',')}`);
+check('兰普金街：固定道路地标加入后仍保持 28 间活动房间', layoutCountFailures === 0 && layoutCounts.size === 1 && layoutCounts.has(28), `counts=${[...layoutCounts].sort((a,b)=>a-b).join(',')}`);
 check('不规则地图：每局房间保持全图连通', layoutConnectivityFailures === 0, `disconnected maps=${layoutConnectivityFailures}`);
 check('主题地图：独立出口是外围叶节点，后院不再进入新地图', layoutExitFailures === 0, `invalid exit layouts=${layoutExitFailures}`);
 check('不规则地图：每局至少出现三种房间尺寸', layoutSizeVarietyFailures === 0, `low-variety maps=${layoutSizeVarietyFailures}`);
