@@ -48,7 +48,12 @@ import {
   togglePowerCircuit,
   usePower,
   wipeBlade,
+  isPersonVisible,
+  isRoomLit,
 } from './game/engine';
+import { applyAlertEvent } from './game/npc/ai/model';
+import { survivorCanSeePlayer } from './game/world/perception';
+import { playerIsHidden } from './game/npc/ai/predicates';
 import { applyAchievements } from './game/achievements';
 import type { AchievementDef } from './game/achievements';
 import { renderAchievements } from './ui/render/achievements';
@@ -147,6 +152,7 @@ let pendingMapAttackGhost: AttackGhost | null = null;
 let heldMoveKey: string | null = null;
 let heldMoveTimer = 0;
 let pendingMapWalk = false;
+let localSpottedIds = new Set<string>();
 let lastShownExecutionSeq = 0;
 
 const app = document.getElementById('app')!;
@@ -317,6 +323,33 @@ function nextRoomInDirection(key: string): RoomId | null {
   return candidates[0] && candidates[0].score > 0.25 ? candidates[0].id : null;
 }
 
+function syncLocalVision(): void {
+  if (!game || !inGame()) return;
+  const localPeople = game.people.filter((person) =>
+    person.room === game!.playerRoom && person.role !== 'police' && person.hp > 0 && !person.hidden,
+  );
+  for (const person of localPeople) {
+    if (!survivorCanSeePlayer(game, person) || localSpottedIds.has(person.id)) continue;
+    localSpottedIds.add(person.id);
+    if (isRoomLit(game, person.room)) {
+      if (person.alert < 40) applyAlertEvent(person, 'player_enters');
+      person.activity = '看见屠夫，警戒上升，准备逃离';
+      game.log.unshift(`${person.name} 看见了你，警戒升至 ${person.alert}/100。`);
+    } else {
+      person.alert = Math.min(100, person.alert + 6);
+      person.activity = '黑暗中察觉到动静，但没有看清屠夫';
+      game.log.unshift(`${person.name} 在黑暗中听见动静，警戒 +6。`);
+    }
+    if (game.log.length > 80) game.log.length = 80;
+  }
+
+  // 同屋人物图标严格服从玩家视野锥；被遮挡/转到身后时不会继续显示。
+  app.querySelectorAll<HTMLElement>('.room.current .person-chip[data-person-id]').forEach((chip) => {
+    const person = game!.people.find((item) => item.id === chip.dataset.personId);
+    chip.hidden = !person || !isPersonVisible(game!, person);
+  });
+}
+
 function performHeldMovement(key: string): boolean {
   if (!game || !inGame() || game.phase !== 'playing') return false;
   if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting) return false;
@@ -346,6 +379,7 @@ function performHeldMovement(key: string): boolean {
     }
     playStep();
     syncImmersivePlayerPosition();
+    syncLocalVision();
     return true;
   }
 
@@ -354,6 +388,7 @@ function performHeldMovement(key: string): boolean {
   if (!nextRoom) return false;
   const previousRoom = game.playerRoom;
   if (!movePlayer(game, nextRoom)) return false;
+  localSpottedIds = new Set<string>();
   game.playerLocalPosition = {
     x: key === 'a' ? 92 : key === 'd' ? 8 : 50,
     y: key === 'w' ? 92 : key === 's' ? 8 : 50,
@@ -548,7 +583,10 @@ function render(): void {
     selectedPersonId = null;
   }
   syncScene();
-  if (immersiveActive) syncImmersiveCamera(app);
+  if (immersiveActive) {
+    syncImmersiveCamera(app);
+    syncLocalVision();
+  }
   syncHuntAlerts();
 }
 
