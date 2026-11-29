@@ -352,18 +352,19 @@ function clearHeldMovement(): void {
 }
 
 function nextRoomInDirection(key: string): RoomId | null {
-  if (!game) return null;
+  const state = game;
+  if (!state) return null;
   const direction = key === 'w' ? { x: 0, y: -1 } : key === 's' ? { x: 0, y: 1 } : key === 'a' ? { x: -1, y: 0 } : { x: 1, y: 0 };
-  const current = ROOM_MAP[game.playerRoom].rect;
+  const current = ROOM_MAP[state.playerRoom].rect;
   const cx = current.left + current.width / 2;
   const cy = current.top + current.height / 2;
-  const position = game.playerLocalPosition ?? { x: 50, y: 50 };
-  const candidates = ROOM_MAP[game.playerRoom].neighbors.map((id) => {
+  const position = state.playerLocalPosition ?? { x: 50, y: 50 };
+  const candidates = ROOM_MAP[state.playerRoom].neighbors.map((id) => {
     const rect = ROOM_MAP[id].rect;
     const dx = rect.left + rect.width / 2 - cx;
     const dy = rect.top + rect.height / 2 - cy;
     const length = Math.hypot(dx, dy) || 1;
-    const door = doorMarkerPosition(game.playerRoom, id);
+    const door = doorMarkerPosition(state.playerRoom, id);
     let doorDistance = 100;
     if (door) {
       const localX = (door.left - current.left) / current.width * 100;
