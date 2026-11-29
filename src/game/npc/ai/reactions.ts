@@ -11,6 +11,7 @@ import { roomDistance } from '../../navigation';
 import { random, randomOf } from '../../random';
 import { ROOM_MAP } from '../../rooms';
 import { SURVIVOR_MAP } from '../../survivors';
+import type { NpcThreat } from '../../survivors';
 import type { GameState, Person, RoomId } from '../../types';
 import { isLocked, isObstacle, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
 import { survivorCanSeePlayer } from '../../world/perception';
@@ -190,7 +191,7 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
 
   here.forEach((person) => {
     if (person.hidden) return;
-    const threat = SURVIVOR_MAP[person.id]?.threat;
+    const threat = SURVIVOR_MAP[person.id]?.threat as NpcThreat | undefined;
 
     // 刚被追上来的人：他已经在你面前了，这一下跑不掉
     if (person.id === host.getChasedId()) {
