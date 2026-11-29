@@ -406,8 +406,11 @@ function caseMyersStalkingAndFearRadius(): void {
     `visible=${visibleGroup.length} stalk=${groupStalk.stalkMeter}`);
 
   const counterStalk = createGame(STARTING_DECK, undefined, '迈克尔·迈尔斯');
+  counterStalk.roomLocks = {};
+  counterStalk.barricades = [];
   const counterTarget = counterStalk.people.find((person) => person.role !== 'police')!;
-  const forwardVisibleRoom = ROOM_MAP[counterStalk.playerRoom].neighbors.find((room) => isRoomVisible(counterStalk, room));
+  const forwardVisibleRoom = ROOM_MAP[counterStalk.playerRoom].neighbors.find((room) =>
+    isRoomVisible(counterStalk, room) && ROOM_MAP[room].neighbors.some((next) => next !== counterStalk.playerRoom));
   if (forwardVisibleRoom) {
     counterStalk.people.forEach((person) => {
       if (person.role !== 'police' && person.id !== counterTarget.id) {
