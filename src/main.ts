@@ -42,6 +42,9 @@ import {
   searchRoom,
   sabotageSiteItem,
   destroyItemBox,
+  carryCorpse,
+  dropCarriedCorpse,
+  hideCarriedCorpse,
   sadakoTeleport,
   breakPhone,
   breakDoor,
@@ -1156,6 +1159,22 @@ function createGameActions(): ActionTable {
     'execute-qte': ({ target }) => {
       const personId = target.dataset.personId;
       if (personId) startExecutionQte(personId);
+    },
+
+    'carry-corpse': ({ target }) => {
+      const personId = target.dataset.personId;
+      if (personId && carryCorpse(currentGame(), personId)) playSfx('click');
+      afterAction();
+    },
+
+    'drop-carried-corpse': () => {
+      if (dropCarriedCorpse(currentGame())) playSfx('click');
+      afterAction();
+    },
+
+    'hide-carried-corpse': () => {
+      if (hideCarriedCorpse(currentGame())) playSfx('cabinet');
+      afterAction();
     },
 
     'drop-carried': () => {
