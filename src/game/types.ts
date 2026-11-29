@@ -246,7 +246,7 @@ export interface Person {
   /** 4 = 健康；累计受到 2 点伤害进入受伤，累计 4 点伤害倒地 */
   hp: number;
   marked: boolean;
-  /** 本局随机选中的血祭品；仅作身份标记，供卡牌与能力引用 */
+  /** 本局随机选中的血祭品；献祭击杀时额外获得 BLOOD.sacrificeKill 血点 */
   bloodSacrifice: boolean;
   /** 警戒值 0–100：越高越容易报警、求助或寻找逃生点。 */
   alert: number;
