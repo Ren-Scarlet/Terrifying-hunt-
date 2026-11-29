@@ -1414,9 +1414,9 @@ function caseNewMechanics() {
   victim.hp = 4;
   b.attackReady = true;
   attack(b, victim.id);
-  const afterAtk = !b.attackReady && b.energy === BASE_AP - 1;
+  const afterAtk = !b.attackReady && b.energy === BASE_AP;
   const wiped = wipeBlade(b);
-  check('Z 擦刀收回刀锋且消耗 1 点', afterAtk && wiped && b.attackReady && b.energy === BASE_AP - 2, `ready=${b.attackReady} energy=${b.energy}`);
+  check('Z 普通攻击不消耗 AP；擦刀仍消耗 1 点并收回刀锋', afterAtk && wiped && b.attackReady && b.energy === BASE_AP - 1, `ready=${b.attackReady} energy=${b.energy}`);
 
   // 同屋目击者：另一个人不会站着发呆
   const g = newGame();
