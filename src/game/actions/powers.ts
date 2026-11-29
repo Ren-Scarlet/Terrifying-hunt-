@@ -307,6 +307,7 @@ export function usePower(host: NpcHost, state: GameState, powerId: string): bool
       const back = state.blinkReturnRoom;
       state.blinkReturnRoom = null;
       state.playerRoom = back;
+      state.playerLocalPosition = { x: 50, y: 50 };
       state.nurseFollowUp = false;
       state.nurseFatiguePending = false;
       host.log(state, `你沿着残留的寒意回到${roomName(back)}，闪现的落点被抹掉了。`);
