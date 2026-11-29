@@ -1611,6 +1611,67 @@ registry.register('配件工坊', {
     render();
   },
 });
+function claimBloodwebOfferRandomly(killer: string): boolean {
+  if (!bloodwebOffers?.length) return false;
+  const offer = bloodwebOffers[Math.floor(Math.random() * bloodwebOffers.length)];
+  if (offer.kind === 'accessory') {
+    save = {
+      ...save,
+      accessories: { ...(save.accessories ?? {}), [offer.id]: (save.accessories?.[offer.id] ?? 0) + 1 },
+    };
+  } else if (offer.kind === 'card') {
+    if (!save.unlockedCards.includes(offer.id)) save = { ...save, unlockedCards: [...save.unlockedCards, offer.id] };
+  } else {
+    const amount = Number(offer.id.replace('credits_', '')) || 40;
+    save = { ...save, credits: save.credits + amount };
+  }
+  bloodwebOffers = null;
+  return true;
+}
+
+function buyBloodwebLevel(autoPick: boolean): boolean {
+  const killer = bloodwebKiller ?? save.killer ?? '迈克尔·迈尔斯';
+  // 普通升级必须先领取上一等级的奖励；连续升级则自动随机领取。
+  if (bloodwebOffers) {
+    if (!autoPick) {
+      pushHuntAlert('请先选择并领取本级配件', 'warn');
+      return false;
+    }
+    claimBloodwebOfferRandomly(killer);
+    writeSave(save);
+    playSfx('pickup');
+    render();
+    return true;
+  }
+  const progress = progressOf(save.progress, killer);
+  const cost = bloodwebCost(progress);
+  if (save.credits < cost) {
+    pushHuntAlert('血点不够，连续升级已停止', 'warn');
+    return false;
+  }
+  const nextProgress = addLevel(progress);
+  const nextProgressMap = { ...(save.progress ?? {}), [killer]: nextProgress };
+  save = {
+    ...save,
+    credits: save.credits - cost,
+    progress: nextProgressMap,
+    sharedCards: syncSharedCards(nextProgressMap, save.sharedCards),
+  };
+  const rolled = rollBloodweb(killer);
+  if (autoPick && rolled.length) {
+    bloodwebOffers = rolled;
+    claimBloodwebOfferRandomly(killer);
+  } else {
+    bloodwebOffers = rolled;
+  }
+  writeSave(save);
+  playSfx('stage');
+  if (autoPick) playSfx('pickup');
+  else playSfx('bloodwebUp');
+  render();
+  return true;
+}
+
 registry.register('血网', {
   bloodweb: () => {
     bloodwebKiller = save.killer ?? '迈克尔·迈尔斯';
@@ -1625,27 +1686,7 @@ registry.register('血网', {
     bloodwebOffers = null;
     render();
   },
-  'bloodweb-level': () => {
-    const killer = bloodwebKiller ?? save.killer ?? '迈克尔·迈尔斯';
-    const progress = progressOf(save.progress, killer);
-    const cost = bloodwebCost(progress);
-    if (save.credits < cost) {
-      pushHuntAlert('血点不够，先打一局吧', 'warn');
-      return;
-    }
-    const nextProgress = addLevel(progress);
-    save = {
-      ...save,
-      credits: save.credits - cost,
-      progress: { ...(save.progress ?? {}), [killer]: nextProgress },
-      sharedCards: syncSharedCards({ ...(save.progress ?? {}), [killer]: nextProgress }, save.sharedCards),
-    };
-    writeSave(save);
-    playSfx('stage');
-    bloodwebOffers = rollBloodweb(killer);
-    playSfx('bloodwebUp');
-    render();
-  },
+  'bloodweb-level': () => { buyBloodwebLevel(false); },
   'bloodweb-pick': ({ target }) => {
     const killer = bloodwebKiller ?? save.killer ?? '迈克尔·迈尔斯';
     const index = Number(target.dataset.index);
