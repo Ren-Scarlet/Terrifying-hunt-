@@ -159,6 +159,7 @@ export function createGame(
     cardsPlayed: [],
     npcAlarmed: false,
     carryPersonId: null,
+    carriedCorpseId: null,
     executionSiteHint: null,
     carryDistance: 0,
     markedKilled: 0,
