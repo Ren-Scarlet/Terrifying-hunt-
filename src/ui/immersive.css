@@ -4026,3 +4026,27 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
 .roster-person.escaped { opacity:.82; border-color:#45604c; background:#0d1510; }
 .roster-escape-icon { width:42px; height:42px; flex:0 0 42px; padding:5px; object-fit:contain; border:1px solid #45604c; background:#0d1710; }
 .roster-escaped-tag { margin-left:4px; color:#8fbd91; font-size:9px; font-style:normal; }
+
+/* 即时动态贴在左下角杀手 HUD 正上方，避免压住地图左上角。 */
+#app.immersive-game .map-event-feed {
+  left: 20px !important;
+  top: auto !important;
+  bottom: calc(18px + 205px) !important;
+  width: min(310px, 28vw) !important;
+  max-height: 22vh !important;
+}
+@media (max-width: 900px) {
+  #app.immersive-game .map-event-feed {
+    left: 10px !important;
+    bottom: 155px !important;
+    width: 250px !important;
+  }
+}
+@media (max-width: 700px) {
+  #app.immersive-game .map-event-feed {
+    left: 6px !important;
+    bottom: 125px !important;
+    width: 190px !important;
+    max-height: 18vh !important;
+  }
+}
