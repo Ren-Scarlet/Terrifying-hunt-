@@ -3996,7 +3996,6 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
 }
 
 /* 女猎手直线飞斧：由玩家当前位置飞向轨迹上的首个命中目标。 */
-#app.immersive-game .map-viewport { position: relative; }
 #app.immersive-game .hatchet-projectile {
   position: absolute;
   z-index: 48;
