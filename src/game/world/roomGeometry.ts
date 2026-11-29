@@ -1,4 +1,5 @@
-import { PROPS } from '../../ui/scene/config';
+import { PROPS, type Prop } from '../../ui/scene/config';
+import { doorMarkerPosition, ROOM_MAP } from '../rooms';
 import type { RoomId } from '../types';
 
 export interface LocalPoint { x: number; y: number }
@@ -11,20 +12,64 @@ const SOLID_PROPS = new Set([
 
 type Bounds = { left: number; top: number; right: number; bottom: number };
 
-function solidBounds(room: RoomId, padding = 0): Bounds[] {
-  return (PROPS[room] ?? []).filter((prop) => SOLID_PROPS.has(prop.k)).map((prop) => {
-    const angle = Math.abs((prop.rot ?? 0) * Math.PI / 180);
-    const w = Math.abs(prop.w * Math.cos(angle)) + Math.abs(prop.h * Math.sin(angle));
-    const h = Math.abs(prop.h * Math.cos(angle)) + Math.abs(prop.w * Math.sin(angle));
-    return {
-      left: (prop.x - w / 2) * 100 - padding,
-      top: (prop.y - h / 2) * 100 - padding,
-      right: (prop.x + w / 2) * 100 + padding,
-      bottom: (prop.y + h / 2) * 100 + padding,
-    };
+function propBounds(prop: Prop, padding = 0): Bounds {
+  const angle = Math.abs((prop.rot ?? 0) * Math.PI / 180);
+  const w = Math.abs(prop.w * Math.cos(angle)) + Math.abs(prop.h * Math.sin(angle));
+  const h = Math.abs(prop.h * Math.cos(angle)) + Math.abs(prop.w * Math.sin(angle));
+  return {
+    left: (prop.x - w / 2) * 100 - padding,
+    top: (prop.y - h / 2) * 100 - padding,
+    right: (prop.x + w / 2) * 100 + padding,
+    bottom: (prop.y + h / 2) * 100 + padding,
+  };
+}
+
+/** 根据本局真实门位，为每个门洞生成从门槛向房间内延伸的安全通道。 */
+function doorClearanceBounds(room: RoomId): Bounds[] {
+  const rect = ROOM_MAP[room].rect;
+  return ROOM_MAP[room].neighbors.flatMap((neighbor) => {
+    const door = doorMarkerPosition(room, neighbor);
+    if (!door || rect.width <= 0 || rect.height <= 0) return [];
+    const x = (door.left - rect.left) / rect.width * 100;
+    const y = (door.top - rect.top) / rect.height * 100;
+    const vertical = door.orientation === 'vertical';
+    const span = Math.max(18, Math.min(52, 3.2 / (vertical ? rect.height : rect.width) * 100 + 7));
+    const depth = 28;
+    if (vertical) {
+      return [{
+        left: x < 50 ? 0 : 100 - depth,
+        top: y - span / 2,
+        right: x < 50 ? depth : 100,
+        bottom: y + span / 2,
+      }];
+    }
+    return [{
+      left: x - span / 2,
+      top: y < 50 ? 0 : 100 - depth,
+      right: x + span / 2,
+      bottom: y < 50 ? depth : 100,
+    }];
   });
 }
 
+/** 绘制和碰撞共用同一份家具清单；实心家具不会侵入门洞通道。 */
+export function getRoomProps(room: RoomId): Prop[] {
+  const clearances = doorClearanceBounds(room);
+  return (PROPS[room] ?? []).filter((prop) => {
+    if (!SOLID_PROPS.has(prop.k)) return true;
+    const bounds = propBounds(prop, 1.5);
+    return !clearances.some((zone) =>
+      bounds.left < zone.right && bounds.right > zone.left &&
+      bounds.top < zone.bottom && bounds.bottom > zone.top,
+    );
+  });
+}
+
+function solidBounds(room: RoomId, padding = 0): Bounds[] {
+  return getRoomProps(room)
+    .filter((prop) => SOLID_PROPS.has(prop.k))
+    .map((prop) => propBounds(prop, padding));
+}
 function inside(point: LocalPoint, rect: Bounds): boolean {
   return point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
 }
