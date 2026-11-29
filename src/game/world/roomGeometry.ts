@@ -44,46 +44,12 @@ function propBounds(prop: Prop, room: RoomId, padding = 0): Bounds {
   };
 }
 
-/** 根据真实门位生成通道；门前通道按房间长宽比换算，不会因非正方形房间错位。 */
-function doorClearanceBounds(room: RoomId): Bounds[] {
-  const rect = ROOM_MAP[room].rect;
-  return ROOM_MAP[room].neighbors.flatMap((neighbor) => {
-    const door = doorMarkerPosition(room, neighbor);
-    if (!door || rect.width <= 0 || rect.height <= 0) return [];
-    const x = (door.left - rect.left) / rect.width * 100;
-    const y = (door.top - rect.top) / rect.height * 100;
-    const vertical = door.orientation === 'vertical';
-    const spanScale = vertical ? 1 / Math.max(0.1, layoutAspectNum()) : 1;
-    const span = Math.max(22, Math.min(48, 30 * spanScale));
-    const depth = 18;
-    if (vertical) {
-      return [{
-        left: x < 50 ? 0 : 100 - depth,
-        top: y - span / 2,
-        right: x < 50 ? depth : 100,
-        bottom: y + span / 2,
-      }];
-    }
-    return [{
-      left: x - span / 2,
-      top: y < 50 ? 0 : 100 - depth,
-      right: x + span / 2,
-      bottom: y < 50 ? depth : 100,
-    }];
-  });
-}
-
-/** 绘制和碰撞共用同一份家具清单；清出门口时只剔除真正侵入通行区的家具。 */
+/**
+ * 家具是房间真实空间的一部分，不能为了“清门口”把整件桌椅从画面和碰撞里删除。
+ * 门口可达性由 findNearestWalkablePoint/findLocalPath 解决，家具始终保留。
+ */
 export function getRoomProps(room: RoomId): Prop[] {
-  const clearances = doorClearanceBounds(room);
-  return (PROPS[room] ?? []).filter((prop) => {
-    if (!SOLID_PROPS.has(prop.k)) return true;
-    const bounds = propBounds(prop, room, 0.8);
-    return !clearances.some((zone) =>
-      bounds.left < zone.right && bounds.right > zone.left &&
-      bounds.top < zone.bottom && bounds.bottom > zone.top,
-    );
-  });
+  return [...(PROPS[room] ?? [])];
 }
 
 function solidProps(room: RoomId): Prop[] {
@@ -165,7 +131,18 @@ export function findNearestWalkablePoint(room: RoomId, desired: LocalPoint, radi
     const db = Math.hypot((b.x - desired.x) * rect.width, (b.y - desired.y) * rect.height);
     return da - db;
   });
-  return candidates.find((point) => !isLocalPointBlocked(room, point, radius)) ?? { x: 50, y: 50 };
+  // 不只找“没压在家具上”的点，还优先选能绕开家具走向房间主体的点。
+  const center = { x: 50, y: 50 };
+  for (const point of candidates.slice(0, 24)) {
+    if (isLocalPointBlocked(room, point, radius)) continue;
+    const path = findLocalPath(room, point, center, radius);
+    const last = path[path.length - 1];
+    if (path.length >= 2 && last &&
+        Math.hypot((last.x - center.x) * rect.width, (last.y - center.y) * rect.height) <= Math.max(rect.width, rect.height) * 0.04) {
+      return point;
+    }
+  }
+  return candidates.find((point) => !isLocalPointBlocked(room, point, radius)) ?? center;
 }
 
 /**
