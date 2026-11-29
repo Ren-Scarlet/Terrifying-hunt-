@@ -18,7 +18,7 @@ let root: HTMLElement | null = null;
 let mapElement: HTMLElement | null = null;
 let viewportElement: HTMLElement | null = null;
 let wheelBoundViewport: HTMLElement | null = null;
-let zoom = 1.18;
+let zoom = 2.25;
 let mode: CameraMode = 'smooth';
 let globalView = false;
 let following = true;
@@ -26,7 +26,7 @@ let panX = 0;
 let panY = 0;
 let cameraX = 0;
 let cameraY = 0;
-let cameraZoom = 1.18;
+let cameraZoom = 2.25;
 let mapWidth = 0;
 let mapHeight = 0;
 let viewportWidth = 0;
@@ -38,8 +38,8 @@ let heldPanFrame = 0;
 let heldPanLastTime = 0;
 const heldPanKeys = new Set<string>();
 let animationStart = 0;
-let animationFrom = { x: 0, y: 0, zoom: 1.18 };
-let animationTo = { x: 0, y: 0, zoom: 1.18 };
+let animationFrom = { x: 0, y: 0, zoom: 2.25 };
+let animationTo = { x: 0, y: 0, zoom: 2.25 };
 let hasCamera = false;
 let taskDrawerOpen = false;
 let activityLogOpen = false;
@@ -318,7 +318,7 @@ function pan(dx: number, dy: number): void {
 
 function setZoom(next: number, anchorX?: number, anchorY?: number): void {
   const oldZoom = zoom;
-  const nextZoom = clamp(next, 0.55, 2.15);
+  const nextZoom = clamp(next, 0.55, 3.5);
   if (following) {
     zoom = nextZoom;
   } else {
@@ -355,7 +355,7 @@ export function handleImmersiveAction(action: string | undefined): boolean {
   if (action === 'camera-follow') {
     globalView = false;
     following = true;
-    zoom = isMobileLayout() ? MOBILE_FOLLOW_ZOOM : 1.18;
+    zoom = isMobileLayout() ? MOBILE_FOLLOW_ZOOM : 2.25;
     panX = 0;
     panY = 0;
     updateCamera(true);
