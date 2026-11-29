@@ -15,6 +15,7 @@ import { myersStalkGain } from '../npc/awareness';
 import { playerIsHidden } from '../npc/ai/predicates';
 import type { GameState, Person, RoomId } from '../types';
 import { cabinetRoomsFor, npcPeople as npcs } from '../world/roomState';
+import { personLocalPoint } from '../world/perception';
 import type { NpcHost } from '../npc/ai/host';
 
 function visibleMyersStalkTargets(host: NpcHost, state: GameState) {
@@ -114,18 +115,58 @@ export function throwHuntressHatchet(host: NpcHost, state: GameState, targetId: 
   if (state.hatchets <= 0) { host.log(state, '飞斧已经耗尽：前往柜子补充后再投掷。'); return false; }
   if (state.energy < 1) { host.log(state, '行动点不足：投掷飞斧需要 1 点行动点。'); return false; }
   if (state.attackBlockedTurn === state.turn) { host.log(state, '本回合攻击动作已被打断，暂时无法投掷飞斧。'); return false; }
-  const target = state.people.find((person) => person.id === targetId);
-  if (!target || !huntressTargetable(host, state, target)) {
-    host.log(state, '飞斧未投出：只能选择可见、未倒地、未藏匿，且位于当前房间或正前方直线房间的幸存者。');
+  const aimedTarget = state.people.find((person) => person.id === targetId);
+  if (!aimedTarget || !huntressTargetable(host, state, aimedTarget)) {
+    host.log(state, '飞斧未投出：只能瞄准视野内、未倒地且未藏匿的幸存者。');
     return false;
   }
+
+  // 以玩家当前房间内坐标为起点，向点击目标拉出一条直线；
+  // 轨迹上的第一名幸存者吃到飞斧，而不是无视路径直接命中被点选者。
+  const playerRoomRect = ROOM_MAP[state.playerRoom].rect;
+  const playerLocal = state.playerLocalPosition ?? { x: 50, y: 50 };
+  const origin = {
+    x: playerRoomRect.left + playerRoomRect.width * playerLocal.x / 100,
+    y: playerRoomRect.top + playerRoomRect.height * playerLocal.y / 100,
+  };
+  const localIndex = (person: Person): number => state.people
+    .filter((p) => p.room === person.room && p.role !== 'police' && !p.hidden)
+    .findIndex((p) => p.id === person.id);
+  const globalPoint = (person: Person) => {
+    const rect = ROOM_MAP[person.room].rect;
+    const local = personLocalPoint(person.room, person.id, Math.max(0, localIndex(person)));
+    return {
+      x: rect.left + rect.width * local.x / 100,
+      y: rect.top + rect.height * local.y / 100,
+    };
+  };
+  const aimPoint = globalPoint(aimedTarget);
+  const dx = aimPoint.x - origin.x;
+  const dy = aimPoint.y - origin.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const length = Math.sqrt(lengthSquared) || 1;
+  state.playerFacing = { x: dx / length, y: dy / length };
+  const hit = state.people
+    .filter((person) => person.role !== 'police' && person.hp > 0 && !person.hidden && huntressTargetable(host, state, person))
+    .map((person) => {
+      const point = globalPoint(person);
+      const px = point.x - origin.x;
+      const py = point.y - origin.y;
+      const along = (px * dx + py * dy) / Math.max(0.000001, lengthSquared);
+      const across = Math.abs(px * dy - py * dx) / length;
+      return { person, along, across };
+    })
+    .filter((item) => item.along >= 0 && item.along <= 1 && item.across <= 1.6)
+    .sort((a, b) => a.along - b.along)[0]?.person ?? aimedTarget;
+
   state.energy -= 1;
   state.hatchets -= 1;
   state.huntCounters.hatchetHits += 1;
   state.huntressAiming = false;
-  host.log(state, `女猎手掷出狩猎飞斧，命中${target.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
-  // 飞斧不影响恐惧值，也不因恐惧满值放大伤害；命中后仍会触发逃跑反应。
-  host.damagePerson(state, target, hatchetDamageOf(state), { affectFear: false, forceFlee: true });
+  host.log(state, hit.id === aimedTarget.id
+    ? `女猎手沿直线掷出狩猎飞斧，命中${hit.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`
+    : `飞斧沿直线飞行，先击中了挡在前方的${hit.name}，而非瞄准的${aimedTarget.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
+  host.damagePerson(state, hit, hatchetDamageOf(state), { affectFear: false, forceFlee: true });
   state.attackReady = true;
   host.afterPlayerAction(state);
   host.checkImmediateWin(state);
