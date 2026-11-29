@@ -613,7 +613,7 @@ function applyDawnPressure(state: GameState, previousPhase: number): void {
   if (phase > previousPhase) {
     addAlarm(state, DAWN_ALARM_GAIN);
     state.people.forEach((person) => {
-      if (person.role === 'police' || person.hp <= 0) return;
+      if (person.hp <= 0) return;
       person.alert = clamp(person.alert + DAWN_ALERT_GAIN, 0, 100);
     });
     log(state, `天光又亮了一分（第 ${phase + 1} 阶段）：屋里的人开始躁动，警报 +${DAWN_ALARM_GAIN}。`);
@@ -669,7 +669,7 @@ function rememberVisible(state: GameState): void {
 /** 检查鬼魔神龛：放置时房间内已有幸存者也会立即触发；空房间则等待第一名进入者。 */
 function checkScourgeShrine(state: GameState): void {
   if (!state.scourgeShrineRoom) return;
-  const present = state.people.filter((person) => person.role !== 'police' && person.hp > 0 && !person.hidden && person.room === state.scourgeShrineRoom);
+  const present = state.people.filter((person) => person.hp > 0 && !person.hidden && person.room === state.scourgeShrineRoom);
   const newcomer = present.find((person) => !state.scourgeShrineOccupants.includes(person.id));
   if (newcomer) {
     newcomer.fear = clamp(newcomer.fear + 35, 0, 100);
@@ -737,7 +737,7 @@ function afterPlayerAction(state: GameState): void {
   pruneDisturbances(state);
   // 首次发现：只在真正看见这个人时奖励一次。
   state.people.forEach((person) => {
-    if (person.role === 'police' || person.hp <= 0) return;
+    if (person.hp <= 0) return;
     if (!isPersonVisible(state, person)) return;
     awardBlood(state, 'hunt', `首次发现 · ${person.name}`, BLOOD.firstDiscover, { key: `discover:${person.id}`, limit: 1 });
   });
@@ -938,7 +938,7 @@ function actOnInstinct(state: GameState, person: Person): void {
 /** 尾随不是自动挂机：每次点击能力都要花 1 AP，并承担被目标察觉的风险。 */
 
 export function triggerBearTrapForPerson(state: GameState, person: Person): void {
-  if (person.role === 'police' || person.hp <= 0) return;
+  if (person.hp <= 0) return;
   const trap = state.bearTraps.find((item) => item.armed && item.room === person.room);
   if (!trap) return;
   // 已发现的陷阱留给 NPC 自己的回合拆除，避免同一次移动结算时被重复入口立即拆掉。
@@ -993,7 +993,7 @@ function resolveTrapEntries(state: GameState, before: Map<string, RoomId>): void
  * 同一间屋两次行动内不重复报，蹲着走的人有机会不惊动它们。
  */
 function crowAlertFor(state: GameState, person: Person): void {
-  if (person.hp <= 0 || person.role === 'police') return;
+  if (person.hp <= 0) return;
   if (!(state.crows ?? []).includes(person.room)) return;
   if (isQuietMove(state, person)) return;
   state.crowAlerts ??= {};
@@ -1169,7 +1169,7 @@ export function getHuntOpportunities(state: GameState): HuntOpportunity[] {
   for (const person of visible) {
     if (person.alert >= 75) continue;
     const companions = peopleInRoom(state, person.room).filter((other) =>
-      other.id !== person.id && other.role !== 'police' && other.hp > 0 && !other.hidden,
+      other.id !== person.id && other.hp > 0 && !other.hidden,
     );
     if (!companions.length) {
       opportunities.push({
@@ -1224,7 +1224,7 @@ export function togglePowerCircuit(state: GameState, circuitId?: string): boolea
   circuit.enabled = circuit.enabled === false;
   if (!circuit.enabled) {
     state.people
-      .filter((person) => person.role !== 'police' && person.hp > 0 && circuit.affectedRooms.includes(person.room))
+      .filter((person) => person.hp > 0 && circuit.affectedRooms.includes(person.room))
       .forEach((person) => {
         applyAlertEvent(person, 'power_off_self');
         applyFearEvent(person, 'darkness');
@@ -1327,7 +1327,7 @@ export function powerBlockReason(state: GameState, powerId: string): string { re
 export function beginGhostfaceNightfall(state: GameState): string | null {
   if (state.killer !== '鬼面' || state.energy < 1 || state.ghostfaceLockTurn === state.turn) return null;
   const targets = state.people.filter((person) =>
-    person.role !== 'police' && person.hp > 0 && !person.hidden &&
+    person.hp > 0 && !person.hidden &&
     (person.room === state.playerRoom || ROOM_MAP[state.playerRoom].neighbors.includes(person.room)),
   );
   const target = targets.sort((a, b) => (b.watchValue ?? 0) - (a.watchValue ?? 0))[0];
