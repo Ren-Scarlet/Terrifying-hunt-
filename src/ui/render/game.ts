@@ -518,8 +518,9 @@ function roomActionsHtml(state: GameState, roomId: RoomId): string {
 
 
 /** 房间内的人物站位：按房间与人物 id 稳定散开，避开顶部特性区和底部动作区。 */
-function personSlot(roomId: RoomId, personId: string, index: number): { x: number; y: number } {
-  return personLocalPoint(roomId, personId, index);
+function personSlot(state: GameState, roomId: RoomId, personId: string, index: number): { x: number; y: number } {
+  const person = state.people.find((item) => item.id === personId);
+  return person ? localPointForPerson(state, person) : personLocalPoint(roomId, personId, index);
 }
 
 /**
@@ -534,9 +535,9 @@ function chipHalf(roomId: RoomId): number {
 }
 
 /** 生成 left/top 的 clamp 内联样式，保证头像中心不会贴到房间边缘。 */
-function personSlotStyle(roomId: RoomId, personId: string, index: number): string {
+function personSlotStyle(state: GameState, roomId: RoomId, personId: string, index: number): string {
   const half = chipHalf(roomId);
-  const slot = personSlot(roomId, personId, index);
+  const slot = personSlot(state, roomId, personId, index);
   const axis = (value: number) => `clamp(${half}px, ${value.toFixed(1)}%, calc(100% - ${half}px))`;
   return `left:${axis(slot.x)};top:${axis(slot.y)}`;
 }
@@ -636,7 +637,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
                <div class="room-features">${roomFeatures(state, room.id)}</div>`}
         <div class="room-people ${adjacent && people.length ? 'adjacent-survivors' : ''}">
           ${lockedHidden ? '' : people.map((p) => p.hp <= 0 && p.room === state.playerRoom && !state.carryPersonId
-            ? `<div class="map-person-wrap" style="${personSlotStyle(room.id, p.id, people.indexOf(p))}">${personChip(p, false, false, undefined, !isRoomLit(state, p.room))}
+            ? `<div class="map-person-wrap" style="${personSlotStyle(state, room.id, p.id, people.indexOf(p))}">${personChip(p, false, false, undefined, !isRoomLit(state, p.room))}
                 <div class="person-world-actions">
                   ${bloodPointTotal(state) >= QTE_EXECUTION_THRESHOLD ? `<button class="btn qte-execution-btn" data-action="execute-qte" data-person-id="${p.id}" ${qteExecutionBlockReason(state, p.id) ? 'disabled' : ''} title="QTE 处决：血点达到 ${QTE_EXECUTION_THRESHOLD} 后解锁，消耗 1 AP 并进入快速反应挑战；完美输入额外获得 300 血点">QTE 处决</button>` : ''}
                   <button class="btn" data-action="carry" data-person-id="${p.id}" ${state.energy < 1 ? 'disabled' : ''} title="抱起倒地幸存者：消耗 1 AP；抱起后可搬运到指定地点执行地点处决">抱起</button>
