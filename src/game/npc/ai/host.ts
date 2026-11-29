@@ -19,7 +19,7 @@ export interface NpcHost {
   addDisturbance(state: GameState, room: RoomId): void;
   /** 移动进入房间时结算捕兽夹 */
   triggerBearTrapForPerson(state: GameState, person: Person): void;
-  /** 往离玩家最远的方向跑一步 */
+  /** 按逃生目标寻路或远离杀手，并避免立即折返 */
   fleeAway(state: GameState, person: Person, quiet?: boolean, ignoreFear?: boolean): boolean;
   /** 喊叫：把警戒传给同屋与隔壁 */
   shout(state: GameState, person: Person, base?: number): void;
@@ -76,7 +76,7 @@ export interface NpcHost {
   /** 回合阶段：电话兑现 / 逃生 / 目击 */
   callPhase(state: GameState): void;
   escapePhase(state: GameState): void;
-  /** 回合收尾：警报降温、视野、痕迹、天亮压力、环境事件 */
+  /** 回合收尾：警报增长、视野、痕迹、天亮压力、环境事件 */
   syncWanted(state: GameState): void;
   refreshVision(state: GameState): void;
   pruneTrails(state: GameState): void;

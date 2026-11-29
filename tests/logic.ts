@@ -115,6 +115,8 @@ import { EXECUTION_METHODS, executionTextEntries, resolveExecutionText } from '.
 import { alertBand } from '../src/game/npc/ai/model';
 import { playerIsHidden, effectiveFearRadius } from '../src/game/npc/ai/predicates';
 import { myersStalkGain } from '../src/game/npc/awareness';
+import { fleeAway as aiFleeAway } from '../src/game/npc/ai/actions';
+import type { NpcHost } from '../src/game/npc/ai/host';
 
 let pass = 0;
 let fail = 0;
@@ -2629,6 +2631,26 @@ check('NPC 对白：未发觉且没有危险认知时，不会声称正在被追
 dialoguePerson.alert = 100;
 updateNpcDialogue(dialogueGuard);
 check('NPC 对白刷新：不会清除已确认的危险记忆', dialoguePerson.alert >= 75);
+const routeGuard = createGame(STARTING_DECK, undefined, '迈克尔·迈尔斯', 'lampkin');
+const routePerson = routeGuard.people.find((p) => p.role !== 'police')!;
+routePerson.room = 'street_center'; routePerson.alert = 90; routeGuard.playerRoom = 'hall';
+routeGuard.escapeRooms = ['street_exit_west', 'street_exit_east'];
+routePerson.escapeTargetRoom = 'street_exit_west';
+const routeHost = {
+  pushTrail: () => {}, addDisturbance: () => {}, triggerBearTrapForPerson: () => {},
+} as unknown as NpcHost;
+const firstRouteStep = aiFleeAway(routeHost, routeGuard, routePerson, true);
+check('幸存者逃生：高警觉幸存者沿锁定出口的最短路线前进', firstRouteStep && routePerson.room === 'street_west' && routePerson.escapeTargetRoom === 'street_exit_west', `room=${routePerson.room}`);
+const loopGuard = newGame();
+const loopPerson = loopGuard.people.find((p) => p.role !== 'police')!;
+const branching = ROOMS.find((room) => room.neighbors.length >= 3 && room.neighbors.some((id) => id !== loopGuard.playerRoom));
+if (branching) {
+  loopPerson.room = branching.id;
+  loopPerson.lastFleeRoom = branching.neighbors[0];
+  loopGuard.playerRoom = branching.neighbors.find((id) => id !== loopPerson.lastFleeRoom)!;
+  const moved = aiFleeAway(routeHost, loopGuard, loopPerson, true);
+  check('幸存者逃跑：有其他可走路线时不会立即折返上一间房', moved && loopPerson.room !== loopPerson.lastFleeRoom);
+}
 const pathGuard = newGame();
 const pathStart = ROOM_MAP[pathGuard.playerRoom].neighbors[0];
 check('NPC 寻路：避让列表中的玩家房间不能成为路径终点',

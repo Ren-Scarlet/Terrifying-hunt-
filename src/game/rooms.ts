@@ -9,7 +9,7 @@ import { LAYOUT_TEMPLATES, type LayoutStyle, type LayoutGround } from './layoutT
  * 门网优先连接现实中更可能相邻的功能房间，并保留少量随机变化。
  * 各处的 `ROOM_MAP[x].neighbors` / `rect` 都是开局时才填的，不要在模块加载阶段缓存。
  *
- * 每局使用 23 间核心功能房；主题决定空间排列与功能区邻接，出口位于建筑外围；
+ * 各地图按模板启用核心房间；主题决定空间排列与功能区邻接，固定地标可独立保留网格位置；
  * 生成树只开少量环路，门少、走廊长——想追上一个人得真的绕房子，不是点两下就贴脸。
  */
 const CORE_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [

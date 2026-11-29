@@ -80,7 +80,6 @@ export function fleeAway(
     const candidates = forwardOptions.length ? forwardOptions : options;
     destination = [...candidates].sort((a, b) =>
       roomDistance(b, state.playerRoom) - roomDistance(a, state.playerRoom) ||
-      (a === state.lastPlayerRoom ? 1 : 0) - (b === state.lastPlayerRoom ? 1 : 0) ||
       a.localeCompare(b),
     )[0];
   }
