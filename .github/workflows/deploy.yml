@@ -1,12 +1,12 @@
-# 正式站、/preview/ 与 /mobile-preview/ 共用 Pages 部署；本分支仅更新 /preview/。
-# fix/smooth-mouse-aimed-movement 推送时，仅将该正式源码分支发布到现有 /preview/ 路径；根目录仍固定来自 main。
+# 正式站、/preview/ 与 /mobile-preview/ 共用 Pages 部署。
+# feature/formal-room-movement-vision-powers 或 smooth-mouse-aimed-movement 推送时，仅将该正式源码分支发布到现有 /preview/ 路径；根目录仍固定来自 main。
 # 合并到 main 后，根目录与 /preview/ 都自动切回正式 main 源码。
 
 name: Build and deploy GitHub Pages
 
 on:
   push:
-    branches: [main, feature/formal-room-movement-vision-powers]
+    branches: [main, feature/formal-room-movement-vision-powers, fix/smooth-mouse-aimed-movement]
   workflow_dispatch:
 
 concurrency:
@@ -32,10 +32,10 @@ jobs:
           path: mobile-source
 
       - name: Checkout formal integration preview source
-        if: github.ref == 'refs/heads/feature/formal-room-movement-vision-powers'
+        if: github.ref == 'refs/heads/fix/smooth-mouse-aimed-movement'
         uses: actions/checkout@v4
         with:
-          ref: feature/formal-room-movement-vision-powers
+          ref: fix/smooth-mouse-aimed-movement
           path: formal-source
 
       - uses: actions/setup-node@v4
@@ -63,7 +63,7 @@ jobs:
           npm run build --prefix mobile-source
 
       - name: Install and validate formal integration preview
-        if: github.ref == 'refs/heads/feature/formal-room-movement-vision-powers' || github.event.pull_request.head.ref == 'feature/formal-room-movement-vision-powers'
+        if: github.ref == 'refs/heads/fix/smooth-mouse-aimed-movement'
         run: |
           npm ci --prefix formal-source
           npm run check --prefix formal-source
@@ -92,7 +92,7 @@ jobs:
 
   deploy:
     if: >-
-      github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/formal-room-movement-vision-powers')
+      github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/smooth-mouse-aimed-movement')
     needs: build
     runs-on: ubuntu-latest
     permissions:
