@@ -117,6 +117,8 @@ let game: GameState | null = null;
 if (new URLSearchParams(window.location.search).get('admin') === '1') openPanel('admin');
 session.editorDeck = [...save.deck];
 let resultApplied = false;
+/** 追击目标短暂丢失时保留追击音乐，避免幸存者跨房间/状态刷新造成音乐反复切断。 */
+let chaseMusicUntil = 0;
 /** 本局新解锁的卡牌，用于结算面板只提示真正新增的那张 */
 let lastNewCard: string | null = null;
 let lastUnlockedAchievements: AchievementDef[] = [];
@@ -436,7 +438,10 @@ function render(): void {
         : save.killer === '贞子' ? 'sadakoChase'
           : save.killer === '鬼面' ? 'ghostfaceChase'
             : 'bgm';
-  setMusic(view.screen === 'menu' || !game ? 'menu' : game.chaseTargetId ? chaseTrack : 'bgm');
+  const chasing = !!game?.chaseTargetId;
+  if (chasing) chaseMusicUntil = Date.now() + 3200;
+  const keepChaseMusic = !!game && Date.now() < chaseMusicUntil;
+  setMusic(view.screen === 'menu' || !game ? 'menu' : keepChaseMusic ? chaseTrack : 'bgm');
   let html = '';
   // 面板最多只有一个（viewState 保证互斥），因此这里不需要再比较哪个布尔量优先。
   if (view.panel === 'workshop') {
@@ -907,6 +912,7 @@ function startGame(freeHunt = false, loadout: string[] = []): void {
   window.setTimeout(() => playSfx('start'), 430);
   const killer = save.killer ?? '迈克尔·迈尔斯';
   const mission = freeHunt ? generateFreeHunt() : generateMission(killer);
+  chaseMusicUntil = 0;
   game = createGame(save.deck, mission, killer, currentMenuMap().id, loadout);
   showGame();
   lastKills = game.kills;
@@ -939,6 +945,7 @@ function startRogueFloor(run: RogueRun): void {
   playSfx('ready');
   window.setTimeout(() => playSfx('enterMap'), 190);
   window.setTimeout(() => playSfx('start'), 430);
+  chaseMusicUntil = 0;
   game = createGame(run.deck, generateMission(run.killer), run.killer, currentMenuMap().id, run.accessories);
   applyRogueFloor(game, run);
   showGame();
