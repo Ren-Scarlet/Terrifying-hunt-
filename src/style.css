@@ -4172,3 +4172,21 @@ button, .room-hit, .hand-row { touch-action: manipulation; }
 .person-chip img, .roster-person img:not(.blood-sacrifice-icon):not(.roster-death-icon):not(.roster-escape-icon) { border-radius: 50% !important; }
 .person-status-icon { flex: 0 0 26px !important; width: 26px !important; height: 26px !important; border-radius: 50% !important; }
 .room-people .person-chip .person-status-icon img { border-radius: 50% !important; }
+
+
+/* 处决结果独立显示在地图面板中，不再只藏在可折叠活动日志里。 */
+.execution-scene-notice {
+  position: relative; z-index: 4; display: grid; gap: 5px;
+  margin: 9px 0; padding: 11px 14px;
+  border: 1px solid rgba(160, 124, 103, .72);
+  border-left: 3px solid #9b5547;
+  border-radius: 4px;
+  background: linear-gradient(110deg, rgba(31, 20, 18, .97), rgba(13, 13, 14, .96));
+  color: #e7d9ce; box-shadow: 0 8px 24px rgba(0,0,0,.32);
+}
+.execution-scene-notice.special { border-left-color: #b46a4e; background: linear-gradient(110deg, rgba(43, 23, 17, .98), rgba(13, 13, 14, .96)); }
+.execution-scene-kicker { color: #b88d79; font-size: 9px; font-weight: 800; letter-spacing: .16em; }
+.execution-scene-notice strong { color: #f1dfd2; font-size: 14px; letter-spacing: .04em; }
+.execution-scene-line { color: #d2b7a7; font-size: 11px; }
+.execution-scene-notice p { margin: 2px 0; color: #e2d6ce; font-size: 12px; line-height: 1.65; }
+.execution-scene-notice small { color: #9d8c82; font-size: 10px; }
