@@ -159,6 +159,8 @@ let lastStepSoundAt = 0;
 let pendingMapWalk = false;
 let localSpottedIds = new Set<string>();
 let lastSurvivorMotionAt = 0;
+const survivorWanderAngles = new Map<string, number>();
+const survivorWanderUntil = new Map<string, number>();
 let lastShownExecutionSeq = 0;
 
 const app = document.getElementById('app')!;
@@ -411,45 +413,57 @@ function syncLocalVision(): void {
     if (game.log.length > 80) game.log.length = 80;
   }
 
-  // 高警戒幸存者会在房间内尝试拉开距离；撞上家具时尝试侧向绕开。
+  // NPC 在当前房间内连续走动：日常低速闲逛，发现杀手后转为躲避。
+  // 房间 ID 不会因为这段自由移动而改变；只有 AI 的追逐/逃跑/救援决策能跨房。
   const now = Date.now();
-  if (now - lastSurvivorMotionAt > 420) {
+  if (now - lastSurvivorMotionAt > 260) {
     lastSurvivorMotionAt = now;
     for (const person of localPeople) {
-      if (person.alert < 40 || person.blockedTurns > 0 || person.hp <= 0) continue;
+      if (person.blockedTurns > 0 || person.hp <= 0 || person.hidden) continue;
       const current = game.survivorLocalPositions?.[person.id] ?? localPointForPerson(game, person);
-      const dx = current.x - (game.playerLocalPosition?.x ?? 50);
-      const dy = current.y - (game.playerLocalPosition?.y ?? 50);
-      const length = Math.hypot(dx, dy) || 1;
-      const away = { x: dx / length, y: dy / length };
-      const step = person.alert >= 75 ? 2.8 : 1.9;
-      // 以远离杀手为主方向，向两侧展开多个候选角度；使用整段扫掠碰撞，
-      // 避免 NPC 每次只检查落点、结果直接穿过家具或卡在家具边缘抖动。
-      const angles = [-1.45, -1.0, -0.58, 0, 0.58, 1.0, 1.45];
-      const nearbyPeople = localPeople.filter((other) => other.id !== person.id && other.hp > 0);
-      const candidates = angles.map((angle) => {
-        const cos = Math.cos(angle);
-        const sin = Math.sin(angle);
-        const dir = { x: away.x * cos - away.y * sin, y: away.x * sin + away.y * cos };
+      const player = game.playerLocalPosition ?? { x: 50, y: 50 };
+      const fleeing = person.alert >= 40;
+      let baseAngle: number;
+      if (fleeing) {
+        baseAngle = Math.atan2(current.y - player.y, current.x - player.x);
+      } else {
+        const existing = survivorWanderAngles.get(person.id);
+        const until = survivorWanderUntil.get(person.id) ?? 0;
+        if (existing === undefined || now >= until) {
+          survivorWanderAngles.set(person.id, Math.random() * Math.PI * 2);
+          survivorWanderUntil.set(person.id, now + 1800 + Math.random() * 2200);
+        }
+        baseAngle = survivorWanderAngles.get(person.id)!;
+      }
+      const step = person.alert >= 75 ? 2.5 : fleeing ? 1.8 : 0.85;
+      const offsets = fleeing ? [-1.2, -0.72, -0.34, 0, 0.34, 0.72, 1.2] : [0, -0.55, 0.55, -1.05, 1.05];
+      const nearbyPeople = localPeople.filter((other) => other.id !== person.id && other.hp > 0 && !other.hidden);
+      const candidates = offsets.map((offset) => {
+        const angle = baseAngle + offset;
+        const dir = { x: Math.cos(angle), y: Math.sin(angle) };
         const point = {
           x: Math.max(8, Math.min(92, current.x + dir.x * step)),
           y: Math.max(8, Math.min(92, current.y + dir.y * step)),
         };
-        const blocked = isLocalMovementBlocked(person.room, current, point, 1.5);
+        const blocked = isLocalMovementBlocked(person.room, current, point, 1.1);
         const crowdDistance = nearbyPeople.reduce((nearest, other) => {
           const otherPoint = game!.survivorLocalPositions?.[other.id] ?? localPointForPerson(game!, other);
           return Math.min(nearest, Math.hypot(point.x - otherPoint.x, point.y - otherPoint.y));
         }, 100);
-        const playerDistance = Math.hypot(point.x - (game!.playerLocalPosition?.x ?? 50), point.y - (game!.playerLocalPosition?.y ?? 50));
-        const score = playerDistance + Math.min(crowdDistance, 12) * 0.28 - Math.abs(angle) * 0.7;
-        return { ...point, dir, blocked, score };
-      }).filter((point) => !point.blocked)
+        const playerDistance = Math.hypot(point.x - player.x, point.y - player.y);
+        const score = fleeing
+          ? playerDistance + Math.min(crowdDistance, 14) * 0.22 - Math.abs(offset) * 0.45
+          : Math.min(crowdDistance, 18) * 0.35 - Math.abs(offset) * 0.15;
+        return { point, dir, angle, blocked, score };
+      }).filter((candidate) => !candidate.blocked)
         .sort((a, b) => b.score - a.score);
       const next = candidates[0];
-      if (next && Math.hypot(next.x - current.x, next.y - current.y) > 0.1) {
-        game.survivorLocalPositions![person.id] = { x: next.x, y: next.y };
-        game.survivorFacing![person.id] = { x: next.dir.x, y: next.dir.y };
-        person.activity = '绕开障碍并与屠夫保持距离';
+      if (next && Math.hypot(next.point.x - current.x, next.point.y - current.y) > 0.1) {
+        game.survivorLocalPositions![person.id] = next.point;
+        game.survivorFacing![person.id] = next.dir;
+        if (fleeing) person.activity = '在房间内躲避并拉开距离';
+      } else if (!fleeing) {
+        survivorWanderUntil.set(person.id, 0);
       }
     }
   }
@@ -2126,6 +2140,11 @@ document.addEventListener('change', (event) => {
   }
 });
 window.addEventListener('resize', () => publishBottomHudHeight());
+
+// 仅更新当前房间内的 NPC 视野与自由走动；不让未见过的其他房间提前暴露。
+window.setInterval(() => {
+  if (game && inGame()) syncLocalVision();
+}, 120);
 
 installImmersiveKeys();
 
