@@ -5,9 +5,9 @@ export interface RoomPoint { x: number; y: number }
 
 /** 家具碰撞与视线共用场景摆件配置，避免画面与判定使用两套地图。 */
 const SOLID_PROPS = new Set([
-  'bed', 'wardrobe', 'chair', 'shelf', 'counter', 'fridge', 'stove',
+  'bed', 'wardrobe', 'desk', 'chair', 'shelf', 'counter', 'fridge', 'stove',
   'table', 'fireplace', 'stairs', 'car', 'boiler', 'pipes', 'crate',
-  'tree', 'bush', 'fence', 'tires', 'bench', 'plant',
+  'tree', 'bush', 'fence', 'tires', 'bench', 'plant', 'sheet',
 ]);
 
 function bounds(room: RoomId) {
@@ -44,4 +44,36 @@ export function isRoomSegmentBlocked(room: RoomId, from: RoomPoint, to: RoomPoin
 /** 坐标输入为房间内 0–100 百分比。 */
 export function isLocalSegmentBlocked(room: RoomId, from: RoomPoint, to: RoomPoint): boolean {
   return isRoomSegmentBlocked(room, { x: from.x / 100, y: from.y / 100 }, { x: to.x / 100, y: to.y / 100 });
+}
+
+
+/** 房间内连续移动的家具碰撞；坐标输入为 0–100 百分比。 */
+export function isLocalMovementBlocked(room: RoomId, from: RoomPoint, to: RoomPoint, radius = 0.028): boolean {
+  const fromN = { x: from.x / 100, y: from.y / 100 };
+  const toN = { x: to.x / 100, y: to.y / 100 };
+  const boxes = bounds(room);
+  for (const box of boxes) {
+    const left = box.left - radius;
+    const right = box.right + radius;
+    const top = box.top - radius;
+    const bottom = box.bottom + radius;
+    const depth = (point: RoomPoint): number => {
+      if (point.x < left || point.x > right || point.y < top || point.y > bottom) return -1;
+      return Math.min(point.x - left, right - point.x, point.y - top, bottom - point.y);
+    };
+    const startDepth = depth(fromN);
+    const endDepth = depth(toN);
+    // 出生点或旧存档位置若恰好落在家具里，允许逐步走出，但不能继续深入。
+    if (startDepth >= 0) {
+      if (endDepth >= 0 && endDepth >= startDepth - 0.0001) return true;
+      continue;
+    }
+    const steps = Math.max(2, Math.ceil(Math.hypot(toN.x - fromN.x, toN.y - fromN.y) / 0.008));
+    for (let i = 1; i <= steps; i += 1) {
+      const t = i / steps;
+      const point = { x: fromN.x + (toN.x - fromN.x) * t, y: fromN.y + (toN.y - fromN.y) * t };
+      if (point.x > left && point.x < right && point.y > top && point.y < bottom) return true;
+    }
+  }
+  return false;
 }
