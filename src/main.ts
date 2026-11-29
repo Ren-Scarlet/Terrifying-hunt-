@@ -489,8 +489,6 @@ function syncLocalVision(): void {
     }
     chip.hidden = !person || !isPersonVisible(game!, person);
   });
-  // 高频漫游期间也同步最后位置；下次 AI 换房时，动画从真正的当前位置起步。
-  snapshotSurvivorRenderLocations();
 }
 
 // 日常漫游只在房间内部连续移动。跨房间移动必须有门口路径动画，
