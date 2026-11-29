@@ -58,7 +58,7 @@ export function getRoomProps(room: RoomId): Prop[] {
   const clearances = doorClearanceBounds(room);
   return (PROPS[room] ?? []).filter((prop) => {
     if (!SOLID_PROPS.has(prop.k)) return true;
-    const bounds = propBounds(prop, 1.5);
+    const bounds = propBounds(prop, 4);
     return !clearances.some((zone) =>
       bounds.left < zone.right && bounds.right > zone.left &&
       bounds.top < zone.bottom && bounds.bottom > zone.top,
