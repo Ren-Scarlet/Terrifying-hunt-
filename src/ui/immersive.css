@@ -4059,3 +4059,16 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   font-size: 10px;
   color: rgba(230, 220, 200, .76);
 }
+
+
+/* 幸存者在房间内按自己的目标连续行走，而不是每次 AI 更新时瞬间跳点。 */
+#app.immersive-game .floorplan .room-people .map-person-wrap {
+  transition: left 240ms linear, top 240ms linear;
+  will-change: left, top;
+}
+@media (prefers-reduced-motion: reduce) {
+  #app.immersive-game .floorplan .room-people .map-person-wrap {
+    transition: none;
+    will-change: auto;
+  }
+}
