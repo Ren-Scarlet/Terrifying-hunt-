@@ -24,18 +24,18 @@ export interface PersonProfile {
 
 const POLICE_PROFILE: PersonProfile = {
   id: 'police-0',
-  name: '巡逻警员',
+  name: '持枪警察',
   role: 'police',
   age: 37,
-  occupation: '辖区巡警',
+  occupation: '持枪警察',
   portrait: 'assets/characters/portraits/S12_DavidTapp_Portrait.webp',
-  tags: ['警觉', '守规矩', '追踪者'],
+  tags: ['持枪', '警戒', '危险人物'],
   bio: [
-    '他在这片辖区巡逻了六年，记性很好。哪扇门该开着、哪扇门不该开着，他一眼就能看出来。',
-    '他不太相信巧合。只要有两件不该同时发生的事出现在同一个晚上，他就会沿着那条路一直走下去。',
+    '他受命进入猎场，始终保持警戒，不会主动四处巡逻或搜查。',
+    '他不会追着目标跑。一旦闯入者出现在眼前，他就会举枪射击。',
   ],
-  habit: '每次进屋都先摸一次腰间的对讲机。',
-  secret: '他申请调离这里三次，每次都被驳回。',
+  habit: '手始终靠近枪套，视线不断扫过入口。',
+  secret: '他只负责阻止闯入者继续行动，不负责带任何人离开。',
 };
 
 const OCCUPATIONS: Record<string, string> = {

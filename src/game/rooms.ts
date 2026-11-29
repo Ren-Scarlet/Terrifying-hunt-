@@ -39,7 +39,7 @@ const CORE_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
 
 /** 额外房间只在部分对局出现；核心 23 间始终保留，最多随机加入 10 间。 */
 const OPTIONAL_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
-  { id: 'exit', name: '旧场地兼容房间', desc: '仅为旧存档兼容保留，不会加入新地图。' },
+  { id: 'garden', name: '旧场地兼容房间', desc: '仅为旧存档兼容保留，不会加入新地图。' },
   { id: 'pantry', name: '食品储藏间', desc: '罐头和干粮堆到天花板，木架深处传来细碎的碰撞声。' },
   { id: 'servants_quarters', name: '仆人房', desc: '狭窄的单人床与旧制服还留在原处，门锁已经锈住。' },
   { id: 'guest_bath', name: '客用浴室', desc: '洗手台下方积着水，镜柜里塞满过期药品。' },

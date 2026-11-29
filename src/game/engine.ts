@@ -781,7 +781,7 @@ function resolveDest(state: GameState, dest: Dest): RoomId {
     case 'exit':
       return EXIT_ROOM;
     case 'garden':
-      return 'garden';
+      return EXIT_ROOM;
     default:
       return dest;
   }
@@ -866,8 +866,7 @@ function movePersonTo(state: GameState, person: Person, room: RoomId, clearAlert
 /**
  * 这个人是否已经决定离开这栋房子
  *
- * 后院是唯一的出口。判定不能只看单次移动的结果：只要人站在后院并且确实慌了
- * （警觉够高或已经开始翻篱笆），就算他要走。
+ * 出口是独立的建筑节点。NPC 必须抵达出口且确实慌了，才会尝试离开。
  */
 /** 逃跑与喊人已经搬到 npc/ai/actions.ts，这里只保留引擎侧的同名入口。 */
 function fleeAway(state: GameState, person: Person, quiet = false, ignoreFear = false): boolean {
