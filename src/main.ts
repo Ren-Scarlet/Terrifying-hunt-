@@ -702,6 +702,8 @@ function animateSurvivorRoomChanges(
     const marker = document.createElement('div');
     marker.className = 'survivor-transit-marker';
     if (chip) {
+      chip.hidden = false;
+      chip.style.visibility = 'visible';
       chip.removeAttribute('data-person-id');
       chip.removeAttribute('data-action');
       chip.querySelectorAll('[data-action]').forEach((node) => node.remove());
