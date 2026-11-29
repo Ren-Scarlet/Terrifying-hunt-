@@ -344,7 +344,9 @@ export function syncImmersivePlayerPosition(): void {
   const point = readPlayerPoint(mapElement, marker);
   playerX = point.x;
   playerY = point.y;
-  updateCamera(false);
+  // 连续移动每帧只写合成层 transform；不重复查询/更新 HUD 控件。
+  const target = cameraTarget();
+  setCameraTransform(target.x, target.y, target.zoom);
 }
 
 export function openIntelDrawer(): void {
