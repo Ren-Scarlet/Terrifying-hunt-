@@ -63,7 +63,7 @@ jobs:
           npm run build --prefix mobile-source
 
       - name: Install and validate formal integration preview
-        if: github.ref == 'refs/heads/fix/smooth-mouse-aimed-movement'
+        if: github.ref == 'refs/heads/fix/smooth-mouse-aimed-movement' || github.ref == 'refs/heads/fix/room-door-clearance-red-cone-focus'
         run: |
           npm ci --prefix formal-source
           npm run check --prefix formal-source
@@ -92,7 +92,7 @@ jobs:
 
   deploy:
     if: >-
-      github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/smooth-mouse-aimed-movement')
+      github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/smooth-mouse-aimed-movement' || github.ref == 'refs/heads/fix/room-door-clearance-red-cone-focus')
     needs: build
     runs-on: ubuntu-latest
     permissions:
