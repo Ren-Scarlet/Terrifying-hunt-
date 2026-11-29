@@ -8,7 +8,7 @@ import type { Room, RoomId } from './types';
  * 再把房间随机塞进去——所以每一局的户型、走廊长度、后院挂在哪个方向都不一样。
  * 各处的 `ROOM_MAP[x].neighbors` / `rect` 都是开局时才填的，不要在模块加载阶段缓存。
  *
- * 室内猎场压缩为 16 个功能房间；兰普金街改为两栋六室住宅夹一条主路，共 13 个空间节点；
+ * 室内猎场压缩为 16 个功能房间；兰普金街改为四栋五室住宅分列主路两侧，共 21 个空间节点；
  * 生成树只开少量环路，门少、走廊长——想追上一个人得真的绕房子，不是点两下就贴脸。
  */
 const CORE_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
@@ -265,8 +265,12 @@ const STANDARD_ROOM_IDS: RoomId[] = [
   'corridor', 'conservatory', 'kitchen', 'basement', 'laundry', 'garage', 'garden', 'foyer',
 ];
 
-const LAMPKIN_LEFT_ROOM_POOL: RoomId[] = ['dining', 'foyer', 'kitchen', 'bedroom', 'bathroom'];
-const LAMPKIN_RIGHT_ROOM_POOL: RoomId[] = ['attic', 'nursery', 'laundry', 'basement', 'garage'];
+const LAMPKIN_HOUSE_ROOM_POOLS: RoomId[][] = [
+  ['attic', 'nursery', 'bedroom', 'bathroom'],
+  ['dining', 'storage', 'corridor', 'kitchen'],
+  ['conservatory', 'basement', 'laundry', 'foyer'],
+  ['library', 'wine', 'guestroom', 'stairwell'],
+];
 
 function resetRoomGeometry(activeIds: RoomId[]): void {
   ROOMS.splice(0, ROOMS.length, ...activeIds.map((id) => ROOM_MAP[id]));
@@ -283,29 +287,36 @@ function resetRoomGeometry(activeIds: RoomId[]): void {
 function buildLampkinStreetLayout(): string {
   GRID_COLS = 20;
   GRID_ROWS = 11;
-  // 每局随机调整两栋住宅内部的房间位置，但把面向街道的入口客厅/书房固定在中间。
-  const leftFill = shuffle(LAMPKIN_LEFT_ROOM_POOL);
-  const rightFill = shuffle(LAMPKIN_RIGHT_ROOM_POOL);
-  const leftHouse: RoomId[][] = [
-    [leftFill[0], leftFill[1]],
-    [leftFill[2], 'hall'],
-    [leftFill[3], leftFill[4]],
+  // 四栋住宅分布在主路两侧，每栋五个房间；每局随机调整房间内部位置。
+  const fills = LAMPKIN_HOUSE_ROOM_POOLS.map((pool) => shuffle(pool));
+  const houses: Array<{ grid: Array<Array<RoomId | null>>; left: number; top: number }> = [
+    {
+      left: 4.1, top: 4.4,
+      grid: [[fills[0][0], fills[0][1]], [fills[0][2], 'hall'], [fills[0][3], null]],
+    },
+    {
+      left: 4.1, top: 53.1,
+      grid: [[fills[1][0], fills[1][1]], [fills[1][2], 'study'], [fills[1][3], null]],
+    },
+    {
+      left: 60.1, top: 4.4,
+      grid: [[null, fills[2][0]], ['garage', fills[2][1]], [fills[2][2], fills[2][3]]],
+    },
+    {
+      left: 60.1, top: 53.1,
+      grid: [[null, fills[3][0]], ['workshop', fills[3][1]], [fills[3][2], fills[3][3]]],
+    },
   ];
-  const rightHouse: RoomId[][] = [
-    [rightFill[0], rightFill[1]],
-    ['study', rightFill[2]],
-    [rightFill[3], rightFill[4]],
-  ];
-  const activeIds: RoomId[] = [...leftHouse.flat(), ...rightHouse.flat(), 'garden'];
+  const activeIds: RoomId[] = [...houses.flatMap((house) => house.grid.flat().filter((id): id is RoomId => id !== null)), 'garden'];
   resetRoomGeometry(activeIds);
 
-  const placeHouse = (grid: RoomId[][], left: number): void => {
+  const placeHouse = (grid: Array<Array<RoomId | null>>, left: number, top: number): void => {
     const roomWidth = 17.7;
-    const roomHeight = 24.7;
+    const roomHeight = 13.4;
     const gapX = 1.1;
     const gapY = 1.1;
-    const top = 12.1;
     grid.forEach((row, rowIndex) => row.forEach((id, colIndex) => {
+      if (!id) return;
       const room = ROOM_MAP[id];
       const x = left + colIndex * (roomWidth + gapX);
       const y = top + rowIndex * (roomHeight + gapY);
@@ -315,30 +326,31 @@ function buildLampkinStreetLayout(): string {
       room.cell = { left: colIndex, top: rowIndex, width: 1, height: 1 };
       room.size = 'medium';
       const neighbors: RoomId[] = [];
-      if (colIndex > 0) neighbors.push(row[colIndex - 1]);
-      if (colIndex + 1 < row.length) neighbors.push(row[colIndex + 1]);
-      if (rowIndex > 0) neighbors.push(grid[rowIndex - 1][colIndex]);
-      if (rowIndex + 1 < grid.length) neighbors.push(grid[rowIndex + 1][colIndex]);
+      const leftId = row[colIndex - 1];
+      const rightId = row[colIndex + 1];
+      const topId = grid[rowIndex - 1]?.[colIndex];
+      const bottomId = grid[rowIndex + 1]?.[colIndex];
+      if (leftId) neighbors.push(leftId);
+      if (rightId) neighbors.push(rightId);
+      if (topId) neighbors.push(topId);
+      if (bottomId) neighbors.push(bottomId);
       room.neighbors = neighbors;
     }));
   };
 
-  // 两栋独立的六室住宅，中间是一条贯穿地图的街道。
-  placeHouse(leftHouse, 4.1);
-  placeHouse(rightHouse, 60.1);
+  for (const house of houses) placeHouse(house.grid, house.left, house.top);
 
+  // 中央主路连接四栋住宅的门廊；住宅内部仍各自保持独立的五房拓扑。
   const street = ROOM_MAP.garden;
   street.name = '哈登菲尔德街道';
-  street.desc = '一条安静的住宅大马路贯穿街区，两侧独栋住宅的门廊挂着万圣节装饰，南瓜灯在夜色里忽明忽暗。';
+  street.desc = '一条安静的住宅大马路贯穿街区，四栋独立住宅分布在道路两侧，门廊摆着南瓜灯，远处偶尔传来汽车驶过的声音。';
   street.rect = { left: 44.0, top: 4.0, width: 12.0, height: 92.0 };
   street.x = 44;
   street.y = 4;
   street.cell = { left: 9, top: 0, width: 2, height: 11 };
   street.size = 'open';
-  street.neighbors = ['hall', 'study'];
-
-  ROOM_MAP.hall.neighbors.push('garden');
-  ROOM_MAP.study.neighbors.push('garden');
+  street.neighbors = ['hall', 'study', 'garage', 'workshop'];
+  for (const entrance of street.neighbors) ROOM_MAP[entrance].neighbors.push('garden');
 
   return ROOMS.map((room) => `${room.name}(${room.x},${room.y},${room.size})`).join(' ');
 }
