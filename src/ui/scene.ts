@@ -144,6 +144,8 @@ function gapToNeighbor(id: RoomId, side: Door['side'], v: View): number {
 function houseMass(v: View, wall: number): Path2D {
   const p = new Path2D();
   for (const room of ROOMS) {
+    // 哈登菲尔德的 garden 节点是室外马路，不属于建筑墙体。
+    if (state.mapId === 'lampkin' && room.id === 'garden') continue;
     const r = rectOf(room.id, v);
     const l = hasNeighborOn(room.id, 'left') ? gapToNeighbor(room.id, 'left', v) / 2 + 0.8 : wall;
     const rt = hasNeighborOn(room.id, 'right') ? gapToNeighbor(room.id, 'right', v) / 2 + 0.8 : wall;
@@ -501,6 +503,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
     // 墙脚：靠房间一侧压一道暗边，墙和地面才咬得上
     for (const room of ROOMS) {
+      if (state.mapId === 'lampkin' && room.id === 'garden') continue;
       const r = rectOf(room.id, view);
       c.strokeStyle = 'rgba(0,0,0,.5)';
       c.lineWidth = 1.6;
@@ -738,6 +741,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
   /** 墙脚投射到地面上的接触阴影 + 踢脚线 */
   function paintWallShading(c: Ctx): void {
     for (const room of ROOMS) {
+      if (state.mapId === 'lampkin' && room.id === 'garden') continue;
       const r = rectOf(room.id, view);
       const depth = Math.min(14, Math.min(r.w, r.h) * 0.095);
       const strips: [Rect, [number, number, number, number]][] = [
