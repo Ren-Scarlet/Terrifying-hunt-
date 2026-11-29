@@ -98,7 +98,9 @@ function currentObstacles(){return furniture;}
 function roomDistance(a,b){if(a===b)return 0;const q=[[a,0]],seen=new Set([a]);while(q.length){const [id,d]=q.shift();for(const n of Object.values(rooms[id].doors).map(x=>x.to)){if(seen.has(n))continue;if(n===b)return d+1;seen.add(n);q.push([n,d+1]);}}return 99;}
 function pointBlocked(x,y){return currentObstacles().some(o=>x>o.x-1&&x<o.x+o.w+1&&y>o.y-1&&y<o.y+o.h+1);}
 function segmentRectHit(ax,ay,bx,by,r){const dx=bx-ax,dy=by-ay;let t0=0,t1=1;const p=[-dx,dx,-dy,dy],q=[ax-r.x,r.x+r.w-ax,ay-r.y,r.y+r.h-ay];for(let i=0;i<4;i++){if(Math.abs(p[i])<1e-8){if(q[i]<0)return false;}else{const t=q[i]/p[i];if(p[i]<0){if(t>t1)return false;t0=Math.max(t0,t);}else{if(t<t0)return false;t1=Math.min(t1,t);}}}return t0<=t1;}
-function hasLOS(tx,ty){return !currentObstacles().some(o=>segmentRectHit(state.x,state.y,tx,ty,o));}
+function lineClear(ax,ay,bx,by){return !currentObstacles().some(o=>segmentRectHit(ax,ay,bx,by,o));}
+function hasLOS(tx,ty){return lineClear(state.x,state.y,tx,ty);}
+function survivorSeesPlayer(n){if(n.room!==state.room)return false;const hidden=(state.killer==="myers"&&state.stalk)||(state.killer==="ghost"&&state.ghostActive);if(hidden)return false;const dx=state.x-n.x,dy=state.y-n.y,d=Math.hypot(dx,dy);if(d>(state.light?34:18))return false;const facing=Math.atan2(n.dy,n.dx),toward=Math.atan2(dy,dx);if(Math.abs(angleDiff(toward,facing))>Math.PI*.29)return false;return lineClear(n.x,n.y,state.x,state.y);}
 function angleTo(x,y){return Math.atan2(y-state.y,x-state.x);}
 function angleDiff(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b));}
 function visible(n){if(n.room!==state.room||n.hp<=0||n.hidden)return false;const dx=n.x-state.x,dy=n.y-state.y,d=Math.hypot(dx,dy),max=state.light?48:25;if(d>max)return false;const a=Math.atan2(dy,dx);if(Math.abs(angleDiff(a,state.face))>Math.PI*0.31)return false;return hasLOS(n.x,n.y);}
@@ -165,7 +167,7 @@ function move(dt){
  state.x=tx;state.y=ty;
  }
 }
-function npcTick(dt){for(const n of state.npcs){if(n.hp<=0)continue;const killerHidden=(state.killer==="myers"&&state.stalk)||(state.killer==="ghost"&&state.ghostActive);if(n.room===state.room&&visible(n)&&!killerHidden){n.alert=clamp(n.alert+dt*13,0,100);const dx=n.x-state.x,dy=n.y-state.y,l=Math.hypot(dx,dy)||1;n.dx=dx/l;n.dy=dy/l;}else if(Math.random()<dt*.4){n.dx=rand(-1,1);n.dy=rand(-1,1);}const speed=n.alert>40?13:6;let x=n.x+n.dx*speed*dt,y=n.y+n.dy*speed*dt;if(pointBlocked(x,y)){n.dx*=-1;n.dy*=-1;}else{n.x=clamp(x,5,95);n.y=clamp(y,5,95);}}}
+function npcTick(dt){for(const n of state.npcs){if(n.hp<=0)continue;if(survivorSeesPlayer(n)){n.alert=clamp(n.alert+dt*13,0,100);const dx=n.x-state.x,dy=n.y-state.y,l=Math.hypot(dx,dy)||1;n.dx=dx/l;n.dy=dy/l;}else if(Math.random()<dt*.4){n.dx=rand(-1,1);n.dy=rand(-1,1);}const speed=n.alert>40?13:6;let x=n.x+n.dx*speed*dt,y=n.y+n.dy*speed*dt;if(pointBlocked(x,y)){n.dx*=-1;n.dy*=-1;}else{n.x=clamp(x,5,95);n.y=clamp(y,5,95);}}}
 function abilityTick(dt){
  if(state.stalk){const targets=visibleNpcs();if(!targets.length)return;let gain=0;for(const n of targets){const base=n.alert<25?15:n.alert<55?8:n.alert<85?3:0;const isolated=!state.npcs.some(o=>o.id!==n.id&&o.room===n.room&&o.hp>0);gain+=(base+(isolated?5:0))/3*dt;}state.stalkMeter=clamp(state.stalkMeter+gain,0,100);if(state.stalkMeter>=100){state.stalk=false;log("尾随值达到 100！再次使用能力即可进入恶魔附身。");}}
  if(state.ghostQte){state.qtePhase+=dt*1.25*state.qteDir;if(state.qtePhase>=1){state.qtePhase=1;state.qteDir=-1;}if(state.qtePhase<=0){state.qtePhase=0;state.qteDir=1;}$("needle").style.left=(state.qtePhase*96)+"%";const n=state.npcs.find(x=>x.id===state.ghostTarget);if(!n||!visible(n)){state.ghostQte=false;state.ghostTarget=null;$("qteCard").hidden=true;log("目标离开视线，监视中断；已获得的监视值保留。");}}
