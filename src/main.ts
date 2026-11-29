@@ -54,7 +54,6 @@ import {
 import { applyAlertEvent } from './game/npc/ai/model';
 import { localPointForPerson, survivorCanSeePlayer } from './game/world/perception';
 import { isLocalPointBlocked, isLocalMovementBlocked } from './game/world/obstacles';
-import { isLocalPointBlocked, isLocalMovementBlocked } from './game/world/obstacles';
 import { playerIsHidden } from './game/npc/ai/predicates';
 import { applyAchievements } from './game/achievements';
 import type { AchievementDef } from './game/achievements';
