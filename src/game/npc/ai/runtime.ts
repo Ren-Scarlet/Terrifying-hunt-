@@ -121,6 +121,11 @@ function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKi
       return true;
     case 'hide':
       if (!cabinetRoomsFor(state).includes(person.room)) return false;
+      // 尸体占据柜内空间；只有玩家打开柜子并把尸体拖出来后，幸存者才能躲进去。
+      if (state.corpseMarkers.some((body) => body.room === person.room && body.hidden)) {
+        person.activity = '柜子里塞着尸体，无法躲藏';
+        return false;
+      }
       person.hidden = true;
       person.activity = '钻进了柜子';
       return true;
