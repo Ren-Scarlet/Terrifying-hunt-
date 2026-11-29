@@ -1,4 +1,4 @@
-# 正式站、/preview/ 与 /mobile-preview/ 共用 Pages 部署。
+# 正式站、/preview/ 与 /mobile-preview/ 共用 Pages 部署；本分支仅更新 /preview/。
 # fix/smooth-mouse-aimed-movement 推送时，仅将该正式源码分支发布到现有 /preview/ 路径；根目录仍固定来自 main。
 # 合并到 main 后，根目录与 /preview/ 都自动切回正式 main 源码。
 
