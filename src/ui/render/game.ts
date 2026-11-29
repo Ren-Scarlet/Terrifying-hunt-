@@ -14,7 +14,6 @@ import {
   HEALTH_LABEL,
   LOOK_COST,
   SEARCH_COST,
-  attackBlockReason,
   canAttack,
   executeBlockReason,
   canMoveTo,
@@ -211,7 +210,7 @@ function doorMarkersHtml(state: GameState): string {
 
 /** 把最近发生的关键行动投射到地图上；完整记录仍保留在情报抽屉。 */
 function mapEventFeedHtml(state: GameState): string {
-  const important = /没能再起来|停止了呼吸|处决了|特殊处决|砸毁了|砸烂了|立即断电|电话线被剪断|封锁了|放下木板|踩中捕兽夹|报警成功|成功逃离|通过出口|已抵达逃生点|地图出现两个逃生点|逃生点开启|被警察逮捕|被同伴救起|【环境事件】|雷雨|电话突然响起|玻璃碎裂声|灯光突然闪烁|主目标|契约达成|猎杀失败|最终危机/;
+  const important = /没能再起来|停止了呼吸|处决了|特殊处决|砸毁了|砸烂了|立即断电|电话线被剪断|封锁了|放下木板|踩中捕兽夹|报警成功|成功逃离|通过出口|已抵达逃生点|地图出现两个逃生点|逃生点开启|被同伴救起|【环境事件】|雷雨|电话突然响起|玻璃碎裂声|灯光突然闪烁|主目标|契约达成|猎杀失败|最终危机/;
   const recent = state.log.filter((line) => {
     const match = line.match(/^\[第 (\d+) 回合\]/);
     const turn = match ? Number(match[1]) : state.turn;
@@ -439,11 +438,6 @@ function killerBuffsHtml(state: GameState): string {
       ? { label: '恐惧洪流 · 隐匿', hint: '无法被察觉，也无法攻击；再次使用能力即可现身。', tone: 'buff' }
       : { label: '恐惧洪流 · 已现身', hint: '可以被看见，也可以攻击；再次使用能力会退回隐匿。', tone: 'neutral' });
   }
-  if (state.playerSkipTurn) {
-    chips.push({ label: '警察火力压制 · 本回合无法行动', hint: '被警察累计枪击三次：这一回合只能结束回合，幸存者仍会行动。', tone: 'danger' });
-  } else if (state.policeShots > 0) {
-    chips.push({ label: `警察枪击 · ${state.policeShots}/3`, hint: '再中一枪就会被压制一整回合。', tone: 'debuff' });
-  }
   if (!chips.length) return '';
   return `<div class="killer-buffs" aria-label="当前增益与减益">${chips
     .map((chip) => `<span class="killer-buff ${chip.tone}" title="${escape(chip.hint)}"><i aria-hidden="true"></i>${escape(chip.label)}</span>`)
@@ -453,10 +447,9 @@ function killerBuffsHtml(state: GameState): string {
 export function renderGame(state: GameState, killer: KillerProfile): string {
   const m = state.mission;
   const ground = getHuntingGround(state.mapId);
-  const here = state.people.filter((p) => p.room === state.playerRoom && p.role !== 'police');
-  const policeHere = state.people.some((p) => p.room === state.playerRoom && p.role === 'police');
+  const here = state.people.filter((p) => p.room === state.playerRoom);
   const redFigures = state.people.filter((person) => {
-    if (person.role === 'police' || person.hp <= 0 || person.hidden || isRoomVisible(state, person.room)) return false;
+    if (person.hp <= 0 || person.hidden || isRoomVisible(state, person.room)) return false;
     const aura = state.revealAuraActions > 0 && (person.room === state.playerRoom || ROOM_MAP[state.playerRoom].neighbors.includes(person.room));
     return aura || (person.revealedActions ?? 0) > 0;
   });
@@ -465,7 +458,7 @@ export function renderGame(state: GameState, killer: KillerProfile): string {
     discoveredSurvivorIds.clear();
   }
   // 发现幸存者的提示音统一交给 main.ts 的 survivorFound；这里不再额外播受惊尖叫。
-  const newlyDiscovered = state.people.filter((person) => person.role !== 'police' && person.hp > 0 && !person.hidden && isRoomVisible(state, person.room) && !discoveredSurvivorIds.has(person.id));
+  const newlyDiscovered = state.people.filter((person) => person.hp > 0 && !person.hidden && isRoomVisible(state, person.room) && !discoveredSurvivorIds.has(person.id));
   newlyDiscovered.forEach((person) => discoveredSurvivorIds.add(person.id));
   const isMyers = killer.owner === '迈克尔·迈尔斯';
   if (state.turn === 1 && state.trailClock === 0) {
@@ -484,7 +477,7 @@ export function renderGame(state: GameState, killer: KillerProfile): string {
   const left = Math.max(0, m.turns - state.turn + 1);
   const urgent = left <= 5;
   const tasks = m.tasks ?? [];
-  const markedTargets = state.people.filter((person) => person.marked && person.role !== 'police');
+  const markedTargets = state.people.filter((person) => person.marked);
   const markedTargetNames = markedTargets.map((person) => person.name);
   const objectiveDone = tasks.filter((task) => !task.optional).length > 0 && tasks.filter((task) => !task.optional).every((task) => missionTaskProgress(state, task) >= task.target);
   const progress = tasks.map((task) => {
@@ -573,11 +566,8 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     const explored = isRoomExplored(state, room.id);
     // 只有看得见的房间才显示人；藏起来的人连"在不在"都不给
     const people = visible
-      ? state.people.filter((p) => p.room === room.id && p.role !== 'police' && !p.hidden)
+      ? state.people.filter((p) => p.room === room.id && !p.hidden)
       : [];
-    const police = visible
-      ? state.people.find((p) => p.room === room.id && p.role === 'police')
-      : undefined;
     // 离开视野后，最后确认的位置还留一个问号，逼你自己去确认
     const ghosts = !visible
       ? state.people.filter(
@@ -657,11 +647,10 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
         </div>
         ${lockedHidden
           ? `<div class="room-unknown">门锁挡住了视线</div>`
-          : explored
+          : visible
             ? `<div class="room-desc">${escape(room.desc)}</div>
                <div class="room-features">${roomFeatures(state, room.id)}</div>`
-            : `<div class="room-unknown">未探索</div>
-               <div class="room-features">${roomFeatures(state, room.id)}</div>`}
+            : `<div class="room-unknown">${explored ? '视线之外' : '未探索'}</div>`}
         <div class="room-people ${adjacent && people.length ? 'adjacent-survivors' : ''}">
           ${lockedHidden ? '' : people.map((p) => p.hp <= 0 && p.room === state.playerRoom && !state.carryPersonId
             ? `<div class="map-person-wrap" style="${personSlotStyle(room.id, p.id, people.indexOf(p))}">${personChip(p, false, false, undefined, !isRoomLit(state, p.room))}
@@ -679,7 +668,6 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
                 !isRoomLit(state, p.room),
                 personSlotStyle(room.id, p.id, people.indexOf(p)),
               )).join('')}
-          ${lockedHidden ? '' : (police ? personChip(police, state.playerRoom === room.id && police.hp > 0 && !attackBlockReason(state, police.id)) : '')}
           ${lockedHidden ? '' : ghosts.map(() => '<span class="ghost-chip" title="最后确认位置：人可能已经走了">?</span>').join('')}
         </div>
         ${sensed ? `<div class="room-shadows" title="你感觉到这里有人，但看不清是谁">${shadowFigures(sensed)}</div>` : ''}
@@ -722,7 +710,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     .join('');
 
   const known = knownPeople(state);
-  const unknownCount = state.people.filter((p) => p.role !== 'police').length - known.length;
+  const unknownCount = state.people.length - known.length;
   const roster = known
     .sort((a, b) => Number(isPersonVisible(state, b)) - Number(isPersonVisible(state, a)) || b.alert - a.alert)
     .map((p) => {
@@ -793,8 +781,8 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
   const lethalWindow = state.ambushTurn === state.turn && standingHere.length === 1 && standingHere[0].alert < 100;
   const huntPhase = lethalWindow ? '致命窗口' : standingHere.length ? '目标接触' : preparations.length ? '猎场布置' : '观察与部署';
   const huntFocus = nextTask ? nextTask.label : (m.objective ?? m.title);
-  const markedAlive = state.people.find((person) => person.marked && person.role !== 'police');
-  const downedHereNow = here.find((person) => person.role !== 'police' && person.hp <= 0);
+  const markedAlive = state.people.find((person) => person.marked);
+  const downedHereNow = here.find((person) => person.hp <= 0);
   const visibleOpportunity = getHuntOpportunities(state)[0];
   // 没有具体指引时不显示提示条：常驻的「开始侦查」属于噪音，已被移除。
   let guidanceTitle = '';
@@ -860,7 +848,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
       <span class="atk-name">${possessed ? '附身 · 挥刀' : '挥刀攻击'}</span>
       <span class="atk-meta">${atkOk ? (possessed ? `${ATTACK_COST} AP · 2 点伤害` : `${ATTACK_COST} AP · 对站立目标`) : escape(atkReason)}</span>
     </button>`;
-  const downedHere = here.filter((person) => person.role !== 'police' && person.hp <= 0);
+  const downedHere = here.filter((person) => person.hp <= 0);
   const executeReason = executeBlockReason(state);
   const executeTargetSummary = downedHere.length === 1 ? downedHere[0].name : downedHere.length > 1 ? `${downedHere.length} 名倒地幸存者` : '';
   const executeBtn = `<button class="btn execute-action ${executeReason ? 'spent' : 'ready'}" data-action="execute" ${executeReason ? 'disabled' : ''}
@@ -946,13 +934,14 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     <div class="layout hunt-layout">
       <div class="main-column">
         <div class="panel map-panel">
-          <div class="panel-heading"><h2>房屋平面</h2><span>门形=通道 · 绿门=当前可走 · 红叉=封锁 · 橙色高亮=幸存者木板封门</span>
+          <div class="panel-heading"><h2>房屋平面</h2><span>视野：当前房间＋正前方房间 · 其他区域处于迷雾中</span>
             <button class="btn ghost mini" data-action="guide">玩法指引</button>
             <button class="btn ghost mini display-control" data-action="display-setting" data-setting="interfaceScale">界面大小</button>
             <button class="btn ghost mini display-control" data-action="display-setting" data-setting="fontScale">文字大小</button>
             <button class="btn ghost mini display-control" data-action="display-setting" data-setting="mapScale">地图放大</button>
             <button class="btn ghost mini audio-toggle" data-action="mute" title="开关音效与背景音乐">${isMuted() ? '音效 关' : '音效 开'}</button>
           </div>
+          ${mapEventFeedHtml(state)}
           ${statusHtml}${carryStatus}${huntPlanHtml}
           ${state.escapeRooms.length ? `<div class="escape-gate-banner" role="status"><b>逃生大门已开启</b><span>${state.escapeRooms.map((room) => roomName(room)).join('、')} · 幸存者正在向这里移动</span></div>` : ''}
           ${facilityOverviewHtml(state)}
@@ -977,7 +966,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
               ${left <= 3 ? `<div class="stat turn-warning ${left <= 1 ? 'final' : ''}" title="契约回合快用完了：回合耗尽会直接判猎场终止"><b>${left}</b><small>剩余回合</small></div>` : ''}
               <div class="stat alarm-stat ${state.alarm >= 70 ? 'hot' : state.alarm >= 40 ? 'warm' : ''}" tabindex="0" role="note" aria-label="警报值说明">
   <b>${state.alarm}<i>/${ALARM_MAX}</i></b><div class="alarm-track"><span style="width:${state.alarm}%"></span></div><small>警报 ⓘ</small>
-  <span class="alarm-tooltip-content"><strong>警报值（0–100）</strong><br>上升：被幸存者目击或发现、攻击/处决、成功报警或呼救，以及部分破坏和卡牌效果；电话求救会大幅增加。<br>降低：每回合结束通常 −6；本回合没有新的暴露度增加时额外 −4；部分卡牌和环境事件也能降低。<br>阈值：达到 100 触发最终危机，并开放两个彼此最远的逃生点（普通杀手引来警察，灵异杀手迫使幸存者全面逃亡）。</span>
+  <span class="alarm-tooltip-content"><strong>警报值（0–100）</strong><br>上升：被幸存者目击或发现、攻击/处决、成功报警或呼救，以及部分破坏和卡牌效果；电话求救会大幅增加。<br>降低：每回合结束通常 −6；本回合没有新的暴露度增加时额外 −4；部分卡牌和环境事件也能降低。<br>阈值：达到 100 触发最终危机，并开放两个彼此最远的逃生点，所有幸存者开始逃亡。</span>
 </div>
               <div class="stat"><b>${state.kills}</b><small>击杀</small></div>
               <div class="stat survivor-count"><b>${state.people.filter((p) => p.role !== 'police' && p.hp > 0).length}/${state.survivorTotal}</b><small>存活</small></div>
@@ -1023,7 +1012,6 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
             <div class="hand-row">${hand || '<div class="empty-hand">手牌已空，可花行动点主动抽牌。</div>'}</div>
           </div>
           <button class="hand-toggle" data-action="toggle-hand" title="收起 / 展开手牌" aria-label="收起或展开手牌" aria-expanded="true">⌄</button>
-          ${mapEventFeedHtml(state)}
           <div class="activity-log-panel">
             <button type="button" class="activity-log-toggle" data-action="toggle-activity-log" aria-expanded="false">活动日志 · ${state.log.length}</button>
             <div class="activity-log-list" hidden>${state.log.slice(0, 24).map((line) => `<div>${escape(line)}</div>`).join('')}</div>
@@ -1086,7 +1074,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
 export function renderResult(state: GameState, newCard: string | null, newAchievements: AchievementDef[] = []): string {
   const supernatural = KILLER_MAP[state.killer]?.school === 'supernatural';
   const labels: Record<string, string> = {
-    win: '猎杀结束', caught: supernatural ? '力量被封印' : '被警察抓捕', timeout: '猎场终止', failed: '猎杀失败',
+    win: '猎杀结束', caught: supernatural ? '力量被封印' : '猎杀中止', timeout: '猎场终止', failed: '猎杀失败',
   };
   const killerEnding: Record<string, string> = {
     '迈克尔·迈尔斯': '白色面具在走廊尽头停了一瞬。屋里只剩下拖拽声，随后连脚步也消失了。',
