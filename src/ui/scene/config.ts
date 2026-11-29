@@ -442,16 +442,10 @@ export function propsForRoom(roomId: RoomId): Prop[] {
     const x = (door.left - room.rect.left) / room.rect.width;
     const y = (door.top - room.rect.top) / room.rect.height;
     if (door.orientation === 'vertical') {
-      // 门口到房间中心采用 L 形净空走廊，避免门洞通了、进屋后又被桌柜截断。
-      return [
-        { left: x < 0.5 ? 0 : 0.42, right: x < 0.5 ? 0.58 : 1, top: Math.max(0, y - 0.18), bottom: Math.min(1, y + 0.18) },
-        { left: 0.42, right: 0.58, top: Math.max(0, Math.min(y, 0.5) - 0.18), bottom: Math.min(1, Math.max(y, 0.5) + 0.18) },
-      ];
+      // 入口向内保留约三分之一房深的通道；不把房间中心整条走廊清空，家具仍可形成绕行路线。
+      return [{ left: x < 0.5 ? 0 : 0.64, right: x < 0.5 ? 0.36 : 1, top: Math.max(0, y - 0.16), bottom: Math.min(1, y + 0.16) }];
     }
-    return [
-      { left: Math.max(0, x - 0.18), right: Math.min(1, x + 0.18), top: y < 0.5 ? 0 : 0.42, bottom: y < 0.5 ? 0.58 : 1 },
-      { left: Math.max(0, Math.min(x, 0.5) - 0.18), right: Math.min(1, Math.max(x, 0.5) + 0.18), top: 0.42, bottom: 0.58 },
-    ];
+    return [{ left: Math.max(0, x - 0.16), right: Math.min(1, x + 0.16), top: y < 0.5 ? 0 : 0.64, bottom: y < 0.5 ? 0.36 : 1 }];
   });
 
   return props.filter((prop) => {
