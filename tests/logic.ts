@@ -4,6 +4,7 @@
  */
 import { CARD_MAP, CARDS, STARTING_DECK, deckCardsForKiller } from '../src/game/data/cards';
 import { localPointForPerson, perceptionRadius } from '../src/game/world/perception';
+import { isLocalPointBlocked, isLocalSegmentBlocked } from '../src/game/world/roomGeometry';
 import { ACTIVE_KILLERS, KILLERS, STARTER_KILLERS } from '../src/game/data/killers';
 import {
   BASE_AP,
@@ -703,12 +704,28 @@ function player(s: GameState) {
 
 /** 新视野规则下，旧的「正面遭遇」回归用例需明确让幸存者朝向屠夫。 */
 function faceKiller(s: GameState, person: ReturnType<typeof player>): void {
-  const origin = localPointForPerson(s, person);
   const target = s.playerLocalPosition ?? { x: 50, y: 50 };
+  const original = localPointForPerson(s, person);
+  let origin = original;
+  let bestScore = Number.POSITIVE_INFINITY;
+  // 让回归用例选择一个真实可站立、无遮挡且处于视距内的位置，
+  // 否则测试的其实是家具遮挡，而不是「面对屠夫」这条规则。
+  for (let x = 8; x <= 92; x += 4) {
+    for (let y = 8; y <= 92; y += 4) {
+      const candidate = { x, y };
+      const distance = Math.hypot(target.x - x, target.y - y);
+      if (distance < 8 || distance > 72 || isLocalPointBlocked(person.room, candidate)
+        || isLocalSegmentBlocked(person.room, candidate, target)) continue;
+      const score = Math.hypot(candidate.x - original.x, candidate.y - original.y);
+      if (score < bestScore) { bestScore = score; origin = candidate; }
+    }
+  }
+  s.survivorLocalPositions ??= {};
+  s.survivorFacing ??= {};
+  s.survivorLocalPositions[person.id] = origin;
   const dx = target.x - origin.x;
   const dy = target.y - origin.y;
   const length = Math.hypot(dx, dy) || 1;
-  s.survivorFacing ??= {};
   s.survivorFacing[person.id] = { x: dx / length, y: dy / length };
 }
 
@@ -721,6 +738,7 @@ function caseBoltOnEnter(): void {
     if (exitsOf(next, s.playerRoom) < 1) continue;
     v.room = next;
     v.alert = 100;
+    faceKiller(s, v);
     movePlayer(s, next);
     const fled = v.room !== next;
     check('A 高警觉者被推门惊动会跑', fled, fled ? '跑到了 ' + v.room : '留在原地');
@@ -2135,6 +2153,7 @@ function caseNpcLocksAndPersistentTrails(): void {
     walker.sneaky = true;
     walker.fear = 0;
     walker.movesThisTurn = 0;
+    faceKiller(tracks, walker);
     tracks.trails = [];
     tracks.energy = 9;
     movePlayer(tracks, next);
