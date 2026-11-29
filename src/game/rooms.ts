@@ -267,8 +267,13 @@ export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround 
   if (style !== template.style) throw new Error(`猎场 ${ground} 的布局风格配置不一致：${style} / ${template.style}`);
   [GRID_COLS, GRID_ROWS] = template.dimensions;
 
-  // 主题建筑使用完整的 23 间核心功能房，不再混入与场地无关的随机房间。
-  const activeBlueprints = [...CORE_BLUEPRINTS];
+  // 每张地图按自己的 roomOrder 选择活动房间；兰普金街可额外加入固定道路地标，不影响其他地图。
+  const activeBlueprints = template.roomOrder
+    .map((id) => ALL_ROOMS.find((room) => room.id === id))
+    .filter((room): room is Room => Boolean(room));
+  if (activeBlueprints.length !== template.roomOrder.length) {
+    throw new Error(`猎场 ${ground} 的 roomOrder 包含未定义房间。`);
+  }
   ROOMS.splice(0, ROOMS.length, ...activeBlueprints.map((blueprint) => ROOM_MAP[blueprint.id]));
   // 先重置所有房间的几何与门网。未进入本局的房间仍保留稳定 ID，但不参与地图循环。
   ALL_ROOMS.forEach((room) => {
@@ -284,11 +289,16 @@ export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround 
   // 不再把整个画布铺满，也不会产生脱离建筑的孤立房间。
   // 每种猎场有独立的建筑轮廓：学校纵向教学楼、度假村主楼与侧翼、
   // 幼儿园分支建筑、医院紧凑病区、住宅街多翼平面。
-  const regions: Region[] = template.footprint.map((region) => ({ ...region }));
+  const fixedRooms = template.fixedRooms ?? [];
+  const regions: Region[] = [
+    ...template.footprint.map((region) => ({ ...region })),
+    ...fixedRooms.map((fixed) => ({ ...fixed.region })),
+  ];
+  let splitRegionCount = template.footprint.length;
 
-  // 使用固定切分顺序；随机性留给 NPC、事件与局内资源，不再打乱地图骨架。
+  // 使用固定切分顺序；固定地标不参与 BSP，随机性留给 NPC、事件与局内资源。
   while (regions.length < ROOMS.length) {
-    const candidates = regions
+    const candidates = regions.slice(0, splitRegionCount)
       .map((region, index) => ({ region, index, area: regionArea(region), options: splitOptions(region) }))
       .filter((candidate) => candidate.options.length > 0)
       .sort((a, b) => b.area - a.area);
@@ -302,6 +312,7 @@ export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround 
     let option = chosen.options.find((item) => item.axis === preferredAxis) ?? chosen.options[0];
     const [first, second] = splitRegion(chosen.region, option);
     regions.splice(chosen.index, 1, first, second);
+    splitRegionCount += 1;
   }
 
   // 所有共边区域构成物理邻接图；不接触的房间绝不会凭空出现门。
@@ -334,7 +345,7 @@ export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround 
 
   // 大厅优先落在门网中心附近；距离相同时，选更接近建筑几何中心的区域。
   const geometricCenter = { x: GRID_COLS / 2, y: GRID_ROWS / 2 };
-  const centerIndex = regions.reduce((best, region, index) => {
+  const centerIndex = regions.slice(0, splitRegionCount).reduce((best, region, index) => {
     const distance = depthFrom(index);
     const bestDistance = depthFrom(best);
     const eccentricity = Math.max(...distance.values());
@@ -372,7 +383,7 @@ export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround 
   // 出口位于建筑外围，但不再强制与某个特定室外房间绑定。
   const centerDistances = depthFrom(centerIndex);
   const exitCandidates = regions.map((_, index) => index)
-    .filter((index) => treeAdj[index].length === 1 && index !== centerIndex);
+    .filter((index) => index < splitRegionCount && treeAdj[index].length === 1 && index !== centerIndex);
   if (!exitCandidates.length) throw new Error('地图布局没有可用的外围出口区域。');
   const exitIndex = exitCandidates.sort((a, b) =>
     (centerDistances.get(b) ?? 0) - (centerDistances.get(a) ?? 0) ||
@@ -385,6 +396,11 @@ export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround 
 
   const roomById = new Map<RoomId, Room>(ROOMS.map((room) => [room.id, room]));
   const regionRooms = new Map<number, Room>();
+  fixedRooms.forEach((fixed, index) => {
+    const room = roomById.get(fixed.room);
+    if (!room) throw new Error(`猎场 ${ground} 的固定地标房间不存在：${fixed.room}`);
+    regionRooms.set(splitRegionCount + index, room);
+  });
   regionRooms.set(hallIndex, roomById.get(ENTRY_ROOM)!);
   regionRooms.set(exitIndex, roomById.get(EXIT_ROOM)!);
   // 按主题平面图顺序分配剩余房间；同一功能区会自然落在相近的空间带。
