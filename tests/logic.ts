@@ -1554,6 +1554,13 @@ function caseContractsPowerAndCarry(): void {
   watch.playerFacing = { x: dx / length, y: dy / length };
   watched.room = watchedRoom;
   check('AB 玩家离开房间后不能继续观察身后的相邻房间', !isRoomVisible(watch, watchedRoom));
+  const sideRoom = ROOM_MAP[watch.playerRoom].neighbors.find((room) => {
+    const r = ROOM_MAP[room].rect;
+    const dx = r.left + r.width / 2 - (ROOM_MAP[watch.playerRoom].rect.left + ROOM_MAP[watch.playerRoom].rect.width / 2);
+    const dy = r.top + r.height / 2 - (ROOM_MAP[watch.playerRoom].rect.top + ROOM_MAP[watch.playerRoom].rect.height / 2);
+    return dx * watch.playerFacing.x + dy * watch.playerFacing.y < 0.25;
+  });
+  if (sideRoom) check('AB 玩家朝向正前方时左右相邻房间不可见', !isRoomVisible(watch, sideRoom), `侧向房间=${sideRoom}`);
   const grid = newGame();
   const circuit = grid.powerCircuits[0];
   const affected = circuit.affectedRooms[0];
