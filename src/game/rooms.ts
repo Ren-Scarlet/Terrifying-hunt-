@@ -157,11 +157,7 @@ function splitRegion(region: Region, option: SplitOption): [Region, Region] {
   // 切分点向区域中部收敛，避免随机切出极端细长的房间/走廊。
   // 仍保留少量随机偏移，让每局户型不会变成整齐的棋盘格。
   const midpoint = (option.min + option.max) / 2;
-  const variation = (option.max - option.min) * 0.22;
-  const cut = Math.max(
-    option.min,
-    Math.min(option.max, Math.round(midpoint + (random() - 0.5) * variation * 2)),
-  );
+  const cut = Math.max(option.min, Math.min(option.max, Math.round(midpoint)));
   if (option.axis === 'vertical') {
     return [
       { left: region.left, top: region.top, width: cut, height: region.height },
@@ -364,9 +360,6 @@ export function buildLayout(style: LayoutStyle = 'wide', ground: LayoutGround = 
     const chosen = candidates[0];
     const preferredAxis = chosen.region.width / chosen.region.height >= 1 ? 'vertical' : 'horizontal';
     let option = chosen.options.find((item) => item.axis === preferredAxis) ?? chosen.options[0];
-    if (chosen.options.length > 1 && random() < 0.2) {
-      option = chosen.options.find((item) => item.axis !== option.axis) ?? option;
-    }
     const [first, second] = splitRegion(chosen.region, option);
     regions.splice(chosen.index, 1, first, second);
   }
