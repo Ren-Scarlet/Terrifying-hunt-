@@ -285,8 +285,8 @@ function resetRoomGeometry(activeIds: RoomId[]): void {
 }
 
 function buildLampkinStreetLayout(): string {
-  GRID_COLS = 20;
-  GRID_ROWS = 11;
+  GRID_COLS = 14;
+  GRID_ROWS = 13;
   // 四栋住宅分布在主路两侧，每栋五个房间；每局随机调整房间内部位置。
   const fills = LAMPKIN_HOUSE_ROOM_POOLS.map((pool) => shuffle(pool));
   const houses: Array<{ grid: Array<Array<RoomId | null>>; left: number; top: number }> = [
