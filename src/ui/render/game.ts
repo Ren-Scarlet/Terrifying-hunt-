@@ -616,7 +616,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
             : !state.lookingAround && !state.huntressAiming && adjacent && !barricaded
               ? `<button type="button" class="room-hit ${reachable ? '' : 'blocked'}" data-action="move" data-room="${room.id}" aria-label="${escape(moveHint)}" title="${escape(moveHint)}"></button>`
               : ''}
-        ${(state.crowTriggered ?? []).includes(room.id) && state.crowAlerts?.[room.id] !== undefined && state.trailClock - state.crowAlerts[room.id]! <= 4
+        ${isRoomVisible(state, room.id) && (state.crowTriggered ?? []).includes(room.id) && state.crowAlerts?.[room.id] !== undefined && state.trailClock - state.crowAlerts[room.id]! <= 4
           ? `<span class="global-ping crow" title="乌鸦被惊起：${escape(room.name)}有人行动">${icon('crow', 'crow-icon tiny')}</span>`
           : ''}
         ${state.escapeRooms.includes(room.id)
