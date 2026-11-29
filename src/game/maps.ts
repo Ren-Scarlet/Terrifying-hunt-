@@ -8,7 +8,7 @@ export interface HuntingGround {
   id: HuntingGroundId;
   name: string;
   file: string;
-  layoutStyle: 'tall' | 'wide' | 'branching' | 'compact';
+  layoutStyle: 'tall' | 'resort' | 'branching' | 'compact' | 'street';
   description: string;
   ruleName: string;
   ruleDescription: string;
@@ -56,7 +56,7 @@ export const HUNTING_GROUNDS: HuntingGround[] = [
     id: 'ormond',
     name: '奥蒙德山度假村',
     file: '320px-IconMap_Wal_Level01.webp',
-    layoutStyle: 'wide',
+    layoutStyle: 'resort',
     description: '暴风雪包围山间木屋，室内温暖与室外严寒形成鲜明对比。',
     ruleName: '暴风雪',
     ruleDescription: '雪地让整张地图上的脚印保留更久，追踪逃跑路线比其他场地更容易。',
@@ -158,7 +158,7 @@ export const HUNTING_GROUNDS: HuntingGround[] = [
     id: 'lampkin',
     name: '兰普金街',
     file: '320px-IconMap_Sub_Street.webp',
-    layoutStyle: 'wide',
+    layoutStyle: 'street',
     description: '万圣节夜晚的住宅街区，独栋住宅、车辆库房与街道出口组成猎场。',
     ruleName: '邻里警觉',
     ruleDescription: '尸体与异常动静会传播得更远，最多两间房外的邻居也可能察觉。',
