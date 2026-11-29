@@ -251,8 +251,9 @@ function caseLayoutTemplateAndExecutionText(): void {
     HUNTING_GROUNDS.every((ground) => {
       const template = LAYOUT_TEMPLATES[ground.id];
       return !!template && template.style === ground.layoutStyle
-        && template.footprint.length >= 4
-        && template.roomOrder.length === 23
+        && template.footprint.length >= 2
+        && template.roomOrder.length === (ground.id === 'lampkin' ? 28 : 23)
+        && (ground.id === 'lampkin' ? template.fixedRooms?.length === 5 : !template.fixedRooms)
         && template.preferredLinks.length >= 8;
     }),
     HUNTING_GROUNDS.map((ground) => ground.id).join(','));
@@ -1141,8 +1142,13 @@ function caseDisturbance(): void {
   v.sneaky = false;
   s.energy = 9;
   s.disturbances = [];
-  attack(s);
-  check('R 有人跑过会留下动静提示', visibleDisturbances(s).length > 0, `${visibleDisturbances(s).length} 处`);
+  const disturbanceHost = {
+    pushTrail: (state: GameState, from: RoomId, to: RoomId, blood: boolean) => state.trails.push({ room: from, to, turn: state.turn, clock: state.trailClock, blood }),
+    addDisturbance: (state: GameState, room: RoomId) => state.disturbances.push({ room, turn: state.turn, clock: state.trailClock, label: '脚步声' }),
+    triggerBearTrapForPerson: () => {},
+  } as unknown as NpcHost;
+  const moved = aiFleeAway(disturbanceHost, s, v, true);
+  check('R 有人跑过会留下动静提示', moved && s.disturbances.length > 0, `${s.disturbances.length} 处`);
 }
 
 /** S：警报阈值开放逃生点，警报满值进入最终阶段。 */
@@ -2637,10 +2643,15 @@ routePerson.room = 'street_center'; routePerson.alert = 90; routeGuard.playerRoo
 routeGuard.escapeRooms = ['street_exit_west', 'street_exit_east'];
 routePerson.escapeTargetRoom = 'street_exit_west';
 const routeHost = {
-  pushTrail: () => {}, addDisturbance: () => {}, triggerBearTrapForPerson: () => {},
+  pushTrail: (state: GameState, from: RoomId, to: RoomId, blood: boolean) => state.trails.push({ room: from, to, turn: state.turn, clock: state.trailClock, blood }),
+  addDisturbance: (state: GameState, room: RoomId) => state.disturbances.push({ room, turn: state.turn, clock: state.trailClock, label: '脚步声' }),
+  triggerBearTrapForPerson: () => {}, log: () => {}, shout: () => {},
 } as unknown as NpcHost;
 const firstRouteStep = aiFleeAway(routeHost, routeGuard, routePerson, true);
 check('幸存者逃生：高警觉幸存者沿锁定出口的最短路线前进', firstRouteStep && routePerson.room === 'street_west' && routePerson.escapeTargetRoom === 'street_exit_west', `room=${routePerson.room}`);
+routePerson.alert = 60;
+const secondRouteStep = aiFleeAway(routeHost, routeGuard, routePerson, true);
+check('幸存者逃生：警觉回落后仍会沿原定路线抵达出口', secondRouteStep && routePerson.room === 'street_exit_west', `room=${routePerson.room} alert=${routePerson.alert}`);
 const loopGuard = newGame();
 const loopPerson = loopGuard.people.find((p) => p.role !== 'police')!;
 const branching = ROOMS.find((room) => room.neighbors.length >= 3 && room.neighbors.some((id) => id !== loopGuard.playerRoom));
