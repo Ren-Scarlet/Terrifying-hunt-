@@ -211,11 +211,20 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
       person.alert = 100;
     }
 
+    const darkRoom = !isRoomLit(state, state.playerRoom);
+    const seesKiller = threat === 'spiritual' || (!hidden && survivorCanSeePlayer(state, person));
+    if (!seesKiller && threat !== 'spiritual') {
+      const noiseGain = darkRoom ? 2 : 6;
+      person.alert = clamp(person.alert + noiseGain, 0, 100);
+      person.activity = darkRoom ? '黑暗中听见脚步声，仍看不清来者' : '听见门口动静，转头寻找声音来源';
+      if (noiseGain > 0) host.log(state, `${person.name} 听见你进入房间的声音，但没有看清你（警觉 +${noiseGain}）。`);
+      return;
+    }
+
     // 推门会制造动静，但不代表每个人都会立刻认出杀手。
     // 只有警觉达到「警戒」(75+) 才会夺路而逃；低于阈值先观察、怀疑或继续原本的事。
     const wasAlert = person.alert;
     if (wasAlert < 40) person.startleTurns = 1;
-    const darkRoom = !isRoomLit(state, state.playerRoom);
     // 进门前已经恐慌的人会在这次照面中确认危险；低于恐慌者不因进门噪声直接升级认知。 
 
 
