@@ -66,10 +66,27 @@ export function getRoomProps(room: RoomId): Prop[] {
   });
 }
 
-function solidBounds(room: RoomId, padding = 0): Bounds[] {
-  return getRoomProps(room)
-    .filter((prop) => SOLID_PROPS.has(prop.k))
-    .map((prop) => propBounds(prop, padding));
+function solidProps(room: RoomId): Prop[] {
+  return getRoomProps(room).filter((prop) => SOLID_PROPS.has(prop.k));
+}
+
+/** 将世界点旋转到家具自身坐标系，避免旋转家具使用外接 AABB 把通道虚假变窄。 */
+function toPropLocal(prop: Prop, point: LocalPoint): LocalPoint {
+  const angle = -(prop.rot ?? 0) * Math.PI / 180;
+  const dx = point.x - prop.x * 100;
+  const dy = point.y - prop.y * 100;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return { x: dx * cos - dy * sin, y: dx * sin + dy * cos };
+}
+
+function propCollisionBounds(prop: Prop, radius = 0): Bounds {
+  return {
+    left: -prop.w * 50 - radius,
+    top: -prop.h * 50 - radius,
+    right: prop.w * 50 + radius,
+    bottom: prop.h * 50 + radius,
+  };
 }
 function inside(point: LocalPoint, rect: Bounds): boolean {
   return point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
@@ -99,28 +116,36 @@ function segmentHitsRect(from: LocalPoint, to: LocalPoint, rect: Bounds): boolea
 
 /** 玩家/幸存者不能穿过实心家具；坐标为房间内 0–100 百分比。 */
 export function isLocalPointBlocked(room: RoomId, point: LocalPoint, radius = 2.8): boolean {
-  return solidBounds(room, radius).some((rect) => inside(point, rect));
+  return solidProps(room).some((prop) =>
+    inside(toPropLocal(prop, point), propCollisionBounds(prop, radius)),
+  );
 }
 
-/** 连续移动的扫掠碰撞，防止一步跨过窄家具或穿过床沿。 */
+/** 连续移动的扫掠碰撞；按家具自身旋转角计算，避免桌椅的外接矩形挤窄通道。 */
 export function isLocalMovementBlocked(room: RoomId, from: LocalPoint, to: LocalPoint, radius = 2.8): boolean {
-  return solidBounds(room, radius).some((rect) => {
-    if (inside(from, rect)) {
-      if (!inside(to, rect)) return false;
+  return solidProps(room).some((prop) => {
+    const localFrom = toPropLocal(prop, from);
+    const localTo = toPropLocal(prop, to);
+    const rect = propCollisionBounds(prop, radius);
+    if (inside(localFrom, rect)) {
+      if (!inside(localTo, rect)) return false;
       const depth = (point: LocalPoint): number =>
         Math.min(point.x - rect.left, rect.right - point.x, point.y - rect.top, rect.bottom - point.y);
-      // 玩家若从门口出生或旧布局残留的家具重叠处开始，只允许朝最近边界脱离；不能继续向家具中心挤。
-      return depth(to) >= depth(from) - 0.01;
+      // 从旧出生点/门口家具重叠处开始时，允许沿边缘脱离。
+      return depth(localTo) >= depth(localFrom) - 0.01;
     }
-    return segmentHitsRect(from, to, rect);
+    return segmentHitsRect(localFrom, localTo, rect);
   });
 }
 
-/** 家具遮挡视线；人物自身位于家具边缘时不把脚下家具算作中间遮挡。 */
+/** 家具遮挡视线也使用旋转后的真实矩形，而不是放大的轴对齐外接框。 */
 export function hasLocalLineOfSight(room: RoomId, from: LocalPoint, to: LocalPoint): boolean {
-  return !solidBounds(room, 0.8).some((rect) =>
-    !inside(from, rect) && !inside(to, rect) && segmentHitsRect(from, to, rect),
-  );
+  return !solidProps(room).some((prop) => {
+    const localFrom = toPropLocal(prop, from);
+    const localTo = toPropLocal(prop, to);
+    const rect = propCollisionBounds(prop, 0.8);
+    return !inside(localFrom, rect) && !inside(localTo, rect) && segmentHitsRect(localFrom, localTo, rect);
+  });
 }
 
 /** 与旧调用保持兼容。 */
