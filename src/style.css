@@ -4153,3 +4153,22 @@ button, .room-hit, .hand-row { touch-action: manipulation; }
   padding: 2px 4px; border: 0; border-radius: 0;
   background: transparent; box-shadow: none;
 }
+
+/* 破坏类快捷按钮：沿用深色金属 UI，不再使用高饱和黄色；只改外观。 */
+.feature-action-icon {
+  border-color: rgba(151, 119, 98, .72) !important;
+  background: linear-gradient(180deg, #39302b, #1b1715) !important;
+  color: #d8c6b6 !important;
+  text-shadow: 0 1px 2px #000 !important;
+  box-shadow: 0 2px 7px rgba(0,0,0,.8), inset 0 1px rgba(255,255,255,.06) !important;
+}
+.feature-action-icon:hover:not(:disabled) { filter: brightness(1.18) !important; border-color: rgba(190,151,124,.9) !important; }
+.feature-action-icon:disabled { opacity: .42 !important; }
+/* 人物头像与状态徽记统一为正圆，并适当放大状态图标。 */
+.roster-avatar-wrap { border-radius: 50% !important; overflow: visible !important; }
+.roster-avatar-wrap > img:first-child { width: 34px !important; height: 34px !important; border-radius: 50% !important; object-fit: cover !important; }
+.roster-avatar-wrap.blood-sacrifice-avatar { border-radius: 50% !important; }
+.person-chip .person-avatar-wrap, .person-chip .person-avatar-wrap .person-avatar { border-radius: 50% !important; }
+.person-chip img, .roster-person img:not(.blood-sacrifice-icon):not(.roster-death-icon):not(.roster-escape-icon) { border-radius: 50% !important; }
+.person-status-icon { flex: 0 0 26px !important; width: 26px !important; height: 26px !important; border-radius: 50% !important; }
+.room-people .person-chip .person-status-icon img { border-radius: 50% !important; }
