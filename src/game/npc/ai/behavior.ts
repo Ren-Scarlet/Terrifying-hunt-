@@ -67,7 +67,7 @@ export const CAPABILITIES: Record<AlertBand, ActionKind[]> = {
   unaware: ['idle', 'move', 'rescue', 'heal', 'repair'],
   suspicious: ['idle', 'move', 'rescue', 'heal', 'observe', 'repair', 'totem', 'tv'],
   alert: ['idle', 'move', 'rescue', 'heal', 'observe', 'repair', 'totem', 'tv', 'flee', 'lock', 'call', 'barricade', 'hide', 'escape'],
-  panicked: ['idle', 'move', 'rescue', 'heal', 'observe', 'totem', 'tv', 'flee', 'lock', 'call', 'barricade', 'hide', 'escape', 'shout'],
+  panicked: ['idle', 'move', 'rescue', 'heal', 'observe', 'repair', 'totem', 'tv', 'flee', 'lock', 'call', 'barricade', 'hide', 'escape', 'shout'],
 };
 
 /**

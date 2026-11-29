@@ -2709,6 +2709,8 @@ check('苦涩低语：出牌后会等待下一次人类死亡，再触发全场�
   const dawn = newGame();
   dawn.turn = 5;
   dawn.alarm = 0;
+  dawn.people.forEach((person) => { if (person.role !== 'police') { person.room = 'attic'; person.hidden = true; } });
+  dawn.powerCircuits.forEach((circuit) => { circuit.enabled = false; circuit.broken = true; });
   const alertBefore = dawn.people.filter((p) => p.role !== 'police').reduce((sum, p) => sum + p.alert, 0);
   endTurn(dawn);
   const alertAfter = dawn.people.filter((p) => p.role !== 'police').reduce((sum, p) => sum + p.alert, 0);
@@ -2720,6 +2722,8 @@ check('苦涩低语：出牌后会等待下一次人类死亡，再触发全场�
   const late = newGame();
   late.turn = 16;
   late.alarm = 0;
+  late.people.forEach((person) => { if (person.role !== 'police') { person.room = 'attic'; person.hidden = true; } });
+  late.powerCircuits.forEach((circuit) => { circuit.enabled = false; circuit.broken = true; });
   endTurn(late);
   check('天亮：最后五回合不再额外增加警报', late.alarm === 2, `alarm=${late.alarm}`);
 }
@@ -3062,7 +3066,7 @@ function caseHexPhonesAndAlarm(): void {
   endTurn(doomClock);
   check('全局警报：连续安静回合仍然继续增加且不衰减', doomClock.alarm === 44, `alarm=${doomClock.alarm}`);
   addAlarm(doomClock, -7);
-  check('全局警报：明确的负向效果仍能降低警报', doomClock.alarm === 35, `alarm=${doomClock.alarm}`);
+  check('全局警报：明确的负向效果仍能降低警报', doomClock.alarm === 37, `alarm=${doomClock.alarm}`);
 
   // 处决：没有目击者时不增加警报
   const quiet = createGame(STARTING_DECK, undefined, '设陷者');
