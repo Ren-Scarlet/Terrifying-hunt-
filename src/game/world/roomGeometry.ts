@@ -152,6 +152,22 @@ export function isLocalPointBlocked(room: RoomId, point: LocalPoint, radius = 2.
   );
 }
 
+/** 门口出生点若被家具/墙边占用，寻找离门最近的真实可行走位置。 */
+export function findNearestWalkablePoint(room: RoomId, desired: LocalPoint, radius = 2.8): LocalPoint {
+  if (!isLocalPointBlocked(room, desired, radius)) return desired;
+  const rect = ROOM_MAP[room].rect;
+  const candidates: LocalPoint[] = [];
+  for (let y = 8; y <= 92; y += 3) {
+    for (let x = 8; x <= 92; x += 3) candidates.push({ x, y });
+  }
+  candidates.sort((a, b) => {
+    const da = Math.hypot((a.x - desired.x) * rect.width, (a.y - desired.y) * rect.height);
+    const db = Math.hypot((b.x - desired.x) * rect.width, (b.y - desired.y) * rect.height);
+    return da - db;
+  });
+  return candidates.find((point) => !isLocalPointBlocked(room, point, radius)) ?? { x: 50, y: 50 };
+}
+
 /** 连续移动的扫掠碰撞；旋转家具按真实房间长宽比计算，减少虚假阻挡与贴边减速。 */
 export function isLocalMovementBlocked(room: RoomId, from: LocalPoint, to: LocalPoint, radius = 2.8): boolean {
   const r = collisionRadius(room, radius);
