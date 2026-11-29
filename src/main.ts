@@ -53,6 +53,7 @@ import {
 } from './game/engine';
 import { applyAlertEvent } from './game/npc/ai/model';
 import { survivorCanSeePlayer } from './game/world/perception';
+import { isLocalMovementBlocked } from './game/world/obstacles';
 import { playerIsHidden } from './game/npc/ai/predicates';
 import { applyAchievements } from './game/achievements';
 import type { AchievementDef } from './game/achievements';
@@ -412,7 +413,8 @@ function performHeldMovement(key: string): boolean {
   const step = 4.2;
   const nextX = position.x + direction.x * step;
   const nextY = position.y + direction.y * step;
-  if (nextX >= 8 && nextX <= 92 && nextY >= 8 && nextY <= 92) {
+  if (nextX >= 8 && nextX <= 92 && nextY >= 8 && nextY <= 92
+    && !isLocalMovementBlocked(game.playerRoom, position, { x: nextX, y: nextY })) {
     position.x = nextX;
     position.y = nextY;
     // 在房间内移动不消耗 AP，但会打断擦刀状态与迈尔斯尾随。
