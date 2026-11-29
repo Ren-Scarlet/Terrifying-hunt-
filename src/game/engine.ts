@@ -938,8 +938,21 @@ function survivorsActOnce(state: GameState, actorId: string): void {
     if (p.room === state.playerRoom) { if (p.alert >= 40) fleeAway(state, p); }
     else if (p.alert >= 40) actOnInstinct(state, p);
     else if (random() < 0.35) {
-      const options = ROOM_MAP[p.room].neighbors.filter((room) => room !== state.playerRoom && !isLocked(state, room));
-      if (options.length) { const next = randomOf(options); p.room = next; p.activity = `趁你等待时移动到${roomName(next)}`; }
+      const currentDistance = roomDistance(p.room, state.playerRoom);
+      const options = ROOM_MAP[p.room].neighbors.filter((room) =>
+        room !== state.playerRoom &&
+        !isLocked(state, room) &&
+        !state.barricades.includes(room) &&
+        !state.escapeRooms.includes(room) &&
+        roomDistance(room, state.playerRoom) > currentDistance,
+      );
+      if (options.length) {
+        const safestDistance = Math.max(...options.map((room) => roomDistance(room, state.playerRoom)));
+        const safest = options.filter((room) => roomDistance(room, state.playerRoom) === safestDistance);
+        const next = randomOf(safest);
+        p.room = next;
+        p.activity = `趁乱向安全区域移动到${roomName(next)}`;
+      }
     }
     if (p.room !== from) p.movesThisTurn += 1;
   }
