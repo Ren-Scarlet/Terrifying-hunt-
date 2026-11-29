@@ -211,11 +211,13 @@ function casePhoneLineCoordination(): void {
 /** 新抽牌规则：每回合补 1 张、主动抽牌、六张上限与正常洗牌。 */
 /** 环境事件：每三回合改变一次现场局势，并正确区分临时闪断与永久断电。 */
 function caseExecutionVariety(): void {
-  check('特殊处决：六种处决方式分布在六个不同的场地',
-    EXECUTION_METHODS.length === 6 &&
-    new Set(EXECUTION_METHODS.map((method) => method.room)).size === 5 &&
+  check('特殊处决：全部场地处决方式均配置到有效房间',
+    EXECUTION_METHODS.length === 17 &&
+    new Set(EXECUTION_METHODS.map((method) => method.room)).size === 9 &&
     EXECUTION_METHODS.some((method) => method.id === 'fridge') &&
-    EXECUTION_METHODS.some((method) => method.id === 'microwave'));
+    EXECUTION_METHODS.some((method) => method.id === 'microwave') &&
+    EXECUTION_METHODS.some((method) => method.id === 'kitchen_fryer') &&
+    EXECUTION_METHODS.some((method) => method.id === 'bedroom_tv'));
 
   for (const method of EXECUTION_METHODS) {
     const s = newGame();
