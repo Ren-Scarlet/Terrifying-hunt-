@@ -498,6 +498,9 @@ export interface GameState {
   playerRoom: RoomId;
   /** 房间内连续移动坐标（0–100）；旧存档缺省时按房间中心初始化。 */
   playerLocalPosition?: { x: number; y: number };
+  /** 房间内幸存者的连续位置与朝向；跨房间行动仍沿用原 AI 与 AP 规则。 */
+  survivorLocalPositions?: Record<string, { x: number; y: number }>;
+  survivorFacing?: Record<string, { x: number; y: number }>;
   /** 上一次行动结束时杀手所在房间：用来区分「走进屋」和「站在屋里行动」 */
   lastPlayerRoom: RoomId | '';
   /** 玩家已进入查看选择模式，等待点选一个相邻房间；此时尚未消耗 AP。 */
