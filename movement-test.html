@@ -101,7 +101,7 @@ entitiesEl.innerHTML="";
 const add=(cls,name,x,y)=>{const e=document.createElement("div");e.className="entity "+cls;e.style.left=x+"%";e.style.top=y+"%";e.innerHTML='<span class="token"></span><b>'+name+'</b>';entitiesEl.append(e);};
 state.npcs.filter(n=>n.room===state.room).forEach(n=>add("npc",n.name,n.x,n.y));add("player","你",state.x,state.y);
 const map=document.getElementById("map");map.innerHTML="";
-order.forEach(id=>{const b=document.createElement("button");b.textContent=rooms[id].name+(id===state.room?" · 当前":"");b.className=id===state.room?"current":"";b.disabled=id!==state.room&&!rooms[state.room].doors&&true;b.title="连接："+Object.values(rooms[id].doors).map(d=>rooms[d.to].name).join("、");b.onclick=()=>{if(id===state.room)return;const side=Object.keys(rooms[state.room].doors).find(k=>rooms[state.room].doors[k].to===id);if(side){const d=rooms[state.room].doors[side];const p=doorPoint(side,d.pos);state.x=p.x;state.y=p.y;enterDoor(side,d);}else log("「"+rooms[id].name+"」不是当前房间的直接相邻房间。请沿门移动。");};map.append(b);});
+order.forEach(id=>{const b=document.createElement("button");b.textContent=rooms[id].name+(id===state.room?" · 当前":"");b.className=id===state.room?"current":"";b.disabled=true;b.title="连接："+Object.values(rooms[id].doors).map(d=>rooms[d.to].name).join("、");map.append(b);});
 }
 function blocked(x,y){return x<3||x>97||y<3||y>97;}
 function move(dt){let dx=0,dy=0;if(keys.has("w")||keys.has("arrowup"))dy--;if(keys.has("s")||keys.has("arrowdown"))dy++;if(keys.has("a")||keys.has("arrowleft"))dx--;if(keys.has("d")||keys.has("arrowright"))dx++;if(!dx&&!dy)return;const len=Math.hypot(dx,dy);dx/=len;dy/=len;const speed=27*dt,nx=state.x+dx*speed,ny=state.y+dy*speed;
