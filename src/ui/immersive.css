@@ -3994,3 +3994,21 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   color: #ffb0a6 !important;
   text-shadow: 0 0 6px rgba(255, 45, 32, .85) !important;
 }
+
+
+/* 尸体是场景物件，不再套用房间设施的黑色方框。 */
+#app.immersive-game .floorplan .room-features .room-feature.corpse {
+  display: inline-flex !important; flex: 0 0 auto !important;
+  width: auto !important; min-width: 0 !important; height: auto !important; min-height: 0 !important;
+  padding: 2px 4px !important; gap: 8px !important;
+  border: 0 !important; border-radius: 0 !important;
+  background: transparent !important; box-shadow: none !important;
+  opacity: 1 !important; filter: none !important;
+}
+#app.immersive-game .floorplan .room-features .corpse-figure {
+  flex: 0 0 58px !important; width: 58px !important; height: 28px !important;
+  max-width: none !important; overflow: visible !important;
+}
+#app.immersive-game .floorplan .room-features .corpse-count {
+  color: #d0c6b7 !important; font-size: 11px !important; white-space: nowrap !important;
+}
