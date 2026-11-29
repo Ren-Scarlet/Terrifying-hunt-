@@ -35,7 +35,7 @@ jobs:
         if: github.ref == 'refs/heads/fix/smooth-mouse-aimed-movement' || github.ref == 'refs/heads/fix/room-door-clearance-red-cone-focus'
         uses: actions/checkout@v4
         with:
-          ref: fix/smooth-mouse-aimed-movement
+          ref: ${{ github.ref_name }}
           path: formal-source
 
       - uses: actions/setup-node@v4
