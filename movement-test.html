@@ -41,7 +41,7 @@ kbd{background:#202a35;border:1px solid #465362;border-bottom-width:2px;padding:
 </style>
 </head>
 <body>
-<header><div><h1>暗夜杀机 / 房间内自由移动测试</h1><small>独立原型 · 不修改正式游戏</small></div><span class="pill">测试版 01</span></header>
+<header><div><h1>暗夜杀机 / 房间内自由移动测试</h1><small>独立原型 · 不修改正式游戏</small></div><span class="pill">测试版 02 · 门口触发扩大</span></header>
 <main>
 <section class="panel stage">
  <div class="topline"><div><div class="roomname" id="roomName">大厅</div><div class="sub" id="roomDesc">房间内可自由移动；通过门进入相邻房间。</div></div><div class="sub" id="roomCount">地图：10 个房间</div></div>
@@ -105,7 +105,7 @@ order.forEach(id=>{const b=document.createElement("button");b.textContent=rooms[
 }
 function blocked(x,y){return x<3||x>97||y<3||y>97;}
 function move(dt){let dx=0,dy=0;if(keys.has("w")||keys.has("arrowup"))dy--;if(keys.has("s")||keys.has("arrowdown"))dy++;if(keys.has("a")||keys.has("arrowleft"))dx--;if(keys.has("d")||keys.has("arrowright"))dx++;if(!dx&&!dy)return;const len=Math.hypot(dx,dy);dx/=len;dy/=len;const speed=27*dt,nx=state.x+dx*speed,ny=state.y+dy*speed;
-const near=(side)=>{const d=rooms[state.room].doors[side];if(!d)return false;const p=doorPoint(side,d.pos);return side==="n"?dy<0&&ny<=9&&Math.abs(nx-p.x)<12:side==="s"?dy>0&&ny>=91&&Math.abs(nx-p.x)<12:side==="w"?dx<0&&nx<=9&&Math.abs(ny-p.y)<12:dx>0&&nx>=91&&Math.abs(ny-p.y)<12;};
+const near=(side)=>{const d=rooms[state.room].doors[side];if(!d)return false;const p=doorPoint(side,d.pos);return side==="n"?dy<0&&ny<=20&&Math.abs(nx-p.x)<20:side==="s"?dy>0&&ny>=80&&Math.abs(nx-p.x)<20:side==="w"?dx<0&&nx<=20&&Math.abs(ny-p.y)<20:dx>0&&nx>=80&&Math.abs(ny-p.y)<20;};
 if(near("n")){enterDoor("n",rooms[state.room].doors.n);return;}if(near("s")){enterDoor("s",rooms[state.room].doors.s);return;}if(near("w")){enterDoor("w",rooms[state.room].doors.w);return;}if(near("e")){enterDoor("e",rooms[state.room].doors.e);return;}
 let tx=nx,ty=ny;
 if(tx<3||tx>97)tx=state.x;if(ty<3||ty>97)ty=state.y;
