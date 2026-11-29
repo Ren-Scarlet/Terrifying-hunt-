@@ -58,6 +58,8 @@ export function selectPeople(host: NpcHost, state: GameState, who: Who): Person[
       const near = ROOM_MAP[state.playerRoom].neighbors;
       return standing(state).filter((p) => !p.hidden && p.alert < 35 && near.includes(p.room));
     }
+    case 'trackedHere':
+      return here.filter((p) => p.trackedTurns > 0);
     case 'bloodSacrifice':
       return npcs(state).filter((p) => p.bloodSacrifice);
     case 'randomAny': {
@@ -126,6 +128,10 @@ export function checkCond(host: NpcHost, state: GameState, cond: Cond): boolean 
     case 'injuredHere':
       return peopleInRoom(state, state.playerRoom).some(
         (p) => p.role !== 'police' && p.hp > 0 && p.hp <= SURVIVOR_INJURED_HP,
+      );
+    case 'trackedHere':
+      return peopleInRoom(state, state.playerRoom).some(
+        (p) => p.role !== 'police' && p.hp > 0 && p.trackedTurns > 0,
       );
     case 'targetAway':
       return npcs(state).some((p) => p.role === 'target' && p.room !== state.playerRoom && p.hp > 0);

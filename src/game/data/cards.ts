@@ -12,7 +12,7 @@ import type { CardDef } from '../types';
  *  改每条指令的数值、改杀手冷却，改完点保存即生效，还能导出成数据备份。
  *
  *  —— 卡池划分（决定谁能拿到哪些牌）——
- *    pool: 'initial'  12 张通用卡，所有杀手共用，也是存档里的初始解锁池。
+ *    pool: 'initial'  17 张通用卡，所有杀手共用，也是存档里的初始解锁池。
  *    pool: 'killer'   专属卡，只有 killerOnly 指定的杀手能带进牌组。
  *    deckCardsForKiller() 按这两个池拼出某位杀手可用的全部卡牌。
  *
@@ -185,17 +185,96 @@ export const CARDS: CardDef[] = [
     id: 'insidious',
     name: '静止隐身',
     cost: 1,
-    noAction: true,
     type: 'skill',
-    desc: '进入无法侦测状态：接下来 2 次玩家行动中，人类即使与你面对面也无法发现你；打出此牌不会立刻推进幸存者行动，攻击和破坏仍会产生正常动静。',
+    desc: '进入无法侦测状态：接下来 2 次玩家行动中，人类即使与你面对面也无法发现你；本次出牌仍会推进幸存者行动，但他们不会因你的存在增加警戒。攻击和破坏仍会产生正常动静。',
     flavor: '不动的时候，连恐惧也找不到你。',
     sourceSkill: 'Insidious',
     unlocked: true,
     pool: 'initial',
-    ops: [{ op: 'flag', key: 'stealthNext', value: 2 }],
+    ops: [{ op: 'flag', key: 'stealthNext', value: 3 }],
   },
 
   /* ------------------------------------------------------------------ */
+  /* ------------------------------------------------------------------ */
+  /* 杀戮尖塔式联动：标记 → 追击；击杀 → 资源回收 / 恐惧扩散             */
+  /* ------------------------------------------------------------------ */
+
+  {
+    id: 'prey_mark',
+    name: '猎物标记',
+    cost: 1,
+    type: 'skill',
+    noAction: true,
+    exhaust: true,
+    desc: '标记当前房间一名站立幸存者，追踪 2 回合；下一次攻击伤害 +1。此牌消耗，且不会推进幸存者行动。',
+    flavor: '先让猎物无处可藏，再让刀锋找到它。',
+    sourceSkill: 'Marked Prey',
+    unlocked: true,
+    pool: 'initial',
+    precheck: { cond: { c: 'victimHere' }, hint: '当前房间没有可以标记的站立幸存者。' },
+    ops: [{ op: 'track', who: 'victim', turns: 2 }, { op: 'bonusDamage', amount: 1 }],
+  },
+
+  {
+    id: 'marked_strike',
+    name: '追猎突袭',
+    cost: 1,
+    type: 'attack',
+    desc: '只能攻击当前房间内被追踪的幸存者。命中后附加流血 2 回合与深度伤口 1 回合。',
+    flavor: '标记不是警告，是判决。',
+    sourceSkill: 'Marked Strike',
+    unlocked: true,
+    pool: 'initial',
+    precheck: { cond: { c: 'trackedHere' }, hint: '当前房间没有被追踪的站立幸存者。先标记目标，再发动追猎。' },
+    ops: [{ op: 'attack', who: 'trackedHere', bleedTurns: 2, status: 'deepWound', statusTurns: 1 }],
+  },
+
+  {
+    id: 'blood_scent',
+    name: '血迹嗅觉',
+    cost: 1,
+    type: 'skill',
+    noAction: true,
+    desc: '当前房间有受伤幸存者时才能打出。追踪全场所有受伤幸存者 2 回合，并使下一次攻击伤害 +1。此牌不会推进幸存者行动。',
+    flavor: '血会替你指出下一条路。',
+    sourceSkill: 'Blood Scent',
+    unlocked: true,
+    pool: 'initial',
+    precheck: { cond: { c: 'injuredHere' }, hint: '当前房间没有受伤的幸存者。' },
+    ops: [{ op: 'track', who: 'injuredAny', turns: 2 }, { op: 'bonusDamage', amount: 1 }],
+  },
+
+  {
+    id: 'blood_echo',
+    name: '血腥回响',
+    cost: 0,
+    type: 'skill',
+    exhaust: true,
+    desc: '本回合至少击杀一名幸存者后才能打出。抽 1 张牌、获得 1 点行动点，并使下一次攻击伤害 +1。此牌消耗。',
+    flavor: '第一具尸体倒下，下一场猎杀便开始。',
+    sourceSkill: 'Blood Echo',
+    unlocked: true,
+    pool: 'initial',
+    precheck: { cond: { c: 'killsThisTurn', gte: 1 }, hint: '本回合还没有击杀幸存者，血腥回响尚未触发。' },
+    ops: [{ op: 'draw', amount: 1 }, { op: 'energy', amount: 1 }, { op: 'bonusDamage', amount: 1 }],
+  },
+
+  {
+    id: 'fear_feast',
+    name: '恐惧盛宴',
+    cost: 1,
+    type: 'skill',
+    desc: '每有一名受伤、倒地或已死亡的幸存者，全场恐惧 +5；若本回合已击杀幸存者，额外抽 1 张牌并返还 1 点行动点。',
+    flavor: '恐惧会在每一次倒下之后继续蔓延。',
+    sourceSkill: 'Fear Feast',
+    unlocked: true,
+    pool: 'initial',
+    ops: [
+      { op: 'fearWave', amount: 5 },
+      { op: 'if', cond: { c: 'killsThisTurn', gte: 1 }, then: [{ op: 'draw', amount: 1 }, { op: 'energy', amount: 1 }] },
+    ],
+  },
+
   /* 迈尔斯专属：三种印记独立计数                                      */
   /* ------------------------------------------------------------------ */
 
@@ -412,10 +491,11 @@ export function deckCardsForKiller(killer: string, sharedCards: string[] = []): 
 }
 
 export const STARTING_DECK: string[] = [
-  'unbreakable', 'unbreakable',
+  'unbreakable',
   'hex_huntress', 'hex_noed', 'scourge_shrine', 'distressing',
-  'hell', 'iron_grasp', 'iron_grasp', 'deerstalker',
-  'hex_ruin', 'bitter_murmur', 'sloppy_butcher', 'insidious', 'sloppy_butcher',
+  'hell', 'iron_grasp', 'deerstalker',
+  'hex_ruin', 'bitter_murmur', 'sloppy_butcher', 'insidious',
+  'prey_mark', 'marked_strike', 'blood_echo',
 ];
 
 /**
