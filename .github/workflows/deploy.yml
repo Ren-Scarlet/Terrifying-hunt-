@@ -21,10 +21,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout production source (main)
+      - name: Checkout production source (PR head or main)
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'main' }}
           path: production
 
       - name: Checkout mobile preview source
