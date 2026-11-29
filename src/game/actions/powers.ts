@@ -10,13 +10,13 @@ import { effectsOf, effectTotal, hasEffect } from '../accessoryEffects';
 import { applyFearEvent } from '../npc/ai/model';
 import { blinkRangeOf, blinkWithinRange, hatchetDamageOf, hatchetMax, modifierValue, possessCost } from '../modifiers';
 import { roomName } from '../missions';
-import { ROOMS, ROOM_MAP } from '../rooms';
+import { ROOMS, ROOM_MAP, doorMarkerPosition } from '../rooms';
 import { myersStalkGain } from '../npc/awareness';
 import { playerIsHidden } from '../npc/ai/predicates';
 import type { GameState, Person, RoomId } from '../types';
 import { cabinetRoomsFor, npcPeople as npcs } from '../world/roomState';
 import { localPointForPerson } from '../world/perception';
-import { hasLocalLineOfSight } from '../world/obstacles';
+import { isLocalSegmentBlocked } from '../world/roomGeometry';
 import type { NpcHost } from '../npc/ai/host';
 
 function visibleMyersStalkTargets(host: NpcHost, state: GameState) {
@@ -145,9 +145,38 @@ export function throwHuntressHatchet(host: NpcHost, state: GameState, targetId: 
   const length = Math.sqrt(lengthSquared) || 1;
   state.playerFacing = { x: dx / length, y: dy / length };
   const targetLocal = localPointForPerson(state, aimedTarget);
-  const blockedByFurniture = aimedTarget.room === state.playerRoom
-    && !hasLocalLineOfSight(state.playerRoom, playerLocal, targetLocal);
-  const hit = blockedByFurniture ? null : state.people
+  let blockedByWall = false;
+  let blockedByFurniture = false;
+  if (aimedTarget.room === state.playerRoom) {
+    blockedByFurniture = isLocalSegmentBlocked(state.playerRoom, playerLocal, targetLocal);
+  } else {
+    const door = doorMarkerPosition(state.playerRoom, aimedTarget.room);
+    if (!door) {
+      blockedByWall = true;
+    } else {
+      const doorPoint = { x: door.left, y: door.top };
+      const doorDx = doorPoint.x - origin.x;
+      const doorDy = doorPoint.y - origin.y;
+      const along = (doorDx * dx + doorDy * dy) / Math.max(0.000001, lengthSquared);
+      const across = Math.abs(doorDx * dy - doorDy * dx) / length;
+      if (along < 0 || along > 1 || across > 3.2) {
+        blockedByWall = true;
+      } else {
+        const currentDoorLocal = {
+          x: (doorPoint.x - playerRoomRect.left) / playerRoomRect.width * 100,
+          y: (doorPoint.y - playerRoomRect.top) / playerRoomRect.height * 100,
+        };
+        const targetRect = ROOM_MAP[aimedTarget.room].rect;
+        const targetDoorLocal = {
+          x: (doorPoint.x - targetRect.left) / targetRect.width * 100,
+          y: (doorPoint.y - targetRect.top) / targetRect.height * 100,
+        };
+        blockedByFurniture = isLocalSegmentBlocked(state.playerRoom, playerLocal, currentDoorLocal)
+          || isLocalSegmentBlocked(aimedTarget.room, targetDoorLocal, targetLocal);
+      }
+    }
+  }
+  const hit = (blockedByWall || blockedByFurniture) ? null : state.people
     .filter((person) => person.role !== 'police' && person.hp > 0 && !person.hidden && huntressTargetable(host, state, person))
     .map((person) => {
       const point = globalPoint(person);
@@ -164,8 +193,10 @@ export function throwHuntressHatchet(host: NpcHost, state: GameState, targetId: 
   state.hatchets -= 1;
   if (hit) state.huntCounters.hatchetHits += 1;
   state.huntressAiming = false;
-  if (blockedByFurniture) {
-    host.log(state, `飞斧撞上${roomName(state.playerRoom)}内的家具，未能命中目标（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
+  if (blockedByWall) {
+    host.log(state, `飞斧撞上门框或墙体，无法穿墙命中${aimedTarget.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
+  } else if (blockedByFurniture) {
+    host.log(state, `飞斧撞上沿途家具，未能命中目标（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
   } else if (hit) {
     host.log(state, hit.id === aimedTarget.id
       ? `女猎手沿直线掷出狩猎飞斧，命中${hit.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`
