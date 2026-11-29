@@ -855,7 +855,8 @@ export function runOps(state: GameState, ops: Op[]): void {
 }
 
 function movePersonTo(state: GameState, person: Person, room: RoomId, clearAlert = false): void {
-  if (person.room === room || person.hp <= 0) return;
+  // 持枪警察是固定驻守单位：任何通用 NPC 移动效果都不能把他纳入巡逻/追踪路径。
+  if (person.role === 'police' || person.room === room || person.hp <= 0) return;
   const from = roomName(person.room);
   person.room = room;
   if (clearAlert) person.alert = 0;

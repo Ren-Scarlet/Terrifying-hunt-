@@ -249,6 +249,7 @@ export function createGame(
     survivorTotal: people.filter((person) => person.role !== 'police').length,
     itemBoxes: [],
     corpseRooms: [],
+    corpseMarkers: [],
     exhaustPile: [],
     powerPile: [],
     sadakoHidden: killerId === '贞子',

@@ -199,6 +199,13 @@ function createMusicElement(track: MusicTrack): HTMLAudioElement {
   el.loop = true;
   el.preload = 'auto';
   el.volume = MUSIC_VOLUME[track];
+  el.addEventListener('ended', () => {
+    // loop 在大多数浏览器中会自动处理；此处兜底防止循环边界偶发停止。
+    if (music === el && musicTrack === track && !muted) {
+      el.currentTime = 0;
+      void el.play().catch(() => {});
+    }
+  });
   el.addEventListener('error', () => {
     musicMissing.add(track);
     delete MUSIC_ELEMENTS[track];

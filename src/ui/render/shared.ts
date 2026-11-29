@@ -215,7 +215,7 @@ export function personChip(person: Person, attackable = false, carryable = false
     targetMode === 'hatchet'
       ? ' · 点击投掷狩猎飞斧'
       : person.role === 'police'
-          ? ' · 警察：不能攻击，他会循着现场追你'
+          ? (attackable ? ' · 持枪警察：可以攻击，击倒后将停止开枪' : ' · 持枪警察：固定驻守，不会巡逻')
           : attackable
             ? ' · 点击对他挥刀'
             : '';
@@ -285,13 +285,13 @@ export function personDetailHtml(state: GameState, personId: string): string {
     if (threat) paras.push(`威胁：这名角色会主动对抗你，别把他当普通平民。`);
     if (profile.role === 'police') {
       paras.push(
-        '警察可以攻击，但代价极高。他循着「新鲜现场」追你，同屋越久你的暴露度涨得越快——满 100 就会被捕（灵异鬼怪则是被驱散）。剪电话、制造假现场、或者干脆离开这条街，才能甩掉他。',
+        '这名持枪警察固定驻守在本局随机房间，不会巡逻、移动或追踪。只有你进入他的房间时他才会开枪；你也可以在同一房间直接攻击他，击杀后他不再构成威胁。',
       );
     }
   } else {
     paras.push('档案状态：已从现场消失。');
   }
-  const localAction = person && person.room === state.playerRoom && person.role !== 'police'
+  const localAction = person && person.room === state.playerRoom
     ? person.hp <= 0
       ? (() => {
           const reason = executeBlockReason(state, person.id);

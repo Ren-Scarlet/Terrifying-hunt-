@@ -2485,6 +2485,13 @@ button, .room-hit, .hand-row { touch-action: manipulation; }
   animation: mapEventIn .25s ease-out both;
 }
 .map-event.latest { color: #f0d4bd; border-left-color: #b65a43; }
+.room-feature.corpse { display: inline-flex; align-items: center; gap: 4px; }
+.corpse-portrait {
+  width: 23px; height: 23px; object-fit: cover; object-position: center 28%;
+  filter: grayscale(1) contrast(1.18) brightness(.78);
+  border: 1px solid #a8a39a; border-radius: 2px;
+  box-shadow: 0 1px 4px #000b;
+}
 .map-event.sound-clue { color: #c6d2c5; border-left-color: #7e9a82; background: linear-gradient(90deg, #101713ed, #101713c9); }
 .map-event.sound-clue b { color: #d7e6cf; letter-spacing: .5px; }
 .map-event-feed.quiet { opacity: .72; }
