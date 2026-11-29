@@ -44,6 +44,18 @@ body.immersive-hunt { overflow: hidden; min-height: 100dvh; }
   aspect-ratio: var(--ar, 1.45) !important;
   transform-origin: 0 0;
 }
+/* Camera zoom enlarges the room itself, but character portraits and room labels stay at readable screen size. */
+#app.immersive-game .floorplan .player-marker,
+#app.immersive-game .floorplan > .room .room-head,
+#app.immersive-game .floorplan > .room .room-desc,
+#app.immersive-game .floorplan > .room .room-features,
+#app.immersive-game .floorplan > .room .room-people,
+#app.immersive-game .floorplan > .room .room-shadows,
+#app.immersive-game .floorplan > .room .room-unknown,
+#app.immersive-game .floorplan > .room .room-actions {
+  scale: calc(1 / var(--camera-zoom, 1));
+  transform-origin: top left;
+}
 /* Room elements are interaction / information overlays, not painted room cards.
    Floors, wall contours and room darkness are drawn once by the world renderer. */
 #app.immersive-game .floorplan > .room,
