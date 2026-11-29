@@ -1,4 +1,4 @@
-import { PROPS } from '../../ui/scene/config';
+import { propsForRoom } from '../../ui/scene/config';
 import type { RoomId } from '../types';
 
 export interface LocalPoint { x: number; y: number }
@@ -12,7 +12,7 @@ const SOLID_PROPS = new Set([
 type Bounds = { left: number; top: number; right: number; bottom: number };
 
 function solidBounds(room: RoomId, padding = 0): Bounds[] {
-  return (PROPS[room] ?? []).filter((prop) => SOLID_PROPS.has(prop.k)).map((prop) => {
+  return propsForRoom(room).filter((prop) => SOLID_PROPS.has(prop.k)).map((prop) => {
     const angle = Math.abs((prop.rot ?? 0) * Math.PI / 180);
     const w = Math.abs(prop.w * Math.cos(angle)) + Math.abs(prop.h * Math.sin(angle));
     const h = Math.abs(prop.h * Math.cos(angle)) + Math.abs(prop.w * Math.sin(angle));
