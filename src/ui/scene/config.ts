@@ -433,6 +433,7 @@ const BLOCKING_PROP_KINDS = new Set<PropKind>([
 export function propsForRoom(roomId: RoomId): Prop[] {
   const props = PROPS[roomId] ?? [];
   const room = ROOM_MAP[roomId];
+  if (roomId === 'garden' && room?.name === '哈登菲尔德街道') return [];
   if (!room || room.rect.width <= 0 || room.rect.height <= 0 || !room.neighbors.length) return props;
 
   const doorLanes = room.neighbors.flatMap((neighborId) => {
