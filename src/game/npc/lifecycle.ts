@@ -16,7 +16,6 @@ import type { GameState, Person } from '../types';
 import { npcPeople as npcs, isRoomLit } from '../world/roomState';
 import type { NpcHost } from './ai/host';
 import { fearBand } from './ai/predicates';
-import { SURVIVOR_MAP } from '../survivors';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -33,7 +32,8 @@ export function killPerson(host: NpcHost, state: GameState, person: Person): voi
     state.stalkMeter = Math.min(100 + effectTotal(state, 'passive', 'maxStalk'), state.stalkMeter + effectTotal(state, 'kill', 'restoreStalk'));
   }
   if (!state.corpseRooms.includes(person.room)) state.corpseRooms.push(person.room);
-  if (person.role !== 'police' && SURVIVOR_MAP[person.id]?.portrait) {
+  if (person.role !== 'police') {
+    // 尸体场景使用独立的俯卧剪影，不依赖角色是否拥有头像素材。
     state.corpseMarkers.push({ room: person.room, personId: person.id, name: person.name });
   }
   if (state.bitterMurmurReady && person.role !== 'police') {
@@ -75,6 +75,10 @@ export function killPerson(host: NpcHost, state: GameState, person: Person): voi
     }
     if (person.highValue) {
       awardBlood(state, 'brutal', `高价值目标 · ${person.name}`, BLOOD.highValueKill, { key: `kill:high-value:${person.id}`, limit: 1 });
+    }
+    if (person.bloodSacrifice) {
+      awardBlood(state, 'brutal', `血祭品献祭 · ${person.name}`, BLOOD.sacrificeKill, { key: `kill:blood-sacrifice:${person.id}`, limit: 1 });
+      host.log(state, `血祭品 ${person.name} 已被献祭，额外获得 ${BLOOD.sacrificeKill} 血点。`);
     }
     if (state.alarm >= 90) markBloodEvent(state, 'kill:high-alarm');
     if (state.powerUsedThisAction) {
