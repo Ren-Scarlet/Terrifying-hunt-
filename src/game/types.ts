@@ -526,7 +526,7 @@ export interface GameState {
   carryDistance: number;
   markedKilled: number;
   decoyRoom: RoomId | null;
-  /** 房间锁：房间 -> 还锁着几回合。NPC 与警察都不能进入或离开该房间 */
+  /** 房间锁：房间 -> 还锁着几回合。幸存者 NPC 不能进入或离开该房间 */
   roomLocks: Partial<Record<RoomId, number>>;
   /** 本回合是否已经暴露过全场位置 */
   revealedThisTurn: boolean;
@@ -570,7 +570,6 @@ export interface GameState {
   nurseFollowUp: boolean;
   nurseFatiguePending: boolean;
   poltergeist: boolean;
-  policeBlocked: boolean;
   /** 被处刑者锁住、无法逃离的目标 */
   pinnedPeople: string[];
 
@@ -642,7 +641,6 @@ export interface GameState {
   /** 上一次被玩家砍中的人：同屋目击者要反应，但他本人不重复行动 */
   lastAttackedId: string | null;
   /** 是否已经袭击过警员（袭警后警察会更紧地咬住你） */
-  policeAssaulted: boolean;
   /** 杀手能力冷却：powerId -> 剩余回合 */
   cooldowns: Record<string, number>;
   /** 本局结果说明（为什么失败），给结算面板用 */
@@ -651,7 +649,7 @@ export interface GameState {
   /* ---------- 战争迷雾与暴露度 ---------- */
   /** 全局警报值 0–100：达到阈值开放逃生点，满值进入最终危机阶段。 */
   alarm: number;
-  /** 警报值满后进入最终阶段；普通杀手召来警察，灵异杀手迫使所有人逃亡。 */
+  /** 警报值满后进入最终阶段，所有幸存者开始逃亡。 */
   emergencyActive: boolean;
   /** 已探索的房间：进过、或侦查过 */
   explored: RoomId[];
@@ -664,7 +662,7 @@ export interface GameState {
 
   /** 警报升高后开放的实际逃生点 */
   escapeRooms: RoomId[];
-  /** 本局幸存者总人数（不包含警察），用于判定是否全部逃离 */
+  /** 本局幸存者总人数，用于判定是否全部逃离 */
   survivorTotal: number;
   /** 本局随机摆放的道具箱：幸存者可领取道具，杀手可以砸毁 */
   itemBoxes: ItemBox[];
@@ -673,9 +671,7 @@ export interface GameState {
   /** 每具已确认死亡的幸存者尸体头像；与尸体房间分开保存，供地图展示黑白头像。 */
   corpseMarkers: Array<{ room: RoomId; personId: string; name: string }>;
   /** 警察累计枪击次数；满 3 次跳过玩家一个回合 */
-  policeShots: number;
   /** 下一回合被警察压制，无法行动 */
-  playerSkipTurn: boolean;
   /** 本回合已经触发过“第一次使用能力免费”的配件效果 */
   freePowerTurn: number;
   /** 闪现前的位置：带「回到原位」配件时可由护士再次按键返回 */
