@@ -443,9 +443,9 @@ export function propsForRoom(roomId: RoomId): Prop[] {
     const y = (door.top - room.rect.top) / room.rect.height;
     if (door.orientation === 'vertical') {
       // 入口向内保留约三分之一房深的通道；不把房间中心整条走廊清空，家具仍可形成绕行路线。
-      return [{ left: x < 0.5 ? 0 : 0.64, right: x < 0.5 ? 0.36 : 1, top: Math.max(0, y - 0.16), bottom: Math.min(1, y + 0.16) }];
+      return [{ left: x < 0.5 ? 0 : 0.65, right: x < 0.5 ? 0.35 : 1, top: Math.max(0, y - 0.17), bottom: Math.min(1, y + 0.17) }];
     }
-    return [{ left: Math.max(0, x - 0.16), right: Math.min(1, x + 0.16), top: y < 0.5 ? 0 : 0.64, bottom: y < 0.5 ? 0.36 : 1 }];
+    return [{ left: Math.max(0, x - 0.17), right: Math.min(1, x + 0.17), top: y < 0.5 ? 0 : 0.65, bottom: y < 0.5 ? 0.35 : 1 }];
   });
 
   return props.filter((prop) => {
@@ -455,10 +455,17 @@ export function propsForRoom(roomId: RoomId): Prop[] {
     const height = Math.abs(prop.h * Math.cos(angle)) + Math.abs(prop.w * Math.sin(angle));
     const halfW = width / 2;
     const halfH = height / 2;
-    return !doorLanes.some((lane) =>
-      prop.x + halfW > lane.left && prop.x - halfW < lane.right &&
-      prop.y + halfH > lane.top && prop.y - halfH < lane.bottom,
-    );
+    return !doorLanes.some((lane) => {
+      const overlapsLane =
+        prop.x + halfW > lane.left && prop.x - halfW < lane.right &&
+        prop.y + halfH > lane.top && prop.y - halfH < lane.bottom;
+      // 只清理主体实际落在门廊内的家具；大桌子边缘经过门廊不等于堵门，
+      // 仍应保留可绕行的室内障碍，避免把房间家具全部删空。
+      const centerInLane =
+        prop.x > lane.left && prop.x < lane.right &&
+        prop.y > lane.top && prop.y < lane.bottom;
+      return overlapsLane && centerInLane;
+    });
   });
 }
 
