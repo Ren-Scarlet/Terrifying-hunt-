@@ -225,6 +225,7 @@ export function createGame(
     stunTurns: 0,
     blindTurns: 0,
     chaseTargetId: null,
+    chaseCandidateId: null,
     chaseTurns: 0,
 
     nightfallActive: false,

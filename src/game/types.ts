@@ -328,6 +328,8 @@ export interface Person {
  * 这是「他跑远了」之后唯一能把人找回来的线索。
  */
 export interface Trail {
+  /** 留下脚印的幸存者 ID；追逐判定只认当前目标的脚印。 */
+  personId?: string;
   /** 痕迹留在哪个房间 */
   room: RoomId;
   /** 朝哪个方向延伸出去 */
@@ -640,7 +642,10 @@ export interface GameState {
   /** 被手电筒致盲的剩余回合（只做显示，实际惩罚走 stunTurns） */
   blindTurns: number;
   /** 连续追同一名幸存者的回合数：其他人干活效率随之提高 */
+  /** 已正式进入追逐的目标；只有沿着该目标的脚印追踪后才设置。 */
   chaseTargetId: string | null;
+  /** 已确认双方发现、正在逃跑，但玩家尚未沿脚印追上路线的候选目标。 */
+  chaseCandidateId: string | null;
   chaseTurns: number;
   /** 鬼面夜幕是否正在监视 */
   nightfallActive: boolean;

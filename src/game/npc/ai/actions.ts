@@ -11,9 +11,9 @@ import { nextStepToward } from '../../world/pathfinding';
 import { random } from '../../random';
 import { ROOM_MAP } from '../../rooms';
 import type { GameState, Person } from '../../types';
-import { canStand, isLocked, peopleInRoom } from '../../world/roomState';
+import { canStand, isLocked, isRoomLit, peopleInRoom } from '../../world/roomState';
 import type { NpcHost } from './host';
-import { isQuietMove } from './predicates';
+import { effectiveFearRadius, isQuietMove, playerIsHidden } from './predicates';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -55,6 +55,14 @@ export function fleeAway(
   if (!options.length) return false;
   const from = roomName(person.room);
   const fromId = person.room;
+  // 双方在同一明亮房间互相发现，且幸存者确实开始逃跑：建立候选目标。
+  // 这里只记录候选，不播放追逐音乐；玩家必须沿此人的脚印追踪才正式开始。
+  const mutualDiscovery = person.room === state.playerRoom && !person.hidden
+    && !playerIsHidden(state) && effectiveFearRadius(state) > 0
+    && isRoomLit(state, person.room)
+    && (person.statusEffects?.blind ?? 0) <= 0
+    && (person.statusEffects?.oblivious ?? 0) <= 0;
+  if (mutualDiscovery && !state.chaseTargetId && !state.chaseCandidateId) state.chaseCandidateId = person.id;
 
   // 高警觉或最终危机时，不再随机朝「更远一点」的房间乱跑：锁定一个出口，沿 BFS 最短路持续前进。
   let destination: (typeof options)[number] | null = null;
@@ -95,7 +103,7 @@ export function fleeAway(
   person.activity = '夺路而逃';
   // 被追逐时有机会抹掉脚印；潜行者只降低声响，不一定藏脚印。
   const hideTrail = state.chaseTargetId === person.id && person.alert >= 75 && random() < 0.35;
-  if (!hideTrail) host.pushTrail(state, fromId, person.room, person.hp <= SURVIVOR_INJURED_HP);
+  if (!hideTrail) host.pushTrail(state, fromId, person.room, person.hp <= SURVIVOR_INJURED_HP, person.id);
   if (!isQuietMove(state, person)) host.addDisturbance(state, person.room);
   if (!quiet) {
     host.log(state, `${person.name} 从${from}逃向${roomName(person.room)}。`);

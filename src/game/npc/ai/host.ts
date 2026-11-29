@@ -14,7 +14,7 @@ export interface NpcHost {
   /** 全局警报值变化（会自动处理 100 的最终危机阈值） */
   addAlarm(state: GameState, amount: number): void;
   /** 在地板上留一段脚印 */
-  pushTrail(state: GameState, from: RoomId, to: RoomId, blood: boolean): void;
+  pushTrail(state: GameState, from: RoomId, to: RoomId, blood: boolean, personId?: string): void;
   /** 在房间留下动静（乌鸦、地板响） */
   addDisturbance(state: GameState, room: RoomId): void;
   /** 移动进入房间时结算捕兽夹 */

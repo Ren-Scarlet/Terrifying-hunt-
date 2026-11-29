@@ -1319,7 +1319,8 @@ function caseFrenzy(): void {
   v.room = next;
   v.hp = 4;
   v.alert = 0;
-  s.trails = [{ room: s.playerRoom, to: next, turn: s.turn, clock: s.trailClock, blood: false }];
+  s.chaseCandidateId = v.id;
+  s.trails = [{ room: s.playerRoom, to: next, turn: s.turn, clock: s.trailClock, blood: false, personId: v.id }];
   s.energy = 9;
   const before = s.frenzy;
   movePlayer(s, next);
@@ -2089,12 +2090,24 @@ function caseChaseAndGhostface(): void {
   const next = ROOM_MAP[chase.playerRoom].neighbors[0];
   target.room = next;
   target.hidden = false;
-  target.alert = 0;
+  target.alert = 70;
   chase.energy = 4;
   movePlayer(chase, next);
-  check('追逐：进入幸存者房间会设置追逐目标',
-    chase.chaseTargetId === target.id,
-    `chase=${chase.chaseTargetId} targetRoom=${target.room}`);
+  check('追逐：双方发现后幸存者逃跑，只建立候选目标，不立即播放追逐曲',
+    chase.chaseCandidateId === target.id && chase.chaseTargetId === null
+      && visibleTrails(chase).some((trail) => trail.personId === target.id),
+    `candidate=${chase.chaseCandidateId} active=${chase.chaseTargetId}`);
+  const targetTrail = visibleTrails(chase).find((trail) => trail.personId === target.id);
+  chase.people.forEach((person) => { if (person.id !== target.id) person.hidden = true; });
+  if (targetTrail) {
+    chase.playerRoom = targetTrail.room;
+    target.room = targetTrail.to;
+    target.movesThisTurn = 2;
+  }
+  const followResult = targetTrail ? movePlayer(chase, targetTrail.to) : false;
+  check('追逐：沿正确目标的脚印追上路线后才正式开始并获得杀戮值',
+    followResult && chase.chaseTargetId === target.id && chase.frenzy > 0,
+    `follow=${followResult} trail=${targetTrail?.room}->${targetTrail?.to} active=${chase.chaseTargetId} frenzy=${chase.frenzy}`);
 
   const ghost = createGame(STARTING_DECK, undefined, '鬼面');
   const ghostTarget = ghost.people.find((person) => person.role !== 'police')!;
