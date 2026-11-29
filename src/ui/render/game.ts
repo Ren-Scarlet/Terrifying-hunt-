@@ -110,11 +110,11 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
     parts.push(`<span class="room-feature item-box ${box.broken ? 'broken' : ''}" title="道具箱：${status}。幸存者可以翻出修理箱、手电筒或医疗箱；杀手可以砸毁它。">${icon('itemBox', 'ui-icon tiny')}<b>道具箱</b></span>`);
   });
   if (state.corpseRooms.includes(roomId)) {
-    const bodies = state.corpseMarkers.filter((body) => body.room === roomId);
-    const corpseItems = bodies.length
-      ? bodies.map((body) => `<span class='corpse-person-marker' title='${escape(body.name)}：已死亡'><b>${escape(body.name)}</b><img class='corpse-death-icon' src='${uiIcon('death')}' alt='死亡' aria-label='死亡' onerror='this.style.display="none"'></span>`).join('')
-      : `<span class='corpse-person-marker'><b>尸体</b><img class='corpse-death-icon' src='${uiIcon('death')}' alt='死亡' onerror='this.style.display="none"'></span>`;
-    parts.push(`<span class='room-feature corpse' title='这里留下了尸体：幸存者进入后会看见，并增加警戒与恐惧。'>${corpseItems}</span>`);
+    const bodies = state.corpseMarkers.filter((body) => body.room === roomId && !body.hidden && !body.carried);
+    if (bodies.length) {
+      const corpseItems = bodies.map((body) => `<span class='corpse-person-marker' title='${escape(body.name)}：已死亡'><b>${escape(body.name)}</b><img class='corpse-death-icon' src='${uiIcon('death')}' alt='死亡' aria-label='死亡' onerror='this.style.display="none"'></span>`).join('');
+      parts.push(`<span class='room-feature corpse' title='这里留下了尸体：幸存者进入后会看见，并增加警戒与恐惧。'>${corpseItems}</span>`);
+    }
   }
   const placedTraps = state.bearTraps.filter((trap) => trap.room === roomId);
   if (placedTraps.length) {
@@ -180,9 +180,7 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
     const fixed = !state.barricades.includes(roomId);
     const label = fixed ? '固定木板' : '木板封门';
     const inner = `<span class="room-feature pallet" title="${fixed ? '固定木板：靠近后可花费 1 AP 砸开' : '幸存者放下的木板：靠近后可花费 1 AP 破坏'}">${icon('obstacle', 'ui-icon tiny')}<b>${label}</b></span>`;
-    parts.push(canBreak
-      ? `<span class="feature-anchor">${inner}<button type="button" class="feature-action" data-action="break-barricade" data-room="${roomId}" ${state.energy < 1 ? 'disabled' : ''} title="砸碎这扇门上的木板：1 AP">破坏木板 · 1 AP</button></span>`
-      : inner);
+    parts.push(inner);
   }
 
   return parts.join('');
@@ -532,6 +530,15 @@ function roomActionsHtml(state: GameState, roomId: RoomId): string {
     actions.push(`<button class="btn" data-action="sabotage" ${state.energy < SABOTAGE_COST ? 'disabled' : ''} title="砸毁${escape(breakerHere.name)}控制箱，使 ${breakerHere.affectedRooms.map(roomName).join('、')} 永久断电：${SABOTAGE_COST} AP">破坏电闸 · ${SABOTAGE_COST} AP</button>`);
   }
 
+  if (here && state.carriedCorpseId) {
+    const body = state.corpseMarkers.find((item) => item.personId === state.carriedCorpseId);
+    const hasCabinet = CABINET_ROOMS.includes(roomId) || (state.mapId === 'badham' && ['nursery', 'storage', 'guestroom'].includes(roomId));
+    actions.push(`<button class='btn' data-action='drop-carried-corpse' ${state.energy < 1 ? 'disabled' : ''}>放下尸体 · 1 AP</button>`);
+    if (hasCabinet) actions.push(`<button class='btn danger' data-action='hide-carried-corpse' ${state.energy < 1 ? 'disabled' : ''} title='将 ${escape(body?.name ?? '尸体')} 藏入柜子：1 AP'>藏入柜子 · 1 AP</button>`);
+  } else if (here && !state.carryPersonId) {
+    const bodies = state.corpseMarkers.filter((body) => body.room === roomId && !body.hidden && !body.carried);
+    bodies.forEach((body) => actions.push(`<button class='btn' data-action='carry-corpse' data-person-id='${body.personId}' ${state.energy < 1 ? 'disabled' : ''} title='抱起 ${escape(body.name)} 的尸体：1 AP'>抱起尸体 · ${escape(body.name)}</button>`));
+  }
   const itemBox = state.itemBoxes.find((box) => box.room === roomId && !box.broken);
   if (here && itemBox) {
     actions.push(`<button class="btn" data-action="destroy-item-box" data-box-id="${itemBox.id}" ${state.energy < SABOTAGE_COST ? 'disabled' : ''} title="砸毁这间屋子的道具箱，本局无法再从这里翻到道具：${SABOTAGE_COST} AP">砸毁道具箱 · ${SABOTAGE_COST} AP</button>`);
@@ -657,6 +664,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
             ? `<div class="room-desc">${escape(room.desc)}</div>
                <div class="room-features">${roomFeatures(state, room.id)}</div>`
             : `<div class="room-unknown">${explored ? '视线之外' : '未探索'}</div>`}
+        ${roomActionsHtml(state, room.id)}
         <div class="room-people ${adjacent && people.length ? 'adjacent-survivors' : ''}">
           ${lockedHidden ? '' : people.map((p) => p.hp <= 0 && p.room === state.playerRoom && !state.carryPersonId
             ? `<div class="map-person-wrap" style="${personSlotStyle(room.id, p.id, people.indexOf(p))}">${personChip(p, false, false, undefined, !isRoomLit(state, p.room))}
@@ -744,7 +752,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
   const deadRoster = state.corpseMarkers.map((body) =>
     `<div class='roster-person dead' role='listitem' aria-label='${escape(body.name)}，已死亡'>
       <img class='roster-death-icon' src='${uiIcon('death')}' alt='死亡' onerror='this.style.display="none"'>
-      <span><b>${escape(body.name)} <em class='roster-dead-tag'>已死亡</em></b><small>已确认死亡 · ${escape(roomName(body.room))}</small></span>
+      <span><b>${escape(body.name)} <em class='roster-dead-tag'>已死亡</em></b><small>${body.hidden ? '已藏入柜中' : body.carried ? '正在搬运' : `已确认死亡 · ${escape(roomName(body.room))}`}</small></span>
     </div>`,
   );
   const roster = [...livingRoster, ...deadRoster].join('');
