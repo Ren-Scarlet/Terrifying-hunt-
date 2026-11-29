@@ -295,6 +295,20 @@ export function createGame(
 
   drawCards(state, 5);
   log(state, `猎场：${ground.name} · ${ground.ruleName}：${ground.ruleDescription}`);
+  log(state, `契约已接取：${activeMission.title}`);
+  if (lockedHomes.length) log(state, `有 ${lockedHomes.length} 间住屋从内部上锁。封锁房门会阻挡通行与视线；切断对应区域电力可使电子门锁失效，或在门外强行破门。`);
+  if (sacrifice) log(state, `血祭品已标记：${sacrifice.name}。此标记本身没有额外效果。`);
+  log(state, `你以「${killerId}」的身份行动。每回合 ${startingEnergy} 点行动点：走路、挥刀、出牌、搜索柜子都从这里扣。`);
+  const summary = modifierSummary(state);
+  if (summary.length) log(state, `配件生效：${summary.join(' · ')}。`);
+  log(state, accessories.length
+    ? `随身配件：${accessories.map((id) => ACCESSORY_MAP[id].name).join('、')}。配件买过即永久拥有，下次出发前可以重新搭配。`
+    : '本局没有携带配件。想带配件的话，下次出发前在装配界面选好两件。');
+  log(state, '留意每个人的恐惧值与警戒值：恐惧会使人崩溃，警戒会促使人报警或逃跑。');
+  if (state.itemBoxes.length) log(state, `屋里有 ${state.itemBoxes.length} 个道具箱：幸存者会去翻找道具，你可以砸毁它们。`);
+  // 电话放在最后抽：不改变前面布局 / NPC 的随机序列，避免影响既有对局与测试。
+  state.phones = pickPhoneRooms(state);
+  state.crows = pickCrowRooms(state, state.phones);
   // 狩猎信号只报告大致方位，不暴露姓名或精确房间，避免把鬼怪变成侦探。
   const maxX = Math.max(...ROOMS.map((room) => room.cell.left + room.cell.width));
   const maxY = Math.max(...ROOMS.map((room) => room.cell.top + room.cell.height));
@@ -314,20 +328,7 @@ export function createGame(
     return (cb.left + cb.width / 2 + cb.top + cb.height / 2) - (ca.left + ca.width / 2 + ca.top + ca.height / 2);
   })[0];
   if (breakerSignal) log(state, `【狩猎信号】${quadrantOf(breakerSignal.breakerRoom)}区域传来持续的电流嗡鸣，那里似乎有区域电闸。`);
-  log(state, `契约已接取：${activeMission.title}`);
-  if (lockedHomes.length) log(state, `有 ${lockedHomes.length} 间住屋从内部上锁。封锁房门会阻挡通行与视线；切断对应区域电力可使电子门锁失效，或在门外强行破门。`);
-  if (sacrifice) log(state, `血祭品已标记：${sacrifice.name}。此标记本身没有额外效果。`);
-  log(state, `你以「${killerId}」的身份行动。每回合 ${startingEnergy} 点行动点：走路、挥刀、出牌、搜索柜子都从这里扣。`);
-  const summary = modifierSummary(state);
-  if (summary.length) log(state, `配件生效：${summary.join(' · ')}。`);
-  log(state, accessories.length
-    ? `随身配件：${accessories.map((id) => ACCESSORY_MAP[id].name).join('、')}。配件买过即永久拥有，下次出发前可以重新搭配。`
-    : '本局没有携带配件。想带配件的话，下次出发前在装配界面选好两件。');
-  log(state, '留意每个人的恐惧值与警戒值：恐惧会使人崩溃，警戒会促使人报警或逃跑。');
-  if (state.itemBoxes.length) log(state, `屋里有 ${state.itemBoxes.length} 个道具箱：幸存者会去翻找道具，你可以砸毁它们。`);
-  // 电话放在最后抽：不改变前面布局 / NPC 的随机序列，避免影响既有对局与测试。
-  state.phones = pickPhoneRooms(state);
-  state.crows = pickCrowRooms(state, state.phones);
+
   return state;
 }
 
