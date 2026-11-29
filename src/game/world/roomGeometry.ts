@@ -14,8 +14,11 @@ type Bounds = { left: number; top: number; right: number; bottom: number };
 function solidBounds(room: RoomId, padding = 0): Bounds[] {
   return propsForRoom(room).filter((prop) => SOLID_PROPS.has(prop.k)).map((prop) => {
     const angle = Math.abs((prop.rot ?? 0) * Math.PI / 180);
-    const w = Math.abs(prop.w * Math.cos(angle)) + Math.abs(prop.h * Math.sin(angle));
-    const h = Math.abs(prop.h * Math.cos(angle)) + Math.abs(prop.w * Math.sin(angle));
+    // 视觉家具包含阴影/软边，碰撞只取实体主体，避免离家具还有一段距离就被空气墙拖慢。
+    const rawW = Math.abs(prop.w * Math.cos(angle)) + Math.abs(prop.h * Math.sin(angle));
+    const rawH = Math.abs(prop.h * Math.cos(angle)) + Math.abs(prop.w * Math.sin(angle));
+    const w = rawW * 0.78;
+    const h = rawH * 0.78;
     return {
       left: (prop.x - w / 2) * 100 - padding,
       top: (prop.y - h / 2) * 100 - padding,
