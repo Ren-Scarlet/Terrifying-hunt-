@@ -321,9 +321,43 @@ function performHeldMovement(key: string): boolean {
   if (!game || !inGame() || game.phase !== 'playing') return false;
   if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting) return false;
   if (game.hand.length > 6) return false;
+
+  const direction = key === 'w' ? { x: 0, y: -1 } : key === 's' ? { x: 0, y: 1 } : key === 'a' ? { x: -1, y: 0 } : { x: 1, y: 0 };
+  const position = game.playerLocalPosition ?? (game.playerLocalPosition = { x: 50, y: 50 });
+  game.playerFacing = direction;
+
+  const step = 4.2;
+  const nextX = position.x + direction.x * step;
+  const nextY = position.y + direction.y * step;
+  if (nextX >= 8 && nextX <= 92 && nextY >= 8 && nextY <= 92) {
+    position.x = nextX;
+    position.y = nextY;
+    // 在房间内移动不消耗 AP，但会打断擦刀状态与迈尔斯尾随。
+    game.attackReady = true;
+    if (game.killer === '迈克尔·迈尔斯') {
+      game.myersMovedThisTurn = true;
+      game.myersStalking = false;
+    }
+    const room = ROOM_MAP[game.playerRoom].rect;
+    const marker = app.querySelector<HTMLElement>('.player-marker');
+    if (marker) {
+      marker.style.left = `${room.left + room.width * position.x / 100}%`;
+      marker.style.top = `${room.top + room.height * position.y / 100}%`;
+    }
+    playStep();
+    syncImmersiveCamera(app);
+    return true;
+  }
+
+  // 只有走到房间边缘才尝试穿门；跨房间仍沿用正式移动规则与 AP 结算。
   const nextRoom = nextRoomInDirection(key);
+  if (!nextRoom) return false;
   const previousRoom = game.playerRoom;
-  if (!nextRoom || !movePlayer(game, nextRoom)) return false;
+  if (!movePlayer(game, nextRoom)) return false;
+  game.playerLocalPosition = {
+    x: key === 'a' ? 92 : key === 'd' ? 8 : 50,
+    y: key === 'w' ? 92 : key === 's' ? 8 : 50,
+  };
   noteRoomEntry(previousRoom);
   pendingMapWalk = true;
   playStep();
@@ -342,7 +376,7 @@ function scheduleHeldMovement(key: string): void {
     }
     // 一次按键对应一次跨门行动；按住时持续重复，每一步仍单独结算行动点与幸存者反应。
     scheduleHeldMovement(key);
-  }, 520);
+  }, 90);
 }
 
 function renderMarkupPreservingMap(html: string): void {
