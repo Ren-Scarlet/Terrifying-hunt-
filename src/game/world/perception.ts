@@ -21,7 +21,7 @@ export function personLocalPoint(roomId: RoomId, personId: string, index: number
 }
 
 function personIndex(state: GameState, person: Person): number {
-  return state.people.filter((p) => p.room === person.room && p.role !== 'police')
+  return state.people.filter((p) => p.room === person.room && p.role !== 'police' && !p.hidden)
     .findIndex((p) => p.id === person.id);
 }
 
