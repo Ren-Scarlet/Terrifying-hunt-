@@ -67,7 +67,7 @@ import { advanceRogue, applyRogueFloor, rollRogueOffers, startRogueRun } from '.
 import { addLevel, bloodwebCost, progressOf, rollBloodweb, syncSharedCards } from './game/progress';
 import type { BloodwebOffer } from './game/progress';
 import type { RogueOffer, RogueRun } from './game/rogue';
-import { CABINET_ROOMS, ROOM_MAP } from './game/rooms';
+import { CABINET_ROOMS, ROOM_MAP, doorMarkerPosition } from './game/rooms';
 import { SURVIVOR_MAP } from './game/survivors';
 import type { ExecutionMethodId } from './game/execution';
 import type { GameState, RoomId, SaveData } from './game/types';
@@ -428,13 +428,28 @@ function performHeldMovement(key: string): boolean {
   // 只有走到房间边缘才尝试穿门；跨房间仍沿用正式移动规则与 AP 结算。
   const nextRoom = nextRoomInDirection(key);
   if (!nextRoom) return false;
+  const door = doorMarkerPosition(game.playerRoom, nextRoom);
+  if (!door) return false;
+  const currentRect = ROOM_MAP[game.playerRoom].rect;
+  const doorLocal = {
+    x: (door.left - currentRect.left) / currentRect.width * 100,
+    y: (door.top - currentRect.top) / currentRect.height * 100,
+  };
+  const atDoor = door.orientation === 'vertical'
+    ? Math.abs(position.y - doorLocal.y) <= 14 && (key === 'a' ? position.x <= 16 : position.x >= 84)
+    : Math.abs(position.x - doorLocal.x) <= 14 && (key === 'w' ? position.y <= 16 : position.y >= 84);
+  if (!atDoor) return false;
   const previousRoom = game.playerRoom;
   if (!movePlayer(game, nextRoom)) return false;
   localSpottedIds = new Set<string>();
-  game.playerLocalPosition = {
-    x: key === 'a' ? 92 : key === 'd' ? 8 : 50,
-    y: key === 'w' ? 92 : key === 's' ? 8 : 50,
+  const nextRect = ROOM_MAP[nextRoom].rect;
+  const nextDoorLocal = {
+    x: (door.left - nextRect.left) / nextRect.width * 100,
+    y: (door.top - nextRect.top) / nextRect.height * 100,
   };
+  game.playerLocalPosition = door.orientation === 'vertical'
+    ? { x: key === 'a' ? 92 : 8, y: Math.max(8, Math.min(92, nextDoorLocal.y)) }
+    : { x: Math.max(8, Math.min(92, nextDoorLocal.x)), y: key === 'w' ? 92 : 8 };
   noteRoomEntry(previousRoom);
   pendingMapWalk = true;
   playStep();
