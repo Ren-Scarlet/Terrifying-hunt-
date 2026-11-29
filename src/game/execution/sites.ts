@@ -55,7 +55,7 @@ export const EXECUTION_METHODS: ExecutionMethod[] = [
     name: '烘干机封喉',
     room: 'laundry',
     description: '将倒地目标搬到洗衣房，利用大型烘干设备完成处决。',
-  },,
+  },
   {
     id: 'kitchen_fryer', name: '沸腾油锅', room: 'kitchen',
     description: '将倒地目标带到厨房，利用商用深油炸锅完成地点处决。',
