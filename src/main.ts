@@ -53,7 +53,7 @@ import {
 } from './game/engine';
 import { applyAlertEvent } from './game/npc/ai/model';
 import { localPointForPerson, survivorCanSeePlayer } from './game/world/perception';
-import { isRoomPointBlocked, isLocalPointBlocked, isLocalMovementBlocked } from './game/world/roomGeometry';
+import { isRoomPointBlocked, isLocalPointBlocked, isLocalMovementBlocked, isLocalSegmentBlocked } from './game/world/roomGeometry';
 import { playerIsHidden } from './game/npc/ai/predicates';
 import { applyAchievements } from './game/achievements';
 import type { AchievementDef } from './game/achievements';
@@ -159,6 +159,8 @@ let lastStepSoundAt = 0;
 let pendingMapWalk = false;
 let localSpottedIds = new Set<string>();
 let lastSurvivorMotionAt = 0;
+let lastMouseAttackAt = 0;
+const survivorWanderTargets = new Map<string, { x: number; y: number }>();
 let lastShownExecutionSeq = 0;
 
 const app = document.getElementById('app')!;
@@ -411,28 +413,63 @@ function syncLocalVision(): void {
     if (game.log.length > 80) game.log.length = 80;
   }
 
-  // 高警戒幸存者会在房间内尝试拉开距离；撞上家具时尝试侧向绕开。
+  // 日常幸存者也会在房间内持续走动；警戒升高后才切换为主动逃离。
+  // 位置采用连续坐标，目标点避开家具，UI 用 CSS 过渡呈现步行而非瞬移。
   const now = Date.now();
   if (now - lastSurvivorMotionAt > 420) {
     lastSurvivorMotionAt = now;
     for (const person of localPeople) {
-      if (person.alert < 40 || person.blockedTurns > 0 || person.hp <= 0) continue;
+      if (person.blockedTurns > 0 || person.hp <= 0) continue;
       const current = game.survivorLocalPositions?.[person.id] ?? localPointForPerson(game, person);
-      const dx = current.x - (game.playerLocalPosition?.x ?? 50);
-      const dy = current.y - (game.playerLocalPosition?.y ?? 50);
-      const length = Math.hypot(dx, dy) || 1;
-      const away = { x: dx / length, y: dy / length };
-      const side = { x: -away.y, y: away.x };
-      const candidates = [away, { x: away.x + side.x * 0.8, y: away.y + side.y * 0.8 }, { x: away.x - side.x * 0.8, y: away.y - side.y * 0.8 }];
-      const step = person.alert >= 75 ? 3.4 : 2.2;
-      const next = candidates.map((dir) => {
-        const size = Math.hypot(dir.x, dir.y) || 1;
-        return { x: Math.max(8, Math.min(92, current.x + dir.x / size * step)), y: Math.max(8, Math.min(92, current.y + dir.y / size * step)), dir };
-      }).find((point) => !isLocalPointBlocked(person.room, { x: point.x, y: point.y }, 1.2));
-      if (next) {
-        game.survivorLocalPositions![person.id] = { x: next.x, y: next.y };
-        game.survivorFacing![person.id] = { x: next.dir.x, y: next.dir.y };
-        person.activity = '在房间内躲避并拉开距离';
+      if (person.alert >= 40) {
+        const dx = current.x - (game.playerLocalPosition?.x ?? 50);
+        const dy = current.y - (game.playerLocalPosition?.y ?? 50);
+        const length = Math.hypot(dx, dy) || 1;
+        const away = { x: dx / length, y: dy / length };
+        const side = { x: -away.y, y: away.x };
+        const candidates = [away, { x: away.x + side.x * 0.8, y: away.y + side.y * 0.8 }, { x: away.x - side.x * 0.8, y: away.y - side.y * 0.8 }];
+        const step = person.alert >= 75 ? 3.4 : 2.2;
+        const next = candidates.map((dir) => {
+          const size = Math.hypot(dir.x, dir.y) || 1;
+          return { x: Math.max(8, Math.min(92, current.x + dir.x / size * step)), y: Math.max(8, Math.min(92, current.y + dir.y / size * step)), dir };
+        }).find((point) => !isLocalPointBlocked(person.room, { x: point.x, y: point.y }, 1.2));
+        if (next) {
+          game.survivorLocalPositions![person.id] = { x: next.x, y: next.y };
+          game.survivorFacing![person.id] = { x: next.dir.x, y: next.dir.y };
+          person.activity = '在房间内躲避并拉开距离';
+        }
+        survivorWanderTargets.delete(person.id);
+        continue;
+      }
+
+      let destination = survivorWanderTargets.get(person.id);
+      if (!destination || Math.hypot(destination.x - current.x, destination.y - current.y) < 1.5) {
+        destination = undefined;
+        // 每次到达目的地后选一个新的短距离日常路线，优先沿着可走区域。
+        for (let attempt = 0; attempt < 10 && !destination; attempt++) {
+          const angle = Math.random() * Math.PI * 2;
+          const distance = 5 + Math.random() * 9;
+          const candidate = {
+            x: Math.max(10, Math.min(90, current.x + Math.cos(angle) * distance)),
+            y: Math.max(10, Math.min(90, current.y + Math.sin(angle) * distance)),
+          };
+          if (!isLocalPointBlocked(person.room, candidate, 1.3)) destination = candidate;
+        }
+        if (destination) survivorWanderTargets.set(person.id, destination);
+      }
+      if (!destination) continue;
+      const dx = destination.x - current.x;
+      const dy = destination.y - current.y;
+      const distance = Math.hypot(dx, dy);
+      const step = Math.min(distance, 0.95);
+      if (distance > 0.1) {
+        const next = { x: current.x + dx / distance * step, y: current.y + dy / distance * step };
+        if (!isLocalPointBlocked(person.room, next, 1.3)) {
+          game.survivorLocalPositions![person.id] = next;
+          game.survivorFacing![person.id] = { x: dx / distance, y: dy / distance };
+        } else {
+          survivorWanderTargets.delete(person.id);
+        }
       }
     }
   }
@@ -672,6 +709,25 @@ function cycleDisplaySetting(key: keyof DisplaySettings): void {
   render();
 }
 
+function syncKeyboardHints(): void {
+  if (!game) return;
+  const viewport = app.querySelector<HTMLElement>('.map-viewport');
+  if (viewport) {
+    let hint = viewport.querySelector<HTMLElement>('.movement-controls-hint');
+    if (!hint) {
+      hint = document.createElement('div');
+      hint.className = 'movement-controls-hint';
+      hint.setAttribute('aria-label', '操作提示');
+      viewport.appendChild(hint);
+    }
+    hint.textContent = 'WASD 移动 · 鼠标瞄准 / 左键攻击 · 1–5 打出手牌';
+  }
+  app.querySelectorAll<HTMLElement>('[data-action="play"][data-uid]').forEach((button) => {
+    const index = game!.hand.findIndex((card) => card.uid === button.dataset.uid);
+    if (index >= 0 && index < 5) button.title = `快捷键 ${index + 1} · ${button.title || '打出这张牌'}`;
+  });
+}
+
 function render(): void {
   const view = ui();
   // 菜单放角色选择曲；对局中有人被追时切换对应杀手的追逐 BGM。
@@ -767,6 +823,7 @@ function render(): void {
   if (immersiveActive) {
     syncImmersiveCamera(app);
     syncLocalVision();
+    syncKeyboardHints();
   }
   syncHuntAlerts();
 }
@@ -1998,8 +2055,65 @@ app.addEventListener('pointermove', (event: PointerEvent) => {
   }
 });
 
-// 触屏/鼠标点击当前房间空地即可走到该位置；不改变手机端既有布局。
+// 桌面端：鼠标朝向即攻击方向，左键挥刀；触屏仍保留点地移动。
+app.addEventListener('pointerdown', (event: PointerEvent) => {
+  if (event.pointerType !== 'mouse' || event.button !== 0 || !game || !inGame() || game.phase !== 'playing') return;
+  const targetElement = event.target as HTMLElement;
+  if (targetElement.closest('[data-action], button, a, input, .map-person-wrap, .room-feature, .map-door-marker')) return;
+  const room = targetElement.closest<HTMLElement>('.room.current');
+  if (!room) return;
+  lastMouseAttackAt = performance.now();
+  const rect = room.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const aim = {
+    x: (event.clientX - rect.left) / rect.width * 100,
+    y: (event.clientY - rect.top) / rect.height * 100,
+  };
+  const origin = game.playerLocalPosition ?? { x: 50, y: 50 };
+  const dx = aim.x - origin.x;
+  const dy = aim.y - origin.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 1) return;
+  game.playerFacing = { x: dx / length, y: dy / length };
+  const marker = app.querySelector<HTMLElement>('.player-marker');
+  if (marker) marker.style.setProperty('--vision-angle', `${(Math.atan2(dy, dx) * 180 / Math.PI + 90).toFixed(1)}deg`);
+  scene?.update(game);
+
+  const candidates = game.people
+    .filter((person) => person.room === game!.playerRoom && person.role !== 'police' && person.hp > 0 && !person.hidden)
+    .map((person) => {
+      const point = localPointForPerson(game!, person);
+      const tx = point.x - origin.x;
+      const ty = point.y - origin.y;
+      const distance = Math.hypot(tx, ty);
+      const facingDot = distance > 0 ? (tx * game!.playerFacing.x + ty * game!.playerFacing.y) / distance : 1;
+      return { person, point, distance, facingDot };
+    })
+    .filter((entry) => entry.distance <= 24 && entry.facingDot >= Math.cos(Math.PI * 0.34)
+      && !isLocalSegmentBlocked(game!.playerRoom, origin, entry.point))
+    .sort((a, b) => a.distance - b.distance);
+  const selected = candidates[0]?.person;
+  if (!selected) return;
+
+  const ghosts = captureAttackGhosts();
+  const hpBefore = selected.hp;
+  const killsBefore = game.kills;
+  const hit = attack(game, selected.id);
+  playKillerAttackSound(game);
+  if (hit) {
+    pendingMapAttackTarget = selected.id;
+    pendingMapAttackGhost = ghosts.get(selected.id) ?? null;
+    if (selected.hp < hpBefore) playSurvivorHit(SURVIVOR_MAP[selected.id]?.gender ?? 'male');
+  }
+  if (game.kills > killsBefore) playSurvivorDeath(SURVIVOR_MAP[selected.id]?.gender ?? 'male');
+  lastLogHead = game.log[0] ?? '';
+  afterAction();
+  event.preventDefault();
+});
+
+// 触屏点击当前房间空地仍可移动；桌面鼠标左键已由上面的定向攻击接管。
 app.addEventListener('click', (event) => {
+  if (performance.now() - lastMouseAttackAt < 500) return;
   if (!game || !inGame() || game.phase !== 'playing') return;
   if ((event.target as HTMLElement).closest('[data-action]')) return;
   if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting || game.hand.length > 6) return;
@@ -2077,6 +2191,18 @@ window.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement | null;
   if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
   const key = event.key.toLowerCase();
+  if (/^[1-5]$/.test(key)) {
+    if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting) return;
+    const card = game.hand[Number(key) - 1];
+    if (!card) return;
+    const button = Array.from(app.querySelectorAll<HTMLButtonElement>('[data-action="play"][data-uid]'))
+      .find((candidate) => candidate.dataset.uid === card.uid);
+    if (button && !button.disabled) {
+      event.preventDefault();
+      button.click();
+    }
+    return;
+  }
   if (!['w', 'a', 's', 'd'].includes(key)) return;
   if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting) return;
   event.preventDefault();
