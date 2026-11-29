@@ -4,7 +4,7 @@
  */
 import { CARD_MAP, CARDS, STARTING_DECK, deckCardsForKiller } from '../src/game/data/cards';
 import { localPointForPerson, perceptionRadius } from '../src/game/world/perception';
-import { isLocalPointBlocked, isLocalMovementBlocked, isLocalSegmentBlocked } from '../src/game/world/roomGeometry';
+import { findLocalPath, findNearestWalkablePoint, isLocalPointBlocked, isLocalMovementBlocked, isLocalSegmentBlocked } from '../src/game/world/roomGeometry';
 import { PROPS } from '../src/ui/scene/config';
 import { ACTIVE_KILLERS, KILLERS, STARTER_KILLERS } from '../src/game/data/killers';
 import {
@@ -158,6 +158,28 @@ function check(name: string, ok: boolean, detail = ''): void {
   console.log(`${ok ? '  ok  ' : ' FAIL '} ${name}${detail ? ' — ' + detail : ''}`);
 }
 
+/** 每个房间的每个门内落点都必须能走回房间主体，不能只检查落点本身是否空着。 */
+check('房间导航：所有相邻房间的门内出生点均能绕开家具走回室内', (() => {
+  for (const room of ROOMS) {
+    const rect = ROOM_MAP[room.id].rect;
+    for (const neighbor of room.neighbors) {
+      const door = doorMarkerPosition(room.id, neighbor);
+      if (!door) return false;
+      const x = (door.left - rect.left) / rect.width * 100;
+      const y = (door.top - rect.top) / rect.height * 100;
+      const entry = door.orientation === 'vertical'
+        ? { x: x < 50 ? 8 : 92, y: Math.max(8, Math.min(92, y)) }
+        : { x: Math.max(8, Math.min(92, x)), y: y < 50 ? 8 : 92 };
+      const spawn = findNearestWalkablePoint(room.id, entry, 1.3);
+      if (isLocalPointBlocked(room.id, spawn, 1.3)) return false;
+      const path = findLocalPath(room.id, spawn, { x: 50, y: 50 }, 1.3);
+      if (path.length < 2) return false;
+      if (path.some((point, index) => index > 0 &&
+          isLocalMovementBlocked(room.id, path[index - 1], point, 1.3))) return false;
+    }
+  }
+  return true;
+})());
 /** 家具边缘切向移动不能被当成继续挤入家具；这是“贴家具发黏”的回归。 */
 check('房间碰撞：贴着家具边缘平行移动不会被误判为阻挡', (() => {
   for (const room of ROOMS) {
