@@ -46,7 +46,6 @@ import {
   qteExecutionBlockReason,
   QTE_EXECUTION_THRESHOLD,
   isRoomLit,
-  attackBlockReason,
 } from '../../game/engine';
 import { executionMethodsAtRoom } from '../../game/execution';
 import { SURVIVOR_MAP } from '../../game/survivors';
