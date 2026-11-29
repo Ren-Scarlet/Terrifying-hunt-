@@ -328,7 +328,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     c.globalAlpha = 1;
     c.restore();
 
-    // 屋外的树 / 灌木 / 篱笆（世界坐标，百分比）
+    // 建筑外围的树 / 灌木 / 围栏（世界坐标，百分比）
     const items: Prop[] = [
       { k: 'tree', x: 0.055, y: 0.9, w: 0.11, h: 0.18 },
       { k: 'tree', x: 0.2, y: 0.96, w: 0.09, h: 0.14 },
