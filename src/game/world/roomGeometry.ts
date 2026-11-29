@@ -12,19 +12,39 @@ const SOLID_PROPS = new Set([
 
 type Bounds = { left: number; top: number; right: number; bottom: number };
 
-function propBounds(prop: Prop, padding = 0): Bounds {
+function roomSize(room: RoomId) {
+  const rect = ROOM_MAP[room].rect;
+  return { width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
+}
+
+/** 所有碰撞都先转换成房间实际像素比例，不能把宽房间的 X/Y 百分比当成等长单位。 */
+function propCenter(prop: Prop, room: RoomId): LocalPoint {
+  const size = roomSize(room);
+  return { x: prop.x * size.width, y: prop.y * size.height };
+}
+
+function toRoomPixels(point: LocalPoint, room: RoomId): LocalPoint {
+  const size = roomSize(room);
+  return { x: point.x * size.width / 100, y: point.y * size.height / 100 };
+}
+
+function propBounds(prop: Prop, room: RoomId, padding = 0): Bounds {
+  const size = roomSize(room);
+  const w = prop.w * size.width;
+  const h = prop.h * size.height;
   const angle = Math.abs((prop.rot ?? 0) * Math.PI / 180);
-  const w = Math.abs(prop.w * Math.cos(angle)) + Math.abs(prop.h * Math.sin(angle));
-  const h = Math.abs(prop.h * Math.cos(angle)) + Math.abs(prop.w * Math.sin(angle));
+  const rw = Math.abs(w * Math.cos(angle)) + Math.abs(h * Math.sin(angle));
+  const rh = Math.abs(h * Math.cos(angle)) + Math.abs(w * Math.sin(angle));
+  const center = propCenter(prop, room);
   return {
-    left: (prop.x - w / 2) * 100 - padding,
-    top: (prop.y - h / 2) * 100 - padding,
-    right: (prop.x + w / 2) * 100 + padding,
-    bottom: (prop.y + h / 2) * 100 + padding,
+    left: (center.x - rw / 2 - padding) / size.width * 100,
+    top: (center.y - rh / 2 - padding) / size.height * 100,
+    right: (center.x + rw / 2 + padding) / size.width * 100,
+    bottom: (center.y + rh / 2 + padding) / size.height * 100,
   };
 }
 
-/** 根据本局真实门位，为每个门洞生成从门槛向房间内延伸的安全通道。 */
+/** 根据真实门位生成通道；门前通道按房间长宽比换算，不会因非正方形房间错位。 */
 function doorClearanceBounds(room: RoomId): Bounds[] {
   const rect = ROOM_MAP[room].rect;
   return ROOM_MAP[room].neighbors.flatMap((neighbor) => {
@@ -33,9 +53,9 @@ function doorClearanceBounds(room: RoomId): Bounds[] {
     const x = (door.left - rect.left) / rect.width * 100;
     const y = (door.top - rect.top) / rect.height * 100;
     const vertical = door.orientation === 'vertical';
-    const doorSpanOnMapAxis = 3.2 * (vertical ? layoutAspectNum() : 1);
-    const span = Math.max(18, Math.min(58, doorSpanOnMapAxis / (vertical ? rect.height : rect.width) * 100 + 7));
-    const depth = 18;
+    const spanScale = vertical ? 1 / Math.max(0.1, layoutAspectNum()) : 1;
+    const span = Math.max(22, Math.min(48, 30 * spanScale));
+    const depth = 22;
     if (vertical) {
       return [{
         left: x < 50 ? 0 : 100 - depth,
@@ -53,12 +73,12 @@ function doorClearanceBounds(room: RoomId): Bounds[] {
   });
 }
 
-/** 绘制和碰撞共用同一份家具清单；实心家具不会侵入门洞通道。 */
+/** 绘制和碰撞共用同一份家具清单；清出门口时只剔除真正侵入通行区的家具。 */
 export function getRoomProps(room: RoomId): Prop[] {
   const clearances = doorClearanceBounds(room);
   return (PROPS[room] ?? []).filter((prop) => {
     if (!SOLID_PROPS.has(prop.k)) return true;
-    const bounds = propBounds(prop, 4);
+    const bounds = propBounds(prop, room, 0.8);
     return !clearances.some((zone) =>
       bounds.left < zone.right && bounds.right > zone.left &&
       bounds.top < zone.bottom && bounds.bottom > zone.top,
@@ -70,24 +90,28 @@ function solidProps(room: RoomId): Prop[] {
   return getRoomProps(room).filter((prop) => SOLID_PROPS.has(prop.k));
 }
 
-/** 将世界点旋转到家具自身坐标系，避免旋转家具使用外接 AABB 把通道虚假变窄。 */
-function toPropLocal(prop: Prop, point: LocalPoint): LocalPoint {
+/** 先将点换算成真实房间像素，再旋转到家具自身坐标系。 */
+function toPropLocal(prop: Prop, room: RoomId, point: LocalPoint): LocalPoint {
+  const p = toRoomPixels(point, room);
+  const center = propCenter(prop, room);
   const angle = -(prop.rot ?? 0) * Math.PI / 180;
-  const dx = point.x - prop.x * 100;
-  const dy = point.y - prop.y * 100;
+  const dx = p.x - center.x;
+  const dy = p.y - center.y;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   return { x: dx * cos - dy * sin, y: dx * sin + dy * cos };
 }
 
-function propCollisionBounds(prop: Prop, radius = 0): Bounds {
+function propCollisionBounds(prop: Prop, room: RoomId, radius = 0): Bounds {
+  const size = roomSize(room);
   return {
-    left: -prop.w * 50 - radius,
-    top: -prop.h * 50 - radius,
-    right: prop.w * 50 + radius,
-    bottom: prop.h * 50 + radius,
+    left: -prop.w * size.width / 2 - radius,
+    top: -prop.h * size.height / 2 - radius,
+    right: prop.w * size.width / 2 + radius,
+    bottom: prop.h * size.height / 2 + radius,
   };
 }
+
 function inside(point: LocalPoint, rect: Bounds): boolean {
   return point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
 }
@@ -114,36 +138,43 @@ function segmentHitsRect(from: LocalPoint, to: LocalPoint, rect: Bounds): boolea
   return tMax >= 0 && tMin <= 1;
 }
 
+function collisionRadius(room: RoomId, radius: number): number {
+  const size = roomSize(room);
+  // radius 参数仍沿用旧 API 的房间百分比语义，转换为等比例的真实像素半径。
+  return radius / 100 * Math.min(size.width, size.height);
+}
+
 /** 玩家/幸存者不能穿过实心家具；坐标为房间内 0–100 百分比。 */
 export function isLocalPointBlocked(room: RoomId, point: LocalPoint, radius = 2.8): boolean {
+  const r = collisionRadius(room, radius);
   return solidProps(room).some((prop) =>
-    inside(toPropLocal(prop, point), propCollisionBounds(prop, radius)),
+    inside(toPropLocal(prop, room, point), propCollisionBounds(prop, room, r)),
   );
 }
 
-/** 连续移动的扫掠碰撞；按家具自身旋转角计算，避免桌椅的外接矩形挤窄通道。 */
+/** 连续移动的扫掠碰撞；旋转家具按真实房间长宽比计算，减少虚假阻挡与贴边减速。 */
 export function isLocalMovementBlocked(room: RoomId, from: LocalPoint, to: LocalPoint, radius = 2.8): boolean {
+  const r = collisionRadius(room, radius);
   return solidProps(room).some((prop) => {
-    const localFrom = toPropLocal(prop, from);
-    const localTo = toPropLocal(prop, to);
-    const rect = propCollisionBounds(prop, radius);
+    const localFrom = toPropLocal(prop, room, from);
+    const localTo = toPropLocal(prop, room, to);
+    const rect = propCollisionBounds(prop, room, r);
     if (inside(localFrom, rect)) {
       if (!inside(localTo, rect)) return false;
       const depth = (point: LocalPoint): number =>
         Math.min(point.x - rect.left, rect.right - point.x, point.y - rect.top, rect.bottom - point.y);
-      // 从旧出生点/门口家具重叠处开始时，允许沿边缘脱离。
       return depth(localTo) >= depth(localFrom) - 0.01;
     }
     return segmentHitsRect(localFrom, localTo, rect);
   });
 }
 
-/** 家具遮挡视线也使用旋转后的真实矩形，而不是放大的轴对齐外接框。 */
+/** 家具遮挡视线也使用真实长宽比和旋转矩形。 */
 export function hasLocalLineOfSight(room: RoomId, from: LocalPoint, to: LocalPoint): boolean {
   return !solidProps(room).some((prop) => {
-    const localFrom = toPropLocal(prop, from);
-    const localTo = toPropLocal(prop, to);
-    const rect = propCollisionBounds(prop, 0.8);
+    const localFrom = toPropLocal(prop, room, from);
+    const localTo = toPropLocal(prop, room, to);
+    const rect = propCollisionBounds(prop, room, collisionRadius(room, 0.8));
     return !inside(localFrom, rect) && !inside(localTo, rect) && segmentHitsRect(localFrom, localTo, rect);
   });
 }
