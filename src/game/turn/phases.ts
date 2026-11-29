@@ -73,7 +73,7 @@ export function escapePhase(host: NpcHost, state: GameState): void {
 
     // 每逃一个人都在结算里扣 15 分；直到最后一个幸存者也通过建筑出口，契约才作废。
     // 不再用「逃够 N 个就立刻输」的硬阈值——那会让幸存者的个人目标失去博弈空间。
-    const remainingHumans = state.people.filter((p) => p.role !== 'police').length;
+    const remainingHumans = state.people.length;
     if (remainingHumans === 0 && state.escaped > 0) {
       state.resultReason = `最后一名幸存者也成功逃离，房子里再没有活人（逃走 ${state.escaped} 人）。`;
       host.finish(state, state.missionPrimaryCompleted ? 'win' : 'failed');
