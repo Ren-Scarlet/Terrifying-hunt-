@@ -267,7 +267,7 @@ export function buildLayout(style: LayoutStyle = 'street', ground: LayoutGround 
   if (style !== template.style) throw new Error(`猎场 ${ground} 的布局风格配置不一致：${style} / ${template.style}`);
   [GRID_COLS, GRID_ROWS] = template.dimensions;
 
-  // 每张地图按自己的 roomOrder 选择活动房间；兰普金街可额外加入固定道路地标，不影响其他地图。
+  // 每张地图按自己的 roomOrder 选择活动房间；固定地标骨架由模板定义，不参与随机切分。
   const activeBlueprints = template.roomOrder
     .map((id) => ALL_ROOMS.find((room) => room.id === id))
     .filter((room): room is Room => Boolean(room));

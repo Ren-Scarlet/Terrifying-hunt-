@@ -25,6 +25,8 @@ export interface NpcHost {
   shout(state: GameState, person: Person, base?: number): void;
   /** 放下木板封门 */
   barricadeRoom(state: GameState, person: Person): boolean;
+  /** 前往并修复被破坏的电闸 */
+  repairBreaker(state: GameState, person: Person): boolean;
   /** 打电话报警 */
   tryCall(state: GameState, person: Person): boolean;
   /** 拉起同屋倒地的同伴 */

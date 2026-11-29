@@ -176,8 +176,11 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
         break;
       }
       case 'alarm':
-        addAlarm(state, op.amount);
-        if (op.amount < 0) log(state, `暴露度降至 ${state.alarm}/100。`);
+        // 正向警报不再由卡牌直接制造；降低警报的卡牌效果仍然有效。
+        if (op.amount < 0) {
+          addAlarm(state, op.amount);
+          log(state, `暴露度降至 ${state.alarm}/100。`);
+        }
         break;
       case 'fearWave': {
         const wounded = state.people.filter((p) => p.hp > 0 && p.hp < SURVIVOR_MAX_HP).length;

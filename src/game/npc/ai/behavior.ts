@@ -19,6 +19,7 @@ export type ActionKind =
   | 'lock'
   | 'barricade'
   | 'call'
+  | 'repair'
   | 'totem'
   | 'tv'
   | 'rescue'
@@ -40,6 +41,7 @@ export interface DecisionContext {
   /** 正在被追 */
   chased: boolean;
   phoneHere: boolean;
+  repairAvailable?: boolean;
   totemHere: boolean;
   tvHere: boolean;
   allyDownedHere: boolean;
@@ -62,9 +64,9 @@ export interface Decision {
  * 注意这里只有"允许"，具体做不做得成由恐惧档决定。
  */
 export const CAPABILITIES: Record<AlertBand, ActionKind[]> = {
-  unaware: ['idle', 'move', 'rescue', 'heal'],
-  suspicious: ['idle', 'move', 'rescue', 'heal', 'observe', 'totem', 'tv'],
-  alert: ['idle', 'move', 'rescue', 'heal', 'observe', 'totem', 'tv', 'flee', 'lock', 'call', 'barricade', 'hide', 'escape'],
+  unaware: ['idle', 'move', 'rescue', 'heal', 'repair'],
+  suspicious: ['idle', 'move', 'rescue', 'heal', 'observe', 'repair', 'totem', 'tv'],
+  alert: ['idle', 'move', 'rescue', 'heal', 'observe', 'repair', 'totem', 'tv', 'flee', 'lock', 'call', 'barricade', 'hide', 'escape'],
   panicked: ['idle', 'move', 'rescue', 'heal', 'observe', 'totem', 'tv', 'flee', 'lock', 'call', 'barricade', 'hide', 'escape', 'shout'],
 };
 
@@ -145,6 +147,9 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
     if (canDo('flee') && canFlee(ctx.chase)) return { kind: 'flee', reason: 'chased' };
     return { kind: 'idle', reason: 'chased_no_escape' };
   }
+
+  // 未被追逐且恐惧未失控时，负责修电闸的幸存者会优先赶去恢复供电。
+  if (ctx.repairAvailable && !ctx.chased && ctx.fear < 60 && canDo('repair')) return { kind: 'repair', reason: 'repair_breaker' };
 
   // 报警：警觉以上、且人就在电话旁
   if (ctx.phoneHere && canDo('call')) return { kind: 'call', reason: 'phone' };

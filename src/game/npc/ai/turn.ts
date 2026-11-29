@@ -33,7 +33,13 @@ export function npcTurn(host: NpcHost, state: GameState): void {
     }
 
     // 看见尸体：一次性受惊，之后不再重复触发。
-    if (person.hp > 0 && state.corpseRooms.includes(person.room) && !(person.seenCorpseRooms ?? []).includes(person.room)) {
+    const bodiesHere = state.corpseMarkers.filter((body) => body.room === person.room && !body.hidden && !body.carried);
+    if (person.hp > 0 && !person.hidden && bodiesHere.length > 0 && !(person.seenCorpseRooms ?? []).includes(person.room)) {
+      const newlyDiscovered = bodiesHere.filter((body) => !(body as typeof body & { discovered?: boolean }).discovered);
+      if (newlyDiscovered.length) {
+        newlyDiscovered.forEach((body) => { (body as typeof body & { discovered?: boolean }).discovered = true; });
+        host.addAlarm(state, 10);
+      }
       person.seenCorpseRooms = [...(person.seenCorpseRooms ?? []), person.room];
       applyAlertEvent(person, 'see_corpse');
       applyFearEvent(person, 'corpse_in_room');
@@ -106,7 +112,6 @@ export function npcTurn(host: NpcHost, state: GameState): void {
       person.downedTurns += 1;
       if (person.downedTurns >= BLEEDOUT_TURNS) {
         host.log(state, `${person.name} 在你搬运途中停止了呼吸。`);
-        host.addAlarm(state, 10);
         host.killPerson(state, person);
       } else {
         person.activity = '被杀手抱着，无法自行挣脱（倒计时仍在继续）';
@@ -119,7 +124,6 @@ export function npcTurn(host: NpcHost, state: GameState): void {
       person.downedTurns += 1;
       if (person.downedTurns >= BLEEDOUT_TURNS) {
         host.log(state, `${person.name} 倒在地上太久，停止了呼吸。`);
-        host.addAlarm(state, 10);
         host.killPerson(state, person);
       } else {
         person.activity = `倒在地上，还有 ${BLEEDOUT_TURNS - person.downedTurns} 回合`;

@@ -251,12 +251,27 @@ function caseLayoutTemplateAndExecutionText(): void {
     HUNTING_GROUNDS.every((ground) => {
       const template = LAYOUT_TEMPLATES[ground.id];
       return !!template && template.style === ground.layoutStyle
-        && template.footprint.length >= 2
+        && template.footprint.length >= 1
         && template.roomOrder.length === (ground.id === 'lampkin' ? 28 : 23)
-        && (ground.id === 'lampkin' ? template.fixedRooms?.length === 5 : !template.fixedRooms)
+        && template.fixedRooms?.length === (ground.id === 'lampkin' ? 5 : 3)
         && template.preferredLinks.length >= 8;
     }),
     HUNTING_GROUNDS.map((ground) => ground.id).join(','));
+
+  for (const ground of HUNTING_GROUNDS.filter((item) => item.id !== 'lampkin')) {
+    const template = LAYOUT_TEMPLATES[ground.id];
+    const fixed = template.fixedRooms ?? [];
+    withRandomSource(createSeededRandom(77), () => buildLayout(ground.layoutStyle, ground.id));
+    const correctCells = fixed.length === 3 && fixed.every((item) => {
+      const cell = ROOM_MAP[item.room].cell;
+      return cell.left === item.region.left && cell.top === item.region.top
+        && cell.width === item.region.width && cell.height === item.region.height;
+    });
+    const linkedSpine = fixed.every((item, index) => index === 0 || ROOM_MAP[item.room].neighbors.includes(fixed[index - 1].room));
+    check('地图地标：' + ground.name + '的三个固定骨架房间独立占格且连成路线', correctCells && linkedSpine,
+      fixed.map((item) => item.room).join(' → '));
+  }
+  buildLayout('street', 'lampkin');
 
   for (const method of EXECUTION_METHODS) {
     const victimName = '测试幸存者';
@@ -2697,8 +2712,8 @@ check('苦涩低语：出牌后会等待下一次人类死亡，再触发全场�
   const alertBefore = dawn.people.filter((p) => p.role !== 'police').reduce((sum, p) => sum + p.alert, 0);
   endTurn(dawn);
   const alertAfter = dawn.people.filter((p) => p.role !== 'police').reduce((sum, p) => sum + p.alert, 0);
-  check('天亮：跨过阶段边界时警报与警觉上升',
-    dawn.turn === 6 && dawn.alarm > 0 && alertAfter > alertBefore,
+  check('天亮：跨过阶段只增加幸存者警觉，警报仍只按回合 +2',
+    dawn.turn === 6 && dawn.alarm === 2 && alertAfter > alertBefore,
     `turn=${dawn.turn} alarm=${dawn.alarm} alert=${alertBefore}→${alertAfter}`);
 }
 {
@@ -2706,7 +2721,7 @@ check('苦涩低语：出牌后会等待下一次人类死亡，再触发全场�
   late.turn = 16;
   late.alarm = 0;
   endTurn(late);
-  check('天亮：最后五回合每回合持续加压', late.alarm >= 2, `alarm=${late.alarm}`);
+  check('天亮：最后五回合不再额外增加警报', late.alarm === 2, `alarm=${late.alarm}`);
 }
 
 // 血点构成：发生时记账，结算只汇总
@@ -2870,6 +2885,10 @@ check('苦涩低语：出牌后会等待下一次人类死亡，再触发全场�
   check('配件：别的杀手的配件带不进本局', wrongOwnerRun.accessories.length === 0);
 
   const accHtml = renderAccessoryLoadout(save, ['trapper_bag', 'rusted_jaws'], true);
+  const freeMapHtml = renderAccessoryLoadout(save, ['trapper_bag'], true, 'midwich', true);
+  check('自由猎杀：配件确认界面提供随机与指定地图选项',
+    freeMapHtml.includes('data-map-id="random"') && freeMapHtml.includes('data-map-id="midwich"')
+      && freeMapHtml.includes('free-map-choice selected'));
   check('配件界面：渲染出两个槽位、补货入口与进入猎场按钮',
     accHtml.includes('acc-slot filled') && accHtml.includes('设陷者腰包')
     && accHtml.includes('data-action="acc-buy"') && accHtml.includes('进入猎场'),
@@ -3033,19 +3052,19 @@ function caseHexPhonesAndAlarm(): void {
   addAlarm(alarm, -999);
   check('警报：卡牌等效果仍可降低全局警报', alarm.alarm === 0, `alarm=${alarm.alarm}`);
 
-  // 全局警报按末日计时推进：每个完整回合 +1，安静回合也不自然下降。
+  // 全局警报按新规则推进：每个完整回合结束 +2。
   const doomClock = createGame(STARTING_DECK, undefined, '贞子');
   doomClock.alarm = 40;
   doomClock.people = [];
   doomClock.heatTurn = -1;
   endTurn(doomClock);
-  check('全局警报：结束一个回合固定增加 1', doomClock.alarm === 41, `alarm=${doomClock.alarm}`);
+  check('全局警报：结束一个回合固定增加 2', doomClock.alarm === 42, `alarm=${doomClock.alarm}`);
   endTurn(doomClock);
-  check('全局警报：连续安静回合仍然继续增加且不衰减', doomClock.alarm === 42, `alarm=${doomClock.alarm}`);
+  check('全局警报：连续安静回合仍然继续增加且不衰减', doomClock.alarm === 44, `alarm=${doomClock.alarm}`);
   addAlarm(doomClock, -7);
   check('全局警报：明确的负向效果仍能降低警报', doomClock.alarm === 35, `alarm=${doomClock.alarm}`);
 
-  // 处决：屋里没别人时只涨一点点警报
+  // 处决：没有目击者时不增加警报
   const quiet = createGame(STARTING_DECK, undefined, '设陷者');
   quiet.people.forEach((person) => {
     if (person.role === 'police') return;
@@ -3061,7 +3080,7 @@ function caseHexPhonesAndAlarm(): void {
   const alarmBefore = quiet.alarm;
   quiet.energy = 4;
   executeDownedPerson(quiet, victim.id);
-  check('处决：屋里没有目击者时几乎不涨警报', quiet.alarm - alarmBefore <= 2, `delta=${quiet.alarm - alarmBefore}`);
+  check('处决：屋里没有目击者时不增加警报', quiet.alarm - alarmBefore === 0, `delta=${quiet.alarm - alarmBefore}`);
 
   // 恐惧：安全且已经恐慌的人会随时间冷静下来
   const calm = createGame(STARTING_DECK, undefined, '设陷者');

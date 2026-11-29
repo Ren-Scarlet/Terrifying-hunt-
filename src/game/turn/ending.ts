@@ -55,10 +55,9 @@ export function endTurn(host: NpcHost, state: GameState): void {
   host.checkImmediateWin(state);
   if (state.result) return;
 
-  // 全局警报采用「末日计时」规则：每回合固定 +1，不因猎场平静而自然下降。
-  // 复用 addAlarm 以保留上限、wanted 同步和满值危机触发；恢复 heatTurn，避免把被动增长记作玩家制造的动静。
+  // 新规则：每回合结束固定 +2；恢复 heatTurn，避免把被动增长记作玩家制造的动静。
   const previousHeatTurn = state.heatTurn;
-  host.addAlarm(state, 1);
+  host.addAlarm(state, 2);
   state.heatTurn = previousHeatTurn;
 
   /* ---------- 回合收尾 ---------- */

@@ -109,7 +109,6 @@ export function fleeAway(
 export function shout(host: NpcHost, state: GameState, person: Person, base = 18): void {
   // 呼喊本身就是一次可被杀手捕捉的声音事件；是否真正听见仍由声音系统判定。
   host.addDisturbance(state, person.room);
-  let learned = 0;
   peopleInRoom(state, person.room)
     .filter((p) => p.id !== person.id && p.role !== 'police' && p.hp > 0)
     .forEach((p) => {
@@ -118,7 +117,6 @@ export function shout(host: NpcHost, state: GameState, person: Person, base = 18
         p.lastHeardFrom = person.name;
         p.lastHeardRoom = person.room;
         p.lastHeardTurn = state.turn;
-        learned += 1;
         host.log(state, `${p.name} 听见喊声，警觉升到 ${p.alert}/100。`);
       }
     });
@@ -130,9 +128,7 @@ export function shout(host: NpcHost, state: GameState, person: Person, base = 18
         p.lastHeardFrom = person.name;
         p.lastHeardRoom = person.room;
         p.lastHeardTurn = state.turn;
-        learned += 1;
       });
   });
-  // 空喊不会让房子更紧张：只有真的有人被喊醒了，暴露度才涨
-  if (learned > 0) host.addAlarm(state, Math.min(3, learned));
+  // 喊叫只传播个人警觉，不再直接增加全局警报。
 }

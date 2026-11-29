@@ -24,7 +24,6 @@ export function counterAttack(host: NpcHost, state: GameState, person: Person): 
   state.frenzyStreak = 0;
   person.alert = 100;
   person.activity = '握着刀挡在门口';
-  host.addAlarm(state, 4);
   host.log(state, `${person.name} 抄起武器朝你扑过来——你被逼退了一步（下回合少 1 点行动点）。`);
 }
 
@@ -34,7 +33,31 @@ export function barricadeRoom(host: NpcHost, state: GameState, person: Person): 
   person.activity = '放下木板堵住入口';
   state.barricades.push(person.room);
   host.log(state, person.name + ' 在原有障碍房间放下木板，封住了' + roomName(person.room) + '的入口！地图已标记木板位置。');
-  host.addAlarm(state, 2);
+  return true;
+}
+
+/** 幸存者会主动前往被破坏的电闸，修复后恢复对应区域供电。 */
+export function repairBreaker(host: NpcHost, state: GameState, person: Person): boolean {
+  const circuit = state.powerCircuits
+    .filter((item) => item.broken)
+    .sort((a, b) => roomDistance(person.room, a.breakerRoom) - roomDistance(person.room, b.breakerRoom))[0];
+  if (!circuit) return false;
+
+  if (person.room !== circuit.breakerRoom) {
+    const step = nextStepToward(state, person.room, circuit.breakerRoom, [state.playerRoom]);
+    if (!step) return false;
+    person.room = step;
+    person.activity = `正在赶往${roomName(circuit.breakerRoom)}修理电闸`;
+    host.triggerBearTrapForPerson(state, person);
+    host.log(state, `${person.name} 正朝${roomName(circuit.breakerRoom)}的电闸赶去。`);
+    return true;
+  }
+
+  circuit.broken = false;
+  circuit.enabled = true;
+  circuit.flickerTurns = 0;
+  person.activity = `修复了${circuit.name}电闸`;
+  host.log(state, `${person.name} 修好了${circuit.name}控制箱，供电恢复！`);
   return true;
 }
 
@@ -86,10 +109,10 @@ export function tryCall(host: NpcHost, state: GameState, person: Person): boolea
 
 export function finishCall(host: NpcHost, state: GameState, person: Person, device: string): void {
   state.npcAlarmed = true;
-  host.addWanted(state, 3);
-  host.addAlarm(state, 15);
+  host.addAlarm(state, 10);
   state.lastCrimeRoom = person.room;
   person.alert = 100;
   person.callTurns = 0;
-  host.log(state, `${person.name} 用${device}联系上了外面：「他在${roomName(person.room)}！」暴露度大涨，外面已经有人收到求救信号。`);
+  person.activity = '已经成功报警';
+  host.log(state, `${person.name} 用${device}联系上了外面：「他在${roomName(person.room)}！」警报 +10，外面已经有人收到求救信号。`);
 }

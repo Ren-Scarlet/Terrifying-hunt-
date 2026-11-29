@@ -12,9 +12,7 @@ import {
   WIPE_COST,
   BLOOD,
   DAWN_PHASE_TURNS,
-  DAWN_ALARM_GAIN,
   DAWN_ALERT_GAIN,
-  DAWN_LATE_ALARM,
 } from '../../game/engine';
 import { SURVIVOR_MAX_HP } from '../../game/constants';
 import { CONTRACT_TURNS } from '../../game/missions';
@@ -23,7 +21,8 @@ import type { SaveData } from '../../game/types';
 import type { RogueOffer, RogueRun } from '../../game/rogue';
 import type { BloodwebOffer, KillerProgress } from '../../game/progress';
 import { LEVELS_PER_PRESTIGE, bloodwebCost, totalLevel } from '../../game/progress';
-import { currentMenuMap, mapArtSrc } from '../mapArt';
+import { currentMenuMap, mapArtSrc, MAP_ARTS } from '../mapArt';
+import type { HuntingGroundId } from '../../game/maps';
 import { detailCardHtml, addonIconHtml, escape, getKiller, icon, killerFaceHtml, perkIconHtml, powerIconHtml, TYPE_NAMES } from './shared';
 
 export function renderMenu(save: SaveData): string {
@@ -193,7 +192,7 @@ export function renderGuide(): string {
           <section class="g-sec">
             <h2>2 · 回合、行动点与天亮</h2>
             <p>契约共 <b>${CONTRACT_TURNS} 回合</b>，每回合 <b>${BASE_AP} 点行动点</b>。走路、挥刀、擦刀、搜索、出牌、抽牌都从这一个池子里扣。</p>
-            <p><b>天亮</b>：每 ${DAWN_PHASE_TURNS} 回合推进一个阶段，跨阶段时警报 +${DAWN_ALARM_GAIN}、全场警觉 +${DAWN_ALERT_GAIN}；最后 ${DAWN_PHASE_TURNS} 回合每回合再额外 +${DAWN_LATE_ALARM}。拖得越久越危险。</p>
+            <p><b>天亮</b>：每 ${DAWN_PHASE_TURNS} 回合推进一个阶段，全场警觉 +${DAWN_ALERT_GAIN}。全局警报不再因天亮额外增加，只按指定目击事件与每回合结束增长。</p>
             <p><b>杀戮值</b>：严格踩着脚印连续追才涨，满了每回合多行动点；砍中人或被击晕会清零。</p>
           </section>
 
@@ -340,7 +339,7 @@ export function renderBloodweb(
   `;
 }
 
-export function renderAccessoryLoadout(save: SaveData, draft: string[], pendingRun: boolean): string {
+export function renderAccessoryLoadout(save: SaveData, draft: string[], pendingRun: boolean, selectedMap: HuntingGroundId | 'random' = 'random', freeHunt = false): string {
   const killer = save.killer ?? '迈克尔·迈尔斯';
   const defs = accessoriesForKiller(killer);
   const owned = (id: string) => save.accessories?.[id] ?? 0;
@@ -359,6 +358,21 @@ export function renderAccessoryLoadout(save: SaveData, draft: string[], pendingR
       <button class="btn mini ghost" data-action="acc-remove" data-index="${index}">卸下</button>
     </div>`;
   }).join('');
+
+  const mapPicker = freeHunt ? `
+    <section class="free-map-picker">
+      <div class="section-title">选择自由猎场 <small>也可以保留随机地图</small></div>
+      <div class="free-map-grid">
+        <button class="free-map-choice random ${selectedMap === 'random' ? 'selected' : ''}" data-action="free-map" data-map-id="random">
+          <img src="${mapArtSrc(currentMenuMap())}" alt="随机猎场预览">
+          <div class="map-choice-copy"><b>随机猎场</b><span>沿用大厅展示的下一张地图</span></div>
+        </button>
+        ${MAP_ARTS.map((ground) => `<button class="free-map-choice ${selectedMap === ground.id ? 'selected' : ''}" data-action="free-map" data-map-id="${ground.id}">
+          <img src="${mapArtSrc(ground)}" alt="${escape(ground.name)}">
+          <div class="map-choice-copy"><b>${escape(ground.name)}</b><span>${escape(ground.description)}</span></div>
+        </button>`).join('')}
+      </div>
+    </section>` : '';
 
   const cards = defs.map((def) => {
     const count = owned(def.id);
@@ -393,6 +407,7 @@ export function renderAccessoryLoadout(save: SaveData, draft: string[], pendingR
           <span>装配 <b>${draft.length}/${ACCESSORY_SLOTS}</b></span>
         </div>
         <div class="acc-slots">${slots}</div>
+        ${mapPicker}
         <div class="section-title">配件库 <small>名称与图标取自图鉴 · 效果按本作机制简化</small></div>
         <div class="acc-grid">${cards || '<p style="color:var(--muted)">这位杀手还没有配件。</p>'}</div>
         <div class="actions">

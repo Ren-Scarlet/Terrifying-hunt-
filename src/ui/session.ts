@@ -7,10 +7,12 @@
  */
 
 export type PendingRun = 'contract' | 'free' | null;
+export type PendingMap = 'random' | import('../game/maps').HuntingGroundId;
 
 let editorDeck: string[] = [];
 let accessoryDraft: string[] = [];
 let pendingRun: PendingRun = null;
+let pendingMapId: PendingMap = 'random';
 
 export const session = {
   /** 牌组编辑器里的当前草稿（未保存前不写回存档）。 */
@@ -34,4 +36,7 @@ export const session = {
   set pendingRun(next: PendingRun) {
     pendingRun = next;
   },
+  /** 自由模式的猎场选择；random 沿用大厅当前展示的随机地图。 */
+  get pendingMapId(): PendingMap { return pendingMapId; },
+  set pendingMapId(next: PendingMap) { pendingMapId = next; },
 };

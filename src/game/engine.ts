@@ -107,6 +107,7 @@ import { fleeAway as aiFleeAway, shout as aiShout } from './npc/ai/actions';
 import { consumeItem as aiConsumeItem, tryTakeSupply as aiTryTakeSupply, useSurvivorItem as aiUseSurvivorItem } from './npc/ai/items';
 import {
   barricadeRoom as aiBarricadeRoom,
+  repairBreaker as aiRepairBreaker,
   counterAttack as aiCounterAttack,
   finishCall as aiFinishCall,
   tryAidRun as aiTryAidRun,
@@ -192,6 +193,7 @@ const aiHost: NpcHost = {
   fleeAway,
   shout,
   barricadeRoom,
+  repairBreaker,
   tryCall,
   tryRescue,
   consumeItem,
@@ -283,11 +285,11 @@ export const TRAIL_TURNS = 3;
 const TRAIL_ACTION_WINDOW = 3;
 /** 天亮阶段：每 5 回合推进一次，共 4 个阶段。 */
 export const DAWN_PHASE_TURNS = 5;
-/** 每次跨阶段：警报 +4，全场幸存者警觉 +5。 */
-export const DAWN_ALARM_GAIN = 4;
+/** 天亮阶段不再额外增加全局警报。 */
+export const DAWN_ALARM_GAIN = 0;
 export const DAWN_ALERT_GAIN = 5;
-/** 最后 5 回合的收网：每回合额外警报 +2。 */
-export const DAWN_LATE_ALARM = 2;
+/** 最后 5 回合不再额外增加全局警报。 */
+export const DAWN_LATE_ALARM = 0;
 
 /** 动静（乌鸦叫）也只留最近这么多次行动：短线索，不是常驻雷达 */
 const DISTURBANCE_WINDOW = 3;
@@ -386,8 +388,8 @@ function syncWanted(state: GameState): void {
 }
 
 function addWanted(state: GameState, amount: number): void {
-  if (amount > 0) state.heatTurn = state.turn;
-  addAlarm(state, amount * WANTED_TO_ALARM);
+  // 正向警报只由幸存者实际感知到的指定事件产生；旧卡牌的负向 wanted 仍可降低警报。
+  if (amount < 0) addAlarm(state, amount * WANTED_TO_ALARM);
 }
 
 /** 警报：正向变化会刷新本回合活动标记；100 触发最终危机并开放逃生点。 */
@@ -440,7 +442,6 @@ export function breakPhone(state: GameState): boolean {
   state.brokenPhones.push(state.playerRoom);
   awardBlood(state, 'control', `破坏电话 · ${roomName(state.playerRoom)}`, BLOOD.phone, { key: `phone:${state.playerRoom}`, limit: 1 });
   log(state, `你砸烂了${roomName(state.playerRoom)}的电话，这间屋子暂时没法报警了。`);
-  addAlarm(state, 2);
   state.attackReady = true;
   afterPlayerAction(state);
   checkImmediateWin(state);
@@ -616,16 +617,14 @@ export function dawnPhase(state: GameState): number {
 function applyDawnPressure(state: GameState, previousPhase: number): void {
   const phase = dawnPhase(state);
   if (phase > previousPhase) {
-    addAlarm(state, DAWN_ALARM_GAIN);
     state.people.forEach((person) => {
       if (person.hp <= 0) return;
       person.alert = clamp(person.alert + DAWN_ALERT_GAIN, 0, 100);
     });
-    log(state, `天光又亮了一分（第 ${phase + 1} 阶段）：屋里的人开始躁动，警报 +${DAWN_ALARM_GAIN}。`);
+    log(state, `天光又亮了一分（第 ${phase + 1} 阶段）：屋里的人开始躁动。`);
   }
   const remaining = state.mission.turns - state.turn;
   if (remaining >= 0 && remaining < DAWN_PHASE_TURNS) {
-    addAlarm(state, DAWN_LATE_ALARM);
   }
 }
 
@@ -886,6 +885,7 @@ function consumeItem(state: GameState, person: Person): void { aiConsumeItem(aiH
 function useSurvivorItem(state: GameState, person: Person): boolean { return aiUseSurvivorItem(aiHost, state, person); }
 function tryTakeSupply(state: GameState, person: Person): boolean { return aiTryTakeSupply(aiHost, state, person); }
 function barricadeRoom(state: GameState, person: Person): boolean { return aiBarricadeRoom(aiHost, state, person); }
+function repairBreaker(state: GameState, person: Person): boolean { return aiRepairBreaker(aiHost, state, person); }
 function tryRescue(state: GameState, person: Person): boolean { return aiTryRescue(aiHost, state, person); }
 function tryAidRun(state: GameState, person: Person): boolean { return aiTryAidRun(aiHost, state, person); }
 function tryCall(state: GameState, person: Person): boolean { return aiTryCall(aiHost, state, person); }
@@ -904,6 +904,7 @@ function interruptPlayer(state: GameState, reason: string, actorId: string): voi
   }
   // 被抱起的倒地者不会因玩家受阻而自行挣脱；仍随玩家携带。
   state.stunTurns += 1;
+  if (/手电筒|木板/.test(reason)) addAlarm(state, 3);
   state.blindTurns = 1;
   state.attackReady = false;
   state.frenzy = 0;
@@ -983,7 +984,6 @@ export function triggerBearTrapForPerson(state: GameState, person: Person): void
     person.activity = '脚踝被捕兽夹咬住，暂时无法移动';
     log(state, `${person.name} 踩中捕兽夹，受到 ${trapDamage} 点伤害并被困住 ${holdTurns} 回合，发出尖叫！`);
   }
-  addAlarm(state, 2);
   npcs(state).filter((other) => other.id !== person.id && other.room === person.room)
     .forEach((other) => { other.alert = clamp(other.alert + 15, 0, 100); });
 }
@@ -1231,6 +1231,9 @@ export function togglePowerCircuit(state: GameState, circuitId?: string): boolea
   );
   if (!circuit) return false;
   state.energy -= BREAKER_SWITCH_COST;
+  const newlyDarkened = state.people.filter((person) =>
+    person.role !== 'police' && person.hp > 0 && circuit.affectedRooms.includes(person.room) && isRoomLit(state, person.room),
+  );
   circuit.enabled = circuit.enabled === false;
   if (!circuit.enabled) {
     state.people
@@ -1239,9 +1242,9 @@ export function togglePowerCircuit(state: GameState, circuitId?: string): boolea
         applyAlertEvent(person, 'power_off_self');
         applyFearEvent(person, 'darkness');
       });
+    if (newlyDarkened.some((person) => !isRoomLit(state, person.room))) addAlarm(state, 3);
   }
   awardBlood(state, 'control', `操作电闸 · ${circuit.name}`, BLOOD.breaker, { key: `breaker:${circuit.id}`, limit: 1 });
-  addAlarm(state, 1);
   log(state, circuit.enabled
     ? `你合上了${circuit.name}电闸，供电恢复。`
     : `你拉下了${circuit.name}电闸，${circuit.affectedRooms.map(roomName).join('、')}陷入黑暗，受影响房间的电子门锁失效。`);
@@ -1269,7 +1272,6 @@ export function destroyItemBox(state: GameState, boxId?: string): boolean {
   box.broken = true;
   box.charges = 0;
   log(state, `你砸烂了${roomName(box.room)}的道具箱——本局没人能再从这里翻到道具。`);
-  addAlarm(state, 3);
   state.attackReady = true;
   afterPlayerAction(state);
   checkImmediateWin(state);
@@ -1345,23 +1347,23 @@ export function sabotageSiteItem(state: GameState, options: { free?: boolean; su
       p.alert = clamp(p.alert + 24, 0, 100);
       p.fear = clamp(p.fear + 12, 0, 100);
     });
-    addAlarm(state, 5);
+    const witnesses = npcs(state).filter((person) => person.room === target.room && person.hp > 0);
+    if (witnesses.length) addAlarm(state, 5);
   } else if (target.kind === 'phone') {
     state.brokenPhones ??= [];
     state.brokenPhones.push(target.room);
     awardBlood(state, 'control', `破坏电话 · ${roomName(target.room)}`, BLOOD.phone, { key: `phone:${target.room}`, limit: 1 });
     log(state, `你砸烂了${roomName(target.room)}的电话，这间屋子暂时没法报警了。`);
-    addAlarm(state, 2);
   } else {
     const circuit = state.powerCircuits.find((c) => c.breakerRoom === state.playerRoom && !c.broken);
     if (!circuit) return false;
+    const newlyDarkened = state.people.filter((person) => person.role !== 'police' && person.hp > 0 && circuit.affectedRooms.includes(person.room) && isRoomLit(state, person.room));
     circuit.broken = true;
     circuit.enabled = false;
     awardBlood(state, 'control', `破坏电闸 · ${circuit.name}`, BLOOD.breaker, { key: `breaker:${circuit.id}`, limit: 1 });
     log(state, `你砸毁了${circuit.name}控制箱！${circuit.affectedRooms.map(roomName).join('、')}立即断电，灯光熄灭。`);
+    if (newlyDarkened.some((person) => !isRoomLit(state, person.room))) addAlarm(state, 3);
   }
-
-  if (target.kind === 'facility') addAlarm(state, 3);
   // 砸东西也算「做了一件事」，刀可以收回来
   state.attackReady = true;
   if (!options.suppressAfterAction) {

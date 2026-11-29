@@ -14,6 +14,7 @@ import {
   sanitizeAccessoryLoadout,
 } from '../game/accessories';
 import { STARTER_KILLERS } from '../game/killers';
+import { HUNTING_GROUNDS, type HuntingGroundId } from '../game/maps';
 import { writeSave } from '../game/save';
 import { playSfx } from './audio';
 import type { ActionContext, ActionTable } from './actions';
@@ -30,7 +31,7 @@ export interface MenuActionDeps {
   /** 请求重新渲染当前界面。 */
   render(): void;
   /** 开局（配件确认后调用）。 */
-  startGame(freeHunt: boolean, loadout: string[]): void;
+  startGame(freeHunt: boolean, loadout: string[], mapId: HuntingGroundId | 'random'): void;
   /** 丢弃对局并回到大厅（含菜单背景、角色档案等表现层重置）。 */
   leaveToMenu(): void;
 }
@@ -42,6 +43,7 @@ export function createMenuActions(deps: MenuActionDeps): ActionTable {
   // 出发前先选配件：配件买过即永久拥有，这一步只是从已拥有里挑两件带上。
   const beginRun = (ctx: ActionContext): void => {
     session.pendingRun = ctx.action === 'free-hunt' ? 'free' : 'contract';
+    session.pendingMapId = 'random';
     session.accessoryDraft = loadoutForRun(save(), killerOf());
     openPanel('accessories');
     deps.render();
@@ -78,6 +80,14 @@ export function createMenuActions(deps: MenuActionDeps): ActionTable {
       }
     },
 
+    'free-map': ({ target }) => {
+      const id = target.dataset.mapId;
+      if (id === 'random' || HUNTING_GROUNDS.some((ground) => ground.id === id)) {
+        session.pendingMapId = id as HuntingGroundId | 'random';
+        deps.render();
+      }
+    },
+
     'acc-remove': ({ target }) => {
       const index = Number(target.dataset.index);
       if (Number.isInteger(index) && index >= 0 && index < session.accessoryDraft.length) {
@@ -99,6 +109,7 @@ export function createMenuActions(deps: MenuActionDeps): ActionTable {
 
     'acc-close': () => {
       session.pendingRun = null;
+      session.pendingMapId = 'random';
       session.accessoryDraft = [];
       closePanel();
       deps.render();
@@ -114,9 +125,11 @@ export function createMenuActions(deps: MenuActionDeps): ActionTable {
       if (mode) {
         deps.setSave(consumeAccessories(current, loadout));
         writeSave(deps.getSave());
+        const mapId = session.pendingMapId;
         session.pendingRun = null;
+        session.pendingMapId = 'random';
         session.accessoryDraft = [];
-        deps.startGame(mode === 'free', loadout);
+        deps.startGame(mode === 'free', loadout, mapId);
         return;
       }
       deps.setSave({ ...current, accessoryLoadout: loadout });
