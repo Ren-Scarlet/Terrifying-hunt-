@@ -2518,7 +2518,7 @@ let layoutDoorMarkerFailures = 0;
 for (let seed = 1; seed <= 40; seed += 1) {
   withRandomSource(createSeededRandom(seed), () => buildLayout());
   layoutCounts.add(ROOMS.length);
-  if (ROOMS.length < 23 || ROOMS.length > 33) layoutCountFailures += 1;
+  if (ROOMS.length !== 16) layoutCountFailures += 1;
   const rects = ROOMS.map((room) => room.rect);
   for (let i = 0; i < rects.length; i += 1) {
     for (let j = i + 1; j < rects.length; j += 1) {
@@ -2562,7 +2562,7 @@ buildLayout();
 check('不规则地图：40 组随机布局无房间重叠', layoutOverlapFailures === 0, `overlap=${layoutOverlapFailures}`);
 check('不规则地图：所有门都位于真实共边处', layoutAdjacencyFailures === 0, `invalid doors=${layoutAdjacencyFailures}`);
 check('不规则地图：每条可通行邻接边都有门形标记位置', layoutDoorMarkerFailures === 0, `missing door markers=${layoutDoorMarkerFailures}`);
-check('不规则地图：每局 23–33 个房间且数量会随机变化', layoutCountFailures === 0 && layoutCounts.size > 1, `counts=${[...layoutCounts].sort((a,b)=>a-b).join(',')}`);
+check('室内不规则地图：每局固定 16 个房间节点', layoutCountFailures === 0 && layoutCounts.size === 1 && layoutCounts.has(16), `counts=${[...layoutCounts].sort((a,b)=>a-b).join(',')}`);
 check('不规则地图：每局房间保持全图连通', layoutConnectivityFailures === 0, `disconnected maps=${layoutConnectivityFailures}`);
 check('不规则地图：后院始终只有车库一个入口', layoutGardenFailures === 0, `invalid garden exits=${layoutGardenFailures}`);
 check('不规则地图：每局至少出现三种房间尺寸', layoutSizeVarietyFailures === 0, `low-variety maps=${layoutSizeVarietyFailures}`);
