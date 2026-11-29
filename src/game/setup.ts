@@ -190,7 +190,6 @@ export function createGame(
     nurseBlinkTargeting: false,
     nurseFollowUp: false,
     nurseFatiguePending: false,
-    wiretap: false,
     poltergeist: false,
     policeBlocked: false,
     pinnedPeople: [],

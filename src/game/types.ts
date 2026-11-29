@@ -569,7 +569,6 @@ export interface GameState {
   nurseBlinkTargeting: boolean;
   nurseFollowUp: boolean;
   nurseFatiguePending: boolean;
-  wiretap: boolean;
   poltergeist: boolean;
   policeBlocked: boolean;
   /** 被处刑者锁住、无法逃离的目标 */

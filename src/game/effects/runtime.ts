@@ -403,9 +403,6 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
           case 'phoneCut':
             state.phoneCut = true;
             break;
-          case 'wiretap':
-            state.wiretap = true;
-            break;
           case 'poltergeist':
             state.poltergeist = true;
             break;

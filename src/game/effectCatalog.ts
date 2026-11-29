@@ -23,7 +23,7 @@ export const DEST_OPTIONS = [
 ] as const;
 
 export const FLAG_OPTIONS = [
-  ['phoneCut', '剪断电话'], ['wiretap', '窃听'], ['poltergeist', '灵异'],
+  ['phoneCut', '剪断电话'], ['poltergeist', '灵异'],
   ['policeBlocked', '警察停步'], ['noAlarm', '目击无效'], ['exitBlocked', '封锁逃生点'],
   ['clearBarricade', '拆除堵门'], ['freeMove', '无视相邻'], ['possessReady', '附身就绪'],
   ['hexHuntress', '猎杀戾气'], ['hexNoed', '难逃一死'], ['scourgeShrine', '鬼魔神龛'],

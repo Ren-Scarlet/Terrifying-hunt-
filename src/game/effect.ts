@@ -69,9 +69,8 @@ import type { RoomId } from './types';
  *
  * —— 全局开关（flag）——
  *   phoneCut       电话线被剪断，没有人能报警
- *   wiretap        窃听，回合结束会报出警察下一步去向
  *   poltergeist    灵异事件，目击导致的暴露度再 -10
- *   policeBlocked  警察下回合无法移动
+ *   policeBlocked  警察本回合无法开枪
  *   noAlarm        本回合所有目击无效
  *   exitBlocked    封锁逃生点（配合 value 指定回合）
  *   clearBarricade 拆掉当前房间的堵门
@@ -107,7 +106,6 @@ export type Dest = 'here' | 'adjacent' | 'far' | 'exit' | 'garden' | RoomId;
 
 export type FlagKey =
   | 'phoneCut'
-  | 'wiretap'
   | 'poltergeist'
   | 'policeBlocked'
   | 'noAlarm'
