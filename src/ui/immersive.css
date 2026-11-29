@@ -4011,25 +4011,6 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   filter: drop-shadow(0 2px 5px #000) drop-shadow(0 0 5px #d9b66c);
 }
 
-/* 房间内方向视野：只作空间提示，实际可见性仍由游戏逻辑判定。 */
-#app.immersive-game .player-marker .player-vision-cone {
-  position: absolute;
-  z-index: 0;
-  left: 50%;
-  top: 50%;
-  width: 170px;
-  height: 170px;
-  border-radius: 50%;
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-  background: conic-gradient(
-    from calc(var(--vision-angle, 180deg) - 55deg),
-    rgba(221, 178, 117, .18) 0deg,
-    rgba(221, 178, 117, .08) 110deg,
-    transparent 110deg 360deg
-  );
-  mask-image: radial-gradient(circle, #000 0 90%, transparent 100%);
-  -webkit-mask-image: radial-gradient(circle, #000 0 90%, transparent 100%);
-}
+/* 方向提示只保留场景 Canvas 中的红色手电光锥；旧黄色扇形已移除。 */
 #app.immersive-game .player-marker .killer-face.marker,
 #app.immersive-game .player-marker > span { position: relative; z-index: 1; }
