@@ -179,7 +179,9 @@ export function isLocalMovementBlocked(room: RoomId, from: LocalPoint, to: Local
       if (!inside(localTo, rect)) return false;
       const depth = (point: LocalPoint): number =>
         Math.min(point.x - rect.left, rect.right - point.x, point.y - rect.top, rect.bottom - point.y);
-      return depth(localTo) >= depth(localFrom) - 0.01;
+      // 只禁止继续挤进家具内部；贴着家具边缘平行移动属于切向滑行，必须放行。
+      // 旧的 >= 判定会把“深度不变”的切向移动也当成碰撞，导致角色沿家具边缘发黏。
+      return depth(localTo) > depth(localFrom) + 0.01;
     }
     return segmentHitsRect(localFrom, localTo, rect);
   });
