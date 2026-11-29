@@ -746,6 +746,7 @@ button { font-family: inherit; cursor: pointer; }
 }
 .roster-dead-tag { margin-left: 4px; color: #d17b72; font-size: 9px; font-style: normal; }
 .survivor-roster { max-height: 390px; grid-template-columns: 1fr; }
+.intel-grid .roster.survivor-roster { grid-template-columns: 1fr; }
 .survivor-roster .roster-person { min-width: 0; }
 .empty-roster { padding: 12px; color: var(--faint); font-size: 10px; text-align: center; }
 .roster-person img {  width: 42px; height: 42px; border-radius: 1px;
