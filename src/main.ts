@@ -417,6 +417,7 @@ function performHeldMovement(key: string): boolean {
     if (marker) {
       marker.style.left = `${room.left + room.width * position.x / 100}%`;
       marker.style.top = `${room.top + room.height * position.y / 100}%`;
+      marker.style.setProperty('--vision-angle', `${(Math.atan2(direction.y, direction.x) * 180 / Math.PI + 90).toFixed(1)}deg`);
     }
     playStep();
     syncImmersivePlayerPosition();
