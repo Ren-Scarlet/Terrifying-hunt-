@@ -1,5 +1,5 @@
 import { PROPS, type Prop } from '../../ui/scene/config';
-import { doorMarkerPosition, ROOM_MAP } from '../rooms';
+import { doorMarkerPosition, layoutAspectNum, ROOM_MAP } from '../rooms';
 import type { RoomId } from '../types';
 
 export interface LocalPoint { x: number; y: number }
@@ -33,7 +33,8 @@ function doorClearanceBounds(room: RoomId): Bounds[] {
     const x = (door.left - rect.left) / rect.width * 100;
     const y = (door.top - rect.top) / rect.height * 100;
     const vertical = door.orientation === 'vertical';
-    const span = Math.max(18, Math.min(52, 3.2 / (vertical ? rect.height : rect.width) * 100 + 7));
+    const doorSpanOnMapAxis = 3.2 * (vertical ? layoutAspectNum() : 1);
+    const span = Math.max(18, Math.min(58, doorSpanOnMapAxis / (vertical ? rect.height : rect.width) * 100 + 7));
     const depth = 28;
     if (vertical) {
       return [{
