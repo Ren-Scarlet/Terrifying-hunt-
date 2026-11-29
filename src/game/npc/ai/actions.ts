@@ -57,7 +57,12 @@ export function fleeAway(
 
   // 高警觉或最终危机时，不再随机朝「更远一点」的房间乱跑：锁定一个出口，沿 BFS 最短路持续前进。
   let destination: (typeof options)[number] | null = null;
-  if (mayExit && state.escapeRooms.length) {
+  const shouldRouteToExit = mayExit || Boolean(person.escapeTargetRoom && state.escapeRooms.includes(person.escapeTargetRoom));
+  if (shouldRouteToExit && state.escapeRooms.includes(person.room)) {
+    person.activity = '守在逃生出口附近';
+    return false;
+  }
+  if (shouldRouteToExit && state.escapeRooms.length) {
     const targets = state.escapeRooms.filter((room) => room !== person.room && !isLocked(state, room));
     const target = person.escapeTargetRoom && targets.includes(person.escapeTargetRoom)
       ? person.escapeTargetRoom
