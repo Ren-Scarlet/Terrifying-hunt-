@@ -132,7 +132,7 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
   const executionSites = executionMethodsAtRoom(roomId);
   if (executionSites.length) {
     const carried = state.carryPersonId ? state.people.find((person) => person.id === state.carryPersonId) : undefined;
-    const downedHere = isRoomVisible(state, roomId) && state.people.some((person) => person.room === roomId && person.role !== 'police' && person.hp <= 0);
+    const downedHere = isRoomVisible(state, roomId) && state.people.some((person) => person.room === roomId && person.hp <= 0);
     const canExecuteHere = !!carried && carried.hp <= 0 && state.playerRoom === roomId;
     if (canExecuteHere || downedHere) {
       executionSites.forEach((method) => {
@@ -317,14 +317,14 @@ function facilityOverviewHtml(state: GameState): string {
 }
 
 function threatRowsHtml(state: GameState): string {
-  const alive = state.people.filter((p) => p.role !== 'police' && p.hp > 0);
-  const downed = state.people.filter((p) => p.role !== 'police' && p.hp <= 0);
+  const alive = state.people.filter((p) => p.hp > 0);
+  const downed = state.people.filter((p) => p.hp <= 0);
   const atExit = alive.filter((p) => state.escapeRooms.includes(p.room));
   const leaving = alive.filter((p) => p.escapeProgress > 0);
   const calling = alive.filter((p) => /电话/.test(p.activity));
   const caring = alive.filter((p) => /救|包扎|拖/.test(p.activity));
   const armed = alive.filter((p) => p.armed);
-  const hiding = state.people.filter((p) => p.role !== 'police' && p.hidden);
+  const hiding = state.people.filter((p) => p.hidden);
   const rows: Array<{ name: string; count: number; hint: string; level: 'warn' | 'hot' }> = [];
   if (atExit.length || leaving.length) rows.push({ name: '逃生行动', count: atExit.length + leaving.length, hint: atExit.length ? atExit.length + ' 人已抵达逃生点，可能很快逃离。优先封锁出口或拦截。' : leaving.length + ' 人正在前往逃生点，查看地图上的逃生路线。', level: atExit.length ? 'hot' : 'warn' });
   if (calling.length) rows.push({ name: '通讯求救', count: calling.length, hint: state.phoneCut ? '电话线路已中断；幸存者只能挨家挨户敲门求救。' : '有人正在使用电话。破坏电话可以打断这次求救。', level: 'hot' });
@@ -336,7 +336,7 @@ function threatRowsHtml(state: GameState): string {
   const highAlert = alive.filter((p) => p.alert >= 75).length;
   const working = alive.filter((p) => /图腾/.test(p.activity)).length;
   const isolated = alive.filter((p) => !state.people.some((other) =>
-    other.id !== p.id && other.role !== 'police' && other.hp > 0 && !other.hidden && other.room === p.room,
+    other.id !== p.id && other.hp > 0 && !other.hidden && other.room === p.room,
   )).length;
   if (highAlert) rows.push({ name: '高度警戒', count: highAlert, hint: highAlert + ' 名幸存者已经高度警戒；贸然接近容易引发逃跑或呼救。考虑先制造干扰，或等待警戒下降。', level: highAlert >= 3 ? 'hot' : 'warn' });
   const summary = '存活 ' + alive.length + ' · 受伤 ' + injured + ' · 倒地 ' + downed.length +
@@ -572,7 +572,6 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     const ghosts = !visible
       ? state.people.filter(
           (p) =>
-            p.role !== 'police' &&
             p.lastSeenRoom === room.id &&
             p.lastSeenTurn > 0 &&
             state.turn - p.lastSeenTurn <= 1,
@@ -594,11 +593,11 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
       ? `移动到${room.name}（需 ${cost} 点行动点）`
       : (moveBlockReason(state, room.id) ?? `走不过去`);
     const darkRoom = !isRoomLit(state, room.id);
-    const noise = visibleDisturbances(state).find((d) => d.room === room.id);
+    const noise = visible ? visibleDisturbances(state).find((d) => d.room === room.id) : undefined;
     // 感知：看不见的房间也会浮出红色人影——只有影子，没有名字
     const auraReveal = state.revealAuraActions > 0 && (room.id === state.playerRoom || ROOM_MAP[state.playerRoom].neighbors.includes(room.id));
     const sensed = !visible
-      ? state.people.filter((p) => p.room === room.id && p.role !== 'police' && p.hp > 0 && !p.hidden && (auraReveal || (p.revealedActions ?? 0) > 0)).length
+      ? state.people.filter((p) => p.room === room.id && p.hp > 0 && !p.hidden && (auraReveal || (p.revealedActions ?? 0) > 0)).length
       : 0;
     const r = room.rect;
     const style = `left:${r.left}%;top:${r.top}%;width:${r.width}%;height:${r.height}%`;
@@ -758,7 +757,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
   if (state.nightfallActive)
     statusBits.push('<span class="status-badge nightfall">夜幕中 · 无法侦测，正在观察幸存者</span>');
   state.people
-    .filter((p) => p.role !== 'police' && p.hp <= 0)
+    .filter((p) => p.hp <= 0)
     .forEach((p) => {
       statusBits.push(`<span class="status-badge downed">${escape(p.name)} 倒地 · 可立即处决 · 同伴仍可能救起</span>`);
     });
@@ -915,7 +914,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     </div>
     <div class="objective" data-action="toggle-task-drawer" role="button" tabindex="0">
       <i class="dot"></i>
-      <div><b>${escape(m.title)}</b><span>${escape(ground.name)} · ${state.people.filter((p) => p.role !== 'police' && p.hp > 0).length} 名幸存者仍存活 · 主要任务 ${(m.tasks ?? []).filter((task) => !task.optional).length} 项</span></div>
+      <div><b>${escape(m.title)}</b><span>${escape(ground.name)} · ${state.people.filter((p) => p.hp > 0).length} 名幸存者仍存活 · 主要任务 ${(m.tasks ?? []).filter((task) => !task.optional).length} 项</span></div>
     </div>
     <div class="right-tools">
       <button class="tool task-tool" data-action="toggle-task-drawer" aria-label="任务列表" title="打开任务列表（T）"><span>☷</span><em>任务列表 · T</em></button>
@@ -969,7 +968,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
   <span class="alarm-tooltip-content"><strong>警报值（0–100）</strong><br>上升：被幸存者目击或发现、攻击/处决、成功报警或呼救，以及部分破坏和卡牌效果；电话求救会大幅增加。<br>降低：每回合结束通常 −6；本回合没有新的暴露度增加时额外 −4；部分卡牌和环境事件也能降低。<br>阈值：达到 100 触发最终危机，并开放两个彼此最远的逃生点，所有幸存者开始逃亡。</span>
 </div>
               <div class="stat"><b>${state.kills}</b><small>击杀</small></div>
-              <div class="stat survivor-count"><b>${state.people.filter((p) => p.role !== 'police' && p.hp > 0).length}/${state.survivorTotal}</b><small>存活</small></div>
+              <div class="stat survivor-count"><b>${state.people.filter((p) => p.hp > 0).length}/${state.survivorTotal}</b><small>存活</small></div>
               
               <div class="stat score"><b>${bloodPointTotal(state)}</b><small>本局血点</small></div>
             </div>
