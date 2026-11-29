@@ -21,7 +21,10 @@ function clamp(value: number, min: number, max: number): number {
 export function breakBarricade(host: NpcHost, state: GameState, room: RoomId): boolean {
   const dynamicBoard = state.barricades.includes(room);
   const fixedBoard = isObstacle(room) && !state.clearedObstacles.includes(room) && !state.possessed;
-  if (state.phase !== 'playing' || (!dynamicBoard && !fixedBoard) || !ROOM_MAP[state.playerRoom].neighbors.includes(room)) return false;
+  // 允许从木板所在房间内部破坏：瞬移/特殊位移进入后也不能被木板永久困死。
+  const adjacent = ROOM_MAP[state.playerRoom].neighbors.includes(room);
+  const insideBlockedRoom = state.playerRoom === room;
+  if (state.phase !== 'playing' || (!dynamicBoard && !fixedBoard) || (!adjacent && !insideBlockedRoom)) return false;
   if (state.energy < 1) { host.log(state, '行动点不足：破坏木板需要 1 点。'); return false; }
   state.energy -= 1;
   if (dynamicBoard) state.barricades = state.barricades.filter((r) => r !== room);
