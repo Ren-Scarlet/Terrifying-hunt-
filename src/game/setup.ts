@@ -86,7 +86,7 @@ export function createGame(
 ): GameState {
   // 先生成空间布局，再应用本局场地主题；菜单插画与实际地图使用同一个 mapId。
   const ground = getHuntingGround(mapId);
-  buildLayout(ground.layoutStyle);
+  buildLayout(ground.layoutStyle, ground.id);
   applyHuntingGround(ground.id);
 
   const killerId = KILLER_MAP[killer] ? killer : '迈克尔·迈尔斯';
