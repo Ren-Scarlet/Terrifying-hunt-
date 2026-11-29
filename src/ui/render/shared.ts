@@ -185,7 +185,6 @@ export function personChip(person: Person, attackable = false, carryable = false
         : '';
   const effects = person.statusEffects ?? {};
   const statusIcons = [
-    ...(health === 'injured' ? [['statusInjured', '重伤', '重伤：逃跑速度降低']] : []),
     ...(darkRoom || (effects.blind ?? 0) > 0 ? [['statusBlind', '障目', '障目：在黑暗中无法察觉杀手']] : []),
     ...((effects.undetectable ?? 0) > 0 ? [['statusUndetectable', '无法侦测', '无法侦测：明亮房间也无法发现杀手']] : []),
     ...(person.blockedTurns > 0 ? [['statusBlocked', '行动受限', '行动受限：下一次行动无法执行，也无法闪避攻击']] : []),
