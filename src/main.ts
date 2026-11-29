@@ -121,8 +121,6 @@ let game: GameState | null = null;
 if (new URLSearchParams(window.location.search).get('admin') === '1') openPanel('admin');
 session.editorDeck = [...save.deck];
 let resultApplied = false;
-/** 追击目标短暂丢失时保留追击音乐，避免幸存者跨房间/状态刷新造成音乐反复切断。 */
-let chaseMusicUntil = 0;
 /** 本局新解锁的卡牌，用于结算面板只提示真正新增的那张 */
 let lastNewCard: string | null = null;
 let lastUnlockedAchievements: AchievementDef[] = [];
@@ -453,12 +451,9 @@ function render(): void {
         : save.killer === '贞子' ? 'sadakoChase'
           : save.killer === '鬼面' ? 'ghostfaceChase'
             : 'bgm';
-  const chasing = !!game?.chaseTargetId;
-  if (chasing) chaseMusicUntil = Date.now() + 3200;
-  const keepChaseMusic = view.screen === 'game' && game?.phase === 'playing' && Date.now() < chaseMusicUntil;
+  const keepChaseMusic = view.screen === 'game' && game?.phase === 'playing' && !!game?.chaseTargetId;
   // 结算画面停止追击曲与对局环境曲，不沿用上一局追击状态。
   if (view.screen === 'result' || game?.phase === 'gameover') {
-    chaseMusicUntil = 0;
     setMusic(null);
   } else {
     setMusic(view.screen === 'menu' || !game ? 'menu' : keepChaseMusic ? chaseTrack : 'bgm');
@@ -929,7 +924,6 @@ function startGame(freeHunt = false, loadout: string[] = [], mapId: HuntingGroun
   window.setTimeout(() => playSfx('start'), 430);
   const killer = save.killer ?? '迈克尔·迈尔斯';
   const mission = freeHunt ? generateFreeHunt() : generateMission(killer);
-  chaseMusicUntil = 0;
   game = createGame(save.deck, mission, killer, mapId === 'random' ? currentMenuMap().id : mapId, loadout);
   showGame();
   lastKills = game.kills;
