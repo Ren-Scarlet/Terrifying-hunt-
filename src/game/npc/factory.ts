@@ -100,7 +100,7 @@ export function createPeople(mission: Mission): Person[] {
   const highValueTarget = people.length ? randomOf(people) : null;
   if (highValueTarget) highValueTarget.highValue = true;
 
-  // 每局只有一名持枪警察：固定驻守在随机房间，不执行巡逻搜查。
+  // 每局只有一名持枪警察：固定驻守在随机房间；不加入幸存者 AI 行动队列，也不能被通用移动效果带走。
   const policeRoom = randomOf(ROOMS.map((room) => room.id).filter((id) => id !== ENTRY_ROOM && id !== EXIT_ROOM));
   const police: Person = {
     id: 'police-0',
