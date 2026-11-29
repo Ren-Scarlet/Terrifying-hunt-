@@ -265,16 +265,8 @@ const STANDARD_ROOM_IDS: RoomId[] = [
   'corridor', 'conservatory', 'kitchen', 'basement', 'laundry', 'garage', 'garden', 'foyer',
 ];
 
-const LAMPKIN_LEFT_HOUSE: RoomId[][] = [
-  ['dining', 'foyer'],
-  ['kitchen', 'hall'],
-  ['bedroom', 'bathroom'],
-];
-const LAMPKIN_RIGHT_HOUSE: RoomId[][] = [
-  ['attic', 'nursery'],
-  ['study', 'laundry'],
-  ['basement', 'garage'],
-];
+const LAMPKIN_LEFT_ROOM_POOL: RoomId[] = ['dining', 'foyer', 'kitchen', 'bedroom', 'bathroom'];
+const LAMPKIN_RIGHT_ROOM_POOL: RoomId[] = ['attic', 'nursery', 'laundry', 'basement', 'garage'];
 
 function resetRoomGeometry(activeIds: RoomId[]): void {
   ROOMS.splice(0, ROOMS.length, ...activeIds.map((id) => ROOM_MAP[id]));
@@ -291,11 +283,20 @@ function resetRoomGeometry(activeIds: RoomId[]): void {
 function buildLampkinStreetLayout(): string {
   GRID_COLS = 20;
   GRID_ROWS = 11;
-  const activeIds: RoomId[] = [
-    ...LAMPKIN_LEFT_HOUSE.flat(),
-    ...LAMPKIN_RIGHT_HOUSE.flat(),
-    'garden',
+  // 每局随机调整两栋住宅内部的房间位置，但把面向街道的入口客厅/书房固定在中间。
+  const leftFill = shuffle(LAMPKIN_LEFT_ROOM_POOL);
+  const rightFill = shuffle(LAMPKIN_RIGHT_ROOM_POOL);
+  const leftHouse: RoomId[][] = [
+    [leftFill[0], leftFill[1]],
+    [leftFill[2], 'hall'],
+    [leftFill[3], leftFill[4]],
   ];
+  const rightHouse: RoomId[][] = [
+    [rightFill[0], rightFill[1]],
+    ['study', rightFill[2]],
+    [rightFill[3], rightFill[4]],
+  ];
+  const activeIds: RoomId[] = [...leftHouse.flat(), ...rightHouse.flat(), 'garden'];
   resetRoomGeometry(activeIds);
 
   const placeHouse = (grid: RoomId[][], left: number): void => {
@@ -323,8 +324,8 @@ function buildLampkinStreetLayout(): string {
   };
 
   // 两栋独立的六室住宅，中间是一条贯穿地图的街道。
-  placeHouse(LAMPKIN_LEFT_HOUSE, 4.1);
-  placeHouse(LAMPKIN_RIGHT_HOUSE, 60.1);
+  placeHouse(leftHouse, 4.1);
+  placeHouse(rightHouse, 60.1);
 
   const street = ROOM_MAP.garden;
   street.name = '哈登菲尔德街道';
