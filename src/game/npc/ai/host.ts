@@ -69,14 +69,13 @@ export interface NpcHost {
   getChasedId(): string | null;
   /** 结束这一局（胜负结算） */
   finish(state: GameState, result: 'win' | 'caught' | 'timeout' | 'failed'): void;
-  /** 报警成功：暴露度大涨、警察赶来 */
+  /** 报警成功：暴露度大幅上升 */
   finishCall(state: GameState, person: Person, device: string): void;
   /** 逐个幸存者的回合行动 */
   runNpcTurn(state: GameState): void;
-  /** 回合阶段：电话兑现 / 逃生 / 警察 / 目击 */
+  /** 回合阶段：电话兑现 / 逃生 / 目击 */
   callPhase(state: GameState): void;
   escapePhase(state: GameState): void;
-  policePhase(state: GameState): void;
   /** 回合收尾：警报降温、视野、痕迹、天亮压力、环境事件 */
   syncWanted(state: GameState): void;
   refreshVision(state: GameState): void;
