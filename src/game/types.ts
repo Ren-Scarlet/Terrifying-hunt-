@@ -517,6 +517,8 @@ export interface GameState {
   cardsPlayed: string[];
   npcAlarmed: boolean;
   carryPersonId: string | null;
+  /** 当前搬运的尸体 ID；尸体独立于倒地幸存者搬运系统。 */
+  carriedCorpseId: string | null;
   /** 欣喜若狂标出的最近特殊处决地点。 */
   executionSiteHint: RoomId | null;
   /** 当前搬运已走过的房间数；前 3 格安全，继续搬运需要 D6 检定。 */
@@ -665,7 +667,7 @@ export interface GameState {
   /** 留下尸体的房间：幸存者进入后会看见 */
   corpseRooms: RoomId[];
   /** 每具已确认死亡的幸存者标记；地图与幸存者列表使用角色姓名和死亡图标。 */
-  corpseMarkers: Array<{ room: RoomId; personId: string; name: string }>;
+  corpseMarkers: Array<{ room: RoomId; personId: string; name: string; carried?: boolean; hidden?: boolean }>;
   /** 本回合已经触发过“第一次使用能力免费”的配件效果 */
   freePowerTurn: number;
   /** 闪现前的位置：带「回到原位」配件时可由护士再次按键返回 */
