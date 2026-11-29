@@ -34,7 +34,7 @@ jobs:
           path: mobile-source
 
       - name: Checkout formal integration preview source
-        if: github.ref == 'refs/heads/feature/formal-room-movement-vision-powers'
+        if: github.ref == 'refs/heads/feature/formal-room-movement-vision-powers' || github.event.pull_request.head.ref == 'feature/formal-room-movement-vision-powers'
         uses: actions/checkout@v4
         with:
           ref: feature/formal-room-movement-vision-powers
@@ -64,7 +64,7 @@ jobs:
           npm run build --prefix mobile-source
 
       - name: Install and validate formal integration preview
-        if: github.ref == 'refs/heads/feature/formal-room-movement-vision-powers'
+        if: github.ref == 'refs/heads/feature/formal-room-movement-vision-powers' || github.event.pull_request.head.ref == 'feature/formal-room-movement-vision-powers'
         run: |
           npm ci --prefix formal-source
           npm run check --prefix formal-source
@@ -93,7 +93,7 @@ jobs:
 
   deploy:
     if: >-
-      github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/formal-room-movement-vision-powers')
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/formal-room-movement-vision-powers')) || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/formal-room-movement-vision-powers')
     needs: build
     runs-on: ubuntu-latest
     permissions:
