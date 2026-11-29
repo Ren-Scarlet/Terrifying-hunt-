@@ -28,7 +28,7 @@ main{max-width:1440px;margin:auto;padding:14px;display:grid;grid-template-column
 .entity b{font-size:12px;background:#090d12e8;padding:2px 7px;border-radius:4px;text-shadow:0 1px 3px #000;white-space:nowrap}
 .player:after{content:"";position:absolute;top:-27px;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:12px solid #ed6b58;filter:drop-shadow(0 1px 3px #000)}
 .vignette{position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,#0007 100%)}
-.hint{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:9px}
+.hint{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:9px}.zoom-tools{display:inline-flex;align-items:center;gap:5px}.zoom-tools .btn{padding:2px 8px;font-size:11px}.zoom-readout{min-width:42px;text-align:center;color:#e7c98f;font-variant-numeric:tabular-nums}
 kbd{background:#202b37;border:1px solid #536171;border-bottom-width:2px;padding:2px 5px;border-radius:4px;color:white;font:11px ui-monospace,monospace}
 .sidebar{display:flex;flex-direction:column;gap:10px}.card{padding:13px}.card h2{font-size:12px;letter-spacing:.1em;color:#c7d1dc;margin:0 0 10px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:7px}.stat{padding:8px;background:#0a1017;border:1px solid #2b3948;border-radius:7px}.stat span{display:block;color:var(--muted);font-size:10px}.stat strong{font-size:21px;font-variant-numeric:tabular-nums}
@@ -62,7 +62,7 @@ kbd{background:#202b37;border:1px solid #536171;border-bottom-width:2px;padding:
   <div class="furniture" style="left:42%;top:58%;width:14%;height:20%"></div>
   <div id="doors"></div><div id="entities"></div>
  </div><div class="vignette"></div></div>
- <div class="hint"><span>移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 方向键</span><span>房间内移动不耗 AP · 穿门 -1 AP</span><span>镜头跟随屠夫，靠近边缘时平滑限位</span></div>
+ <div class="hint"><span>移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 方向键</span><span>房间内移动不耗 AP · 穿门 -1 AP</span><span>镜头跟随屠夫 · 滚轮缩放</span><span class="zoom-tools"><button class="btn" id="zoomOut" aria-label="缩小">−</button><span class="zoom-readout" id="zoomReadout">100%</span><button class="btn" id="zoomIn" aria-label="放大">＋</button><button class="btn" id="zoomReset">复位</button></span></div>
 </section>
 <aside class="sidebar">
  <section class="panel card"><h2>行动状态</h2><div class="stats"><div class="stat"><span>当前 AP</span><strong id="ap">4</strong></div><div class="stat"><span>本回合穿门</span><strong id="moves">0</strong></div><div class="stat"><span>本房间幸存者</span><strong id="npcCount">0</strong></div><div class="stat"><span>护士闪现</span><strong id="blinkStatus">待命</strong></div></div>
@@ -89,9 +89,9 @@ const rooms={
 };
 const order=Object.keys(rooms),viewport=document.getElementById("viewport"),world=document.getElementById("world"),doorsEl=document.getElementById("doors"),entitiesEl=document.getElementById("entities");
 const opposite={n:"s",s:"n",e:"w",w:"e"},$=id=>document.getElementById(id);
-let state,keys=new Set(),last=0,raf=0,logSeq=0,blockedDoorNotice="",mapOpen=false,blinkTargeting=false;
+let state,keys=new Set(),last=0,raf=0,logSeq=0,blockedDoorNotice="",mapOpen=false,blinkTargeting=false,zoom=1;
 const rand=(a,b)=>a+Math.random()*(b-a);
-function fresh(){blockedDoorNotice="";blinkTargeting=false;mapOpen=false;state={room:"hall",x:48,y:52,ap:4,doorMoves:0,turn:1,npcs:[
+function fresh(){blockedDoorNotice="";blinkTargeting=false;mapOpen=false;zoom=1;state={room:"hall",x:48,y:52,ap:4,doorMoves:0,turn:1,npcs:[
 {id:"n1",name:"幸存者·林",room:"kitchen",x:47,y:55,dx:.5,dy:-.3,alert:0},
 {id:"n2",name:"幸存者·周",room:"bedroom",x:55,y:45,dx:-.3,dy:.4,alert:0},
 {id:"n3",name:"幸存者·陈",room:"garden",x:48,y:55,dx:.2,dy:.4,alert:0}
@@ -116,7 +116,7 @@ const seen=new Set();for(const id of order){for(const d of Object.values(rooms[i
 const nodes=$("mapNodes");nodes.innerHTML="";
 for(const id of order){const b=document.createElement("button"),npcs=state.npcs.filter(n=>n.room===id);const canBlink=blinkTargeting&&blinkRange(id);b.className="map-node"+(id===state.room?" current":"")+(canBlink?" blinkable":"");b.style.left=rooms[id].pos[0]+"%";b.style.top=rooms[id].pos[1]+"%";b.innerHTML=rooms[id].name+"<small>"+(id===state.room?"屠夫所在":npcs.length?"幸存者 "+npcs.length: " ")+"</small>";b.disabled=blinkTargeting&&!canBlink;b.onclick=()=>{if(blinkTargeting){if(canBlink)blinkTo(id);}else{ $("mapToast").textContent=rooms[id].name+"：普通移动不能点击传送，需从门洞实际穿越。";}};nodes.append(b);}
 }
-function camera(){const r=viewport.getBoundingClientRect(),w=world.getBoundingClientRect(),worldW=r.width*1.6,worldH=r.height*1.6;const px=state.x/100*worldW,py=state.y/100*worldH;const tx=Math.max(r.width-worldW,Math.min(0,r.width/2-px)),ty=Math.max(r.height-worldH,Math.min(0,r.height/2-py));world.style.transform="translate3d("+tx+"px,"+ty+"px,0)";}
+function setZoom(next){zoom=Math.max(.75,Math.min(2.25,Math.round(next*100)/100));$("zoomReadout").textContent=Math.round(zoom*100)+"%";camera();}\nfunction camera(){const r=viewport.getBoundingClientRect(),worldW=r.width*1.6*zoom,worldH=r.height*1.6*zoom;world.style.width=(160*zoom)+"%";world.style.height=(160*zoom)+"%";const px=state.x/100*worldW,py=state.y/100*worldH;const tx=Math.max(r.width-worldW,Math.min(0,r.width/2-px)),ty=Math.max(r.height-worldH,Math.min(0,r.height/2-py));world.style.transform="translate3d("+tx+"px,"+ty+"px,0)";}
 function render(){
 $("roomName").textContent=rooms[state.room].name;$("roomDesc").textContent=rooms[state.room].desc;$("ap").textContent=state.ap;$("moves").textContent=state.doorMoves;$("npcCount").textContent=state.npcs.filter(n=>n.room===state.room).length;$("blinkStatus").textContent=blinkTargeting?"选点中":"待命";$("nurseBlink").textContent=blinkTargeting?"取消闪现瞄准":"护士闪现（1 AP）";
 doorsEl.innerHTML="";for(const [side,d] of Object.entries(rooms[state.room].doors)){const el=document.createElement("div");el.className="door "+side;el.style.setProperty("--pos",d.pos);const label=document.createElement("span");label.className="door-label";label.textContent="门 · "+rooms[d.to].name;el.append(label);doorsEl.append(el);}
@@ -130,7 +130,7 @@ let tx=nx,ty=ny;if(tx<3||tx>97)tx=state.x;if(ty<3||ty>97)ty=state.y;state.x=tx;s
 function npcTick(dt){for(const n of state.npcs){if(n.room===state.room&&Math.hypot(n.x-state.x,n.y-state.y)<17){n.alert=Math.min(100,n.alert+dt*18);const dx=n.x-state.x,dy=n.y-state.y,l=Math.hypot(dx,dy)||1;n.dx=dx/l;n.dy=dy/l;}else if(Math.random()<dt*.35){n.dx=rand(-1,1);n.dy=rand(-1,1);}const l=Math.hypot(n.dx,n.dy)||1;n.x+=n.dx/l*9*dt;n.y+=n.dy/l*9*dt;if(n.x<12||n.x>88)n.dx*=-1;if(n.y<12||n.y>88)n.dy*=-1;n.x=Math.max(10,Math.min(90,n.x));n.y=Math.max(10,Math.min(90,n.y));}}
 function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;move(dt);npcTick(dt);raf=requestAnimationFrame(frame);}
 document.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(k==="m"){e.preventDefault();mapOpen?closeMap():openMap();return;}if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"].includes(k)){e.preventDefault();if(!mapOpen)keys.add(k);}});document.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));window.addEventListener("blur",()=>keys.clear());
-$("mapToggle").onclick=()=>mapOpen?closeMap():openMap();$("mapClose").onclick=closeMap;$("nurseBlink").onclick=startBlink;
+$("mapToggle").onclick=()=>mapOpen?closeMap():openMap();$("mapClose").onclick=closeMap;$("nurseBlink").onclick=startBlink;\nviewport.addEventListener("wheel",e=>{e.preventDefault();setZoom(zoom*(e.deltaY<0?1.12:1/1.12));},{passive:false});\n$("zoomIn").onclick=()=>setZoom(zoom*1.15);$("zoomOut").onclick=()=>setZoom(zoom/1.15);$("zoomReset").onclick=()=>setZoom(1);
 $("endTurn").onclick=()=>{state.turn++;state.ap=Math.min(6,state.ap+3);state.doorMoves=0;state.npcs.forEach(n=>n.alert=Math.max(0,n.alert-12));log("第 "+state.turn+" 回合开始：恢复 3 AP。");render();};
 $("reset").onclick=()=>{cancelAnimationFrame(raf);logSeq=0;keys.clear();fresh();last=0;raf=requestAnimationFrame(frame);};
 fresh();raf=requestAnimationFrame(frame);window.addEventListener("resize",()=>{if(state)camera();});
