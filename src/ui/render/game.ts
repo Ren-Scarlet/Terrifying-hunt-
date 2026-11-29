@@ -661,9 +661,11 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
 
   const currentRect = ROOM_MAP[state.playerRoom].rect;
   const localPosition = state.playerLocalPosition ?? { x: 50, y: 50 };
-  const markerStyle = `left:${currentRect.left + currentRect.width * localPosition.x / 100}%;top:${currentRect.top + currentRect.height * localPosition.y / 100}%`;
+  const facingAngle = Math.atan2(state.playerFacing.y, state.playerFacing.x) * 180 / Math.PI + 90;
+  const markerStyle = `left:${currentRect.left + currentRect.width * localPosition.x / 100}%;top:${currentRect.top + currentRect.height * localPosition.y / 100}%;--vision-angle:${facingAngle.toFixed(1)}deg`;
   const playerMarker = `
     <div class="player-marker" style="${markerStyle}" title="你在这里：${escape(killer.owner)}">
+      <i class="player-vision-cone" aria-hidden="true"></i>
       ${killerFaceHtml(killer, 'marker')}
       <span>你</span>
     </div>
