@@ -33,7 +33,7 @@ export function killPerson(host: NpcHost, state: GameState, person: Person): voi
   }
   if (!state.corpseRooms.includes(person.room)) state.corpseRooms.push(person.room);
   if (person.role !== 'police') {
-    // 尸体场景使用独立的俯卧剪影，不依赖角色是否拥有头像素材。
+    // 保留死者身份与房间；地图和幸存者列表统一显示姓名 + 已上传的死亡图标。
     state.corpseMarkers.push({ room: person.room, personId: person.id, name: person.name });
   }
   if (state.bitterMurmurReady && person.role !== 'police') {
