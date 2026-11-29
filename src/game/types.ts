@@ -447,7 +447,6 @@ export interface GameState {
   /** 由带入配件汇总出的统一修正表；引擎只读这一份。 */
   modifiers: AccessoryMods;
   killerRuntime: KillerRuntime;
-  arrestThreshold: number;
   turn: number;
   /**
    * 行动点（AP）：走路、砍人、打牌、搜索全都从这一个池子里扣。
