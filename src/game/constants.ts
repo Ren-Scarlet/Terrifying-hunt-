@@ -1,7 +1,7 @@
 import type { RoomId } from './types';
 
 /** NPC 能逃出建筑的出口区域 */
-export const ESCAPE_ROOMS: RoomId[] = ['garage'];
+export const ESCAPE_ROOMS: RoomId[] = ['exit'];
 
 /** 幸存者生命：4 点健康，降至 2 点时受伤，降至 0 点时击倒。 */
 export const SURVIVOR_MAX_HP = 4;

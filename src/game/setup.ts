@@ -28,7 +28,7 @@ function log(state: GameState, message: string): void {
 
 
 /**
- * 电话位置每局随机：从非逃生、非后院的房间里抽 2 间。
+ * 电话位置每局随机：从非出口区域的房间里抽 2 间。
  * 用固定种子之外的随机源，保证每局位置不同；太小的房间不放电话。
  */
 
@@ -266,7 +266,7 @@ export function createGame(
     powerCircuits: [
       { id: 'main-floor', name: '主楼照明', breakerRoom: 'basement', affectedRooms: ['basement', 'hall', 'kitchen', 'dining', 'study'], broken: false, enabled: true },
       { id: 'upper-floor', name: '二层照明', breakerRoom: 'workshop', affectedRooms: ['workshop', 'bedroom', 'nursery', 'guestroom', 'attic'], broken: false, enabled: true },
-      { id: 'east-wing', name: '东翼照明', breakerRoom: 'conservatory', affectedRooms: ['conservatory', 'garden', 'balcony', 'foyer'], broken: false, enabled: true },
+      { id: 'east-wing', name: '东翼照明', breakerRoom: 'conservatory', affectedRooms: ['conservatory', 'garage', 'balcony', 'foyer'], broken: false, enabled: true },
       { id: 'service-wing', name: '服务区照明', breakerRoom: 'laundry', affectedRooms: ['laundry', 'corridor', 'storage', 'wine', 'chapel', 'stairwell', 'bathroom', 'library'], broken: false, enabled: true },
     ],
   };

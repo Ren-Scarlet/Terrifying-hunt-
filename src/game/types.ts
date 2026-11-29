@@ -9,6 +9,7 @@ export type RoomId =
   | 'bedroom'
   | 'basement'
   | 'garage'
+  | 'exit'
   | 'garden'
   | 'attic'
   | 'storage'

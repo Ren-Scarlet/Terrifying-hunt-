@@ -25,8 +25,8 @@ const CORE_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
   { id: 'kitchen', name: '厨房', desc: '刀架整齐，水槽里还有未洗的杯子——反抗的人会来这里。' },
   { id: 'basement', name: '地下室', desc: '水泥墙上的水渍像一张模糊的脸，角落里堆着废弃的旧家具。' },
   { id: 'laundry', name: '洗衣房', desc: '洗衣机还在转，地上全是水；烘干机后面能藏人。' },
-  { id: 'garage', name: '出口区域', desc: '通往建筑外部的安全出口，门锁与外部警报装置仍在工作。' },
-  { id: 'garden', name: '公共活动室', desc: '供人短暂停留的公共空间，家具与设备留下日常使用痕迹。' },
+  { id: 'garage', name: '车辆库房', desc: '车辆、维修工具与备用设备停放在此，空间结构随场地主题变化。' },
+  { id: 'exit', name: '建筑出口', desc: '通往建筑外部的安全出口，门锁与外部警报装置仍在工作。' },
   { id: 'foyer', name: '门厅', desc: '外套还挂在衣架上，门口的鞋印一路往里。' },
   { id: 'library', name: '图书室', desc: '高到天花板的书架，梯子靠在最里侧，翻书声听得很清楚。' },
   { id: 'wine', name: '酒窖', desc: '一排排落灰的瓶子，角落里有一扇没上锁的小门。' },
@@ -39,6 +39,7 @@ const CORE_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
 
 /** 额外房间只在部分对局出现；核心 23 间始终保留，最多随机加入 10 间。 */
 const OPTIONAL_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
+  { id: 'exit', name: '旧场地兼容房间', desc: '仅为旧存档兼容保留，不会加入新地图。' },
   { id: 'pantry', name: '食品储藏间', desc: '罐头和干粮堆到天花板，木架深处传来细碎的碰撞声。' },
   { id: 'servants_quarters', name: '仆人房', desc: '狭窄的单人床与旧制服还留在原处，门锁已经锈住。' },
   { id: 'guest_bath', name: '客用浴室', desc: '洗手台下方积着水，镜柜里塞满过期药品。' },
@@ -69,7 +70,7 @@ export const ROOM_MAP: Record<RoomId, Room> = ALL_ROOMS.reduce(
 );
 
 export const ENTRY_ROOM: RoomId = 'hall';
-export const EXIT_ROOM: RoomId = 'garage';
+export const EXIT_ROOM: RoomId = 'exit';
 
 /** 图腾：在此结束回合，下回合额外获得 1 点行动点 */
 export const TOTEM_ROOMS: RoomId[] = ['attic', 'basement'];
@@ -261,11 +262,11 @@ export type LayoutStyle = 'tall' | 'wide' | 'branching' | 'compact';
 export type LayoutGround = 'midwich' | 'ormond' | 'badham' | 'asylum' | 'lampkin';
 
 const ROOM_ORDER_BY_GROUND: Record<LayoutGround, RoomId[]> = {
-  midwich: ['attic','chapel','library','study','nursery','bedroom','guestroom','bathroom','foyer','hall','corridor','conservatory','dining','kitchen','workshop','storage','laundry','basement','wine','balcony','garden','garage','stairwell'],
-  ormond: ['attic','guestroom','bedroom','nursery','bathroom','balcony','conservatory','library','chapel','foyer','hall','dining','kitchen','corridor','workshop','storage','laundry','basement','wine','garden','stairwell','garage','study'],
-  badham: ['attic','nursery','guestroom','bedroom','bathroom','library','foyer','hall','corridor','dining','kitchen','conservatory','garden','workshop','storage','laundry','stairwell','basement','wine','study','chapel','balcony','garage'],
-  asylum: ['attic','nursery','bedroom','guestroom','bathroom','study','library','foyer','hall','corridor','chapel','dining','kitchen','conservatory','garden','storage','laundry','workshop','stairwell','basement','wine','balcony','garage'],
-  lampkin: ['attic','nursery','bedroom','guestroom','bathroom','balcony','foyer','hall','corridor','study','library','dining','kitchen','conservatory','garden','workshop','storage','laundry','stairwell','basement','wine','chapel','garage'],
+  midwich: ['attic','chapel','library','study','nursery','bedroom','guestroom','bathroom','foyer','hall','corridor','conservatory','dining','kitchen','workshop','storage','laundry','basement','wine','balcony','exit','garage','stairwell'],
+  ormond: ['attic','guestroom','bedroom','nursery','bathroom','balcony','conservatory','library','chapel','foyer','hall','dining','kitchen','corridor','workshop','storage','laundry','basement','wine','exit','stairwell','garage','study'],
+  badham: ['attic','nursery','guestroom','bedroom','bathroom','library','foyer','hall','corridor','dining','kitchen','conservatory','exit','workshop','storage','laundry','stairwell','basement','wine','study','chapel','balcony','garage'],
+  asylum: ['attic','nursery','bedroom','guestroom','bathroom','study','library','foyer','hall','corridor','chapel','dining','kitchen','conservatory','exit','storage','laundry','workshop','stairwell','basement','wine','balcony','garage'],
+  lampkin: ['attic','nursery','bedroom','guestroom','bathroom','balcony','foyer','hall','corridor','study','library','dining','kitchen','conservatory','exit','workshop','storage','laundry','stairwell','basement','wine','chapel','garage'],
 };
 
 const ROOM_LINKS_BY_GROUND: Record<LayoutGround, Array<[RoomId, RoomId]>> = {
