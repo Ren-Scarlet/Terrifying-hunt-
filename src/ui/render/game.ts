@@ -113,7 +113,7 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
   if (state.corpseRooms.includes(roomId)) {
     const bodies = state.corpseMarkers.filter((body) => body.room === roomId && !body.hidden && !body.carried);
     if (bodies.length) {
-      const corpseItems = bodies.map((body) => `<span class='corpse-person-marker' title='${escape(body.name)}：已死亡'><b>${escape(body.name)}</b><img class='corpse-death-icon' src='${uiIcon('death')}' alt='死亡' aria-label='死亡' onerror='this.style.display="none"'></span>`).join('');
+      const corpseItems = bodies.map((body) => `<span class='corpse-person-marker' title='${escape(body.name)}：已死亡'><img class='corpse-death-icon' src='${uiIcon('death')}' alt='死亡' aria-label='死亡' onerror='this.style.display="none"'><b>${escape(body.name)}</b></span>`).join('');
       parts.push(`<span class='room-feature corpse' title='这里留下了尸体：幸存者进入后会看见，并增加警戒与恐惧。'>${corpseItems}</span>`);
     }
   }
@@ -552,9 +552,14 @@ function roomActionsHtml(state: GameState, roomId: RoomId): string {
 function personSlot(roomId: RoomId, personId: string, index: number): { x: number; y: number } {
   let hash = 0;
   for (const ch of roomId + personId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  const x = 42 + (hash % 18) + (index % 3) * 3;
-  const y = 52 + ((hash >> 9) % 13) + Math.floor(index / 3) * 4;
-  return { x: Math.min(61, x), y: Math.min(66, y) };
+  // 以网格而非微小随机偏移分配位置；同屋人数增加时向下一行扩展。
+  const column = index % 3;
+  const row = Math.floor(index / 3);
+  const jitterX = (hash % 5) - 2;
+  const jitterY = ((hash >> 5) % 5) - 2;
+  const x = 24 + column * 26 + jitterX;
+  const y = 48 + row * 19 + jitterY;
+  return { x: Math.max(18, Math.min(78, x)), y: Math.max(42, Math.min(82, y)) };
 }
 
 /**
@@ -746,11 +751,10 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
       const intentLabel = `${ALERT_LABEL[band]} · ${p.activity}`;
       const where = vis ? roomName(p.room) : `最后在${roomName(p.lastSeenRoom)}`;
       return `<button class='roster-person ${p.room === state.playerRoom ? 'here' : ''} ${p.marked ? 'marked' : ''} ${p.bloodSacrifice ? 'blood-sacrifice' : ''} ${p.escapeProgress > 0 ? 'escaping' : ''} ${vis ? '' : 'unknown'} ${health === 'downed' ? 'downed' : ''}' data-action='person' data-person-id='${p.id}' title='${escape(p.name)}：${escape(ALERT_LABEL[band])}，${escape(HEALTH_LABEL[health])}${vis ? '' : '，位置待确认'}'>
-        ${img ? `<img src='${img}' alt='' onerror='this.style.display="none"'>` : ''}
+        ${img ? `<span class='roster-avatar-wrap ${p.bloodSacrifice ? 'blood-sacrifice-avatar' : ''}'><img src='${img}' alt='' onerror='this.style.display="none'">${p.bloodSacrifice ? `<img class='blood-sacrifice-icon' src='${uiIcon('obsession')}' alt='血祭品' title='血祭品' onerror='this.style.display="none'">` : ''}</span>` : ''}
         <span><b>${escape(p.name)} ${alertLabel}</b>
           <small class='fear-line'>${escape(FEAR_LABEL[fearBand(p.fear)])}</small>
           ${p.marked ? '<small class="contract-target-tag">★ 契约指定目标</small>' : ''}
-          ${p.bloodSacrifice ? '<small class="blood-sacrifice-tag"><i aria-hidden="true"></i>血祭品</small>' : ''}
           <small>${where} · ${HEALTH_LABEL[health]} · ${escape(intentLabel)}</small>
           ${health === 'downed' ? `<small class='roster-bleed'>倒地 · 可立即处决 · ${Math.max(0, BLEEDOUT_TURNS - p.downedTurns)} 回合后流血死亡 · 同伴仍可能救起</small>` : ''}
           ${p.watchValue > 0 || p.watched ? `<small class='roster-watch'>夜幕 ${p.watched ? '已锁定 · 下一刀击倒' : `监视 ${p.watchValue}/100`}</small>` : ''}</span>
