@@ -159,7 +159,7 @@ export const HUNTING_GROUNDS: HuntingGround[] = [
     name: '兰普金街',
     file: '320px-IconMap_Sub_Street.webp',
     layoutStyle: 'wide',
-    description: '万圣节夜晚的住宅街区，独栋住宅、车库与庭院组成猎场。',
+    description: '万圣节夜晚的住宅街区，独栋住宅、车辆库房与街道出口组成猎场。',
     ruleName: '邻里警觉',
     ruleDescription: '尸体与异常动静会传播得更远，最多两间房外的邻居也可能察觉。',
     rooms: {

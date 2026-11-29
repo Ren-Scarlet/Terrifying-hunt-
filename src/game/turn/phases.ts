@@ -71,7 +71,7 @@ export function escapePhase(host: NpcHost, state: GameState): void {
       p.alert = clamp(p.alert + 12, 0, 100);
     });
 
-    // 每逃一个人都在结算里扣 15 分；直到最后一个幸存者也翻出篱笆，契约才作废。
+    // 每逃一个人都在结算里扣 15 分；直到最后一个幸存者也通过建筑出口，契约才作废。
     // 不再用「逃够 N 个就立刻输」的硬阈值——那会让幸存者的个人目标失去博弈空间。
     const remainingHumans = state.people.filter((p) => p.role !== 'police').length;
     if (remainingHumans === 0 && state.escaped > 0) {
