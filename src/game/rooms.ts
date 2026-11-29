@@ -37,7 +37,7 @@ const CORE_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
   { id: 'balcony', name: '阳台', desc: '栏杆外能看见整条街，也更早看见警灯。' },
 ];
 
-/** 额外房间只在部分对局出现；核心 23 间始终保留，最多随机加入 10 间。 */
+/** 以下额外房间仅为旧存档与旧卡牌配置兼容保留，不会加入当前主题地图。 */
 const OPTIONAL_BLUEPRINTS: Array<Pick<Room, 'id' | 'name' | 'desc'>> = [
   { id: 'garden', name: '旧场地兼容房间', desc: '仅为旧存档兼容保留，不会加入新地图。' },
   { id: 'pantry', name: '食品储藏间', desc: '罐头和干粮堆到天花板，木架深处传来细碎的碰撞声。' },
