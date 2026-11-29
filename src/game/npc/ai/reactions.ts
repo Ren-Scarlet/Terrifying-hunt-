@@ -11,8 +11,10 @@ import { roomDistance } from '../../navigation';
 import { random, randomOf } from '../../random';
 import { ROOM_MAP } from '../../rooms';
 import { SURVIVOR_MAP } from '../../survivors';
+import type { NpcThreat } from '../../survivors';
 import type { GameState, Person, RoomId } from '../../types';
 import { isLocked, isObstacle, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
+import { survivorCanSeePlayer } from '../../world/perception';
 import type { NpcHost } from './host';
 import { applyAlertEvent } from './model';
 import { ambushActive, effectiveFearRadius, playerIsHidden, wantsToLeave } from './predicates';
@@ -31,16 +33,16 @@ export function sameRoomKillerReact(host: NpcHost, state: GameState, armed: bool
   if (!armed || playerIsHidden(state)) return;
   for (const person of npcs(state)) {
     if (state.result) break;
-    if (person.hp <= 0 || person.role === 'police' || person.room !== state.playerRoom) continue;
-    const effects = person.statusEffects ?? {};
-    // 杀手自身是否不可侦测已在函数入口统一判断；这里仅处理幸存者自身的感知障碍。
-    const survivorBlind = (effects.blind ?? 0) > 0 || (effects.oblivious ?? 0) > 0 || !isRoomLit(state, person.room);
-    if (!survivorBlind) {
+    if (person.hp <= 0 || person.hidden || person.role === 'police' || person.room !== state.playerRoom) continue;
+    const seesKiller = survivorCanSeePlayer(state, person);
+    const darkRoom = !isRoomLit(state, person.room);
+    if (seesKiller && !darkRoom) {
       person.alert = clamp(Math.max(person.alert, 70), 0, 100);
       if ((person.startleTurns ?? 0) > 0) { person.activity = '被门口的动静惊到，愣在原地'; continue; }
-      person.activity = '被你堵在屋里，正拼命往外跑';
+      person.activity = '看见屠夫，正拼命往外跑';
     } else {
-      person.alert = clamp(person.alert + 6, 0, 100);
+      // 没有看清屠夫时只会被脚步声惊动，不会凭空进入逃亡状态。
+      person.alert = clamp(person.alert + (darkRoom ? 2 : 6), 0, 100);
     }
   }
 }
@@ -170,7 +172,8 @@ export function npcWitnessEvent(host: NpcHost,
 export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntry = false): void {
   // 杀手既然已经进入电子门锁封闭的房间，门锁就不能继续把里面的幸存者钉死。
   // 他们会趁杀手进门造成的混乱解锁并夺门逃跑；护士等穿墙能力因此不会让 NPC 原地等死。
-  if (isLocked(state, state.playerRoom)) {
+  const enteredLockedRoom = isLocked(state, state.playerRoom);
+  if (enteredLockedRoom) {
     state.roomLocks[state.playerRoom] = 0;
     host.log(state, `你闯入了封锁区域，屋内幸存者立刻解除门锁，试图夺门逃跑！`);
   }
@@ -188,7 +191,8 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
   }
 
   here.forEach((person) => {
-    const threat = SURVIVOR_MAP[person.id]?.threat;
+    if (person.hidden) return;
+    const threat: NpcThreat | undefined = SURVIVOR_MAP[person.id]?.threat;
 
     // 刚被追上来的人：他已经在你面前了，这一下跑不掉
     if (person.id === host.getChasedId()) {
@@ -200,34 +204,36 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
 
     // 伏击：屋里的人根本没发现你进来——不加警觉、不喊人，
     // 回合结束时也不会夺门而逃。这是「偷袭」这张牌买来的一个回合。
-    if (ambush && threat !== 'spiritual') {
+    if (ambush) {
       person.activity = '背对着门，没有察觉';
       return;
     }
-    if (ambush) {
-      // 灵异感知者是你唯一骗不过的人：她能直接感觉到你在屋里
-      host.log(state, `${person.name} 忽然抬头，看向你藏身的方向——她感觉到了。`);
-      person.alert = 100;
+    const darkRoom = !isRoomLit(state, state.playerRoom);
+    // 护士闪入封锁房间时，门锁解除本身就是强烈逃生信号；高度警戒者不必先看清屠夫。
+    const forcedEscape = enteredLockedRoom && person.alert >= 75;
+    const seesKiller = forcedEscape || (!hidden && survivorCanSeePlayer(state, person));
+    if (!seesKiller) {
+      const noiseGain = darkRoom ? 2 : 6;
+      person.alert = clamp(person.alert + noiseGain, 0, 100);
+      person.activity = darkRoom ? '黑暗中听见脚步声，仍看不清来者' : '听见门口动静，转头寻找声音来源';
+      if (noiseGain > 0) host.log(state, `${person.name} 听见你进入房间的声音，但没有看清你（警觉 +${noiseGain}）。`);
+      return;
     }
 
     // 推门会制造动静，但不代表每个人都会立刻认出杀手。
     // 只有警觉达到「警戒」(75+) 才会夺路而逃；低于阈值先观察、怀疑或继续原本的事。
     const wasAlert = person.alert;
     if (wasAlert < 40) person.startleTurns = 1;
-    const darkRoom = !isRoomLit(state, state.playerRoom);
     // 进门前已经恐慌的人会在这次照面中确认危险；低于恐慌者不因进门噪声直接升级认知。 
 
 
     let gain = 30;
-    if (threat === 'spiritual') gain = 65;
-    else if (threat === 'alarm') gain = 55;
+    if (threat === 'alarm') gain = 55;
     else if (threat === 'lead') gain = 42;
     else if (threat === 'brave') gain = 38;
-    if (threat !== 'spiritual') {
-      if (hidden) gain = Math.round(gain * 0.4);
-      // 黑暗会显著削弱幸存者对入侵者的辨认能力。
-      if (darkRoom) gain = Math.round(gain * 0.1);
-    }
+    if (hidden) gain = Math.round(gain * 0.4);
+    // 黑暗会显著削弱幸存者对入侵者的辨认能力。
+    if (darkRoom) gain = Math.round(gain * 0.1);
     person.alert = clamp(person.alert + gain, 0, 100);
     // 迈尔斯的尾随：盯着看得越久，越不容易被屋里的人察觉
     if (state.killer === '迈克尔·迈尔斯' && state.stalkMeter >= 60) {

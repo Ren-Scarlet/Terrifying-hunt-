@@ -10,16 +10,20 @@ import { effectsOf, effectTotal, hasEffect } from '../accessoryEffects';
 import { applyFearEvent } from '../npc/ai/model';
 import { blinkRangeOf, blinkWithinRange, hatchetDamageOf, hatchetMax, modifierValue, possessCost } from '../modifiers';
 import { roomName } from '../missions';
-import { ROOMS, ROOM_MAP } from '../rooms';
+import { ROOMS, ROOM_MAP, doorMarkerPosition } from '../rooms';
 import { myersStalkGain } from '../npc/awareness';
 import { playerIsHidden } from '../npc/ai/predicates';
 import type { GameState, Person, RoomId } from '../types';
 import { cabinetRoomsFor, npcPeople as npcs } from '../world/roomState';
+import { localPointForPerson, playerCanSeePerson } from '../world/perception';
+import { isLocalSegmentBlocked } from '../world/roomGeometry';
 import type { NpcHost } from '../npc/ai/host';
 
 function visibleMyersStalkTargets(host: NpcHost, state: GameState) {
   // 只排除无法观察的目标；正在逃跑但仍在视野里的幸存者也可以被观察。
-  return npcs(state).filter((person) => person.hp > 0 && !person.hidden && person.role !== 'police' && host.isRoomVisible(state, person.room));
+  return npcs(state).filter((person) => person.hp > 0 && !person.hidden && person.role !== 'police'
+    && (person.room === state.playerRoom || ROOM_MAP[state.playerRoom].neighbors.includes(person.room))
+    && host.isPersonVisible(state, person));
 }
 
 function trapPlacementBlockReason(host: NpcHost, state: GameState): string | null {
@@ -42,6 +46,7 @@ export function sadakoTeleport(host: NpcHost, state: GameState, room: RoomId): b
     return false;
   }
   state.playerRoom = room;
+  state.playerLocalPosition = { x: 50, y: 50 };
   state.tvClosed.push(room);
   state.tvClosedAt[room] = state.turn + 2;
   const targets = state.people.filter((person) => person.room === room && person.role !== 'police' && person.hp > 0);
@@ -81,6 +86,7 @@ export function blinkPlayer(host: NpcHost, state: GameState, room: RoomId): bool
   state.watchedRoom = state.playerRoom;
   state.energy -= 1;
   state.playerRoom = room;
+  state.playerLocalPosition = { x: 50, y: 50 };
   host.markExplored(state, room);
   // 闪现同样属于进入房间：屋内幸存者会察觉护士，并在门锁被闯入后尝试逃跑。
   host.npcOnPlayerEnter(state);
@@ -112,18 +118,95 @@ export function throwHuntressHatchet(host: NpcHost, state: GameState, targetId: 
   if (state.hatchets <= 0) { host.log(state, '飞斧已经耗尽：前往柜子补充后再投掷。'); return false; }
   if (state.energy < 1) { host.log(state, '行动点不足：投掷飞斧需要 1 点行动点。'); return false; }
   if (state.attackBlockedTurn === state.turn) { host.log(state, '本回合攻击动作已被打断，暂时无法投掷飞斧。'); return false; }
-  const target = state.people.find((person) => person.id === targetId);
-  if (!target || !huntressTargetable(host, state, target)) {
-    host.log(state, '飞斧未投出：只能选择可见、未倒地、未藏匿，且位于当前房间或正前方直线房间的幸存者。');
+  const aimedTarget = state.people.find((person) => person.id === targetId);
+  if (!aimedTarget || !huntressTargetable(host, state, aimedTarget)) {
+    host.log(state, '飞斧未投出：只能瞄准视野内、未倒地且未藏匿的幸存者。');
     return false;
   }
+
+  // 以玩家当前房间内坐标为起点，向点击目标拉出一条直线；
+  // 轨迹上的第一名幸存者吃到飞斧，而不是无视路径直接命中被点选者。
+  const playerRoomRect = ROOM_MAP[state.playerRoom].rect;
+  const playerLocal = state.playerLocalPosition ?? { x: 50, y: 50 };
+  const origin = {
+    x: playerRoomRect.left + playerRoomRect.width * playerLocal.x / 100,
+    y: playerRoomRect.top + playerRoomRect.height * playerLocal.y / 100,
+  };
+  const globalPoint = (person: Person) => {
+    const rect = ROOM_MAP[person.room].rect;
+    const local = localPointForPerson(state, person);
+    return {
+      x: rect.left + rect.width * local.x / 100,
+      y: rect.top + rect.height * local.y / 100,
+    };
+  };
+  const aimPoint = globalPoint(aimedTarget);
+  const dx = aimPoint.x - origin.x;
+  const dy = aimPoint.y - origin.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const length = Math.sqrt(lengthSquared) || 1;
+  state.playerFacing = { x: dx / length, y: dy / length };
+  const targetLocal = localPointForPerson(state, aimedTarget);
+  let blockedByWall = false;
+  let blockedByFurniture = false;
+  if (aimedTarget.room === state.playerRoom) {
+    blockedByFurniture = isLocalSegmentBlocked(state.playerRoom, playerLocal, targetLocal);
+  } else {
+    const door = doorMarkerPosition(state.playerRoom, aimedTarget.room);
+    if (!door) {
+      blockedByWall = true;
+    } else {
+      const doorPoint = { x: door.left, y: door.top };
+      const doorDx = doorPoint.x - origin.x;
+      const doorDy = doorPoint.y - origin.y;
+      const along = (doorDx * dx + doorDy * dy) / Math.max(0.000001, lengthSquared);
+      const across = Math.abs(doorDx * dy - doorDy * dx) / length;
+      if (along < 0 || along > 1 || across > 3.2) {
+        blockedByWall = true;
+      } else {
+        const currentDoorLocal = {
+          x: (doorPoint.x - playerRoomRect.left) / playerRoomRect.width * 100,
+          y: (doorPoint.y - playerRoomRect.top) / playerRoomRect.height * 100,
+        };
+        const targetRect = ROOM_MAP[aimedTarget.room].rect;
+        const targetDoorLocal = {
+          x: (doorPoint.x - targetRect.left) / targetRect.width * 100,
+          y: (doorPoint.y - targetRect.top) / targetRect.height * 100,
+        };
+        blockedByFurniture = isLocalSegmentBlocked(state.playerRoom, playerLocal, currentDoorLocal)
+          || isLocalSegmentBlocked(aimedTarget.room, targetDoorLocal, targetLocal);
+      }
+    }
+  }
+  const hit = (blockedByWall || blockedByFurniture) ? null : state.people
+    .filter((person) => person.role !== 'police' && person.hp > 0 && !person.hidden && huntressTargetable(host, state, person))
+    .map((person) => {
+      const point = globalPoint(person);
+      const px = point.x - origin.x;
+      const py = point.y - origin.y;
+      const along = (px * dx + py * dy) / Math.max(0.000001, lengthSquared);
+      const across = Math.abs(px * dy - py * dx) / length;
+      return { person, along, across };
+    })
+    .filter((item) => item.along >= 0 && item.along <= 1 && item.across <= 1.6)
+    .sort((a, b) => a.along - b.along)[0]?.person ?? aimedTarget;
+
   state.energy -= 1;
   state.hatchets -= 1;
-  state.huntCounters.hatchetHits += 1;
+  if (hit) state.huntCounters.hatchetHits += 1;
   state.huntressAiming = false;
-  host.log(state, `女猎手掷出狩猎飞斧，命中${target.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
-  // 飞斧不影响恐惧值，也不因恐惧满值放大伤害；命中后仍会触发逃跑反应。
-  host.damagePerson(state, target, hatchetDamageOf(state), { affectFear: false, forceFlee: true });
+  if (blockedByWall) {
+    host.log(state, `飞斧撞上门框或墙体，无法穿墙命中${aimedTarget.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
+  } else if (blockedByFurniture) {
+    host.log(state, `飞斧撞上沿途家具，未能命中目标（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
+  } else if (hit) {
+    host.log(state, hit.id === aimedTarget.id
+      ? `女猎手沿直线掷出狩猎飞斧，命中${hit.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`
+      : `飞斧沿直线飞行，先击中了挡在前方的${hit.name}，而非瞄准的${aimedTarget.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
+    host.damagePerson(state, hit, hatchetDamageOf(state), { affectFear: false, forceFlee: true });
+  } else {
+    host.log(state, `飞斧沿直线飞过，没有命中幸存者（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
+  }
   state.attackReady = true;
   host.afterPlayerAction(state);
   host.checkImmediateWin(state);
@@ -264,6 +347,7 @@ export function usePower(host: NpcHost, state: GameState, powerId: string): bool
       const back = state.blinkReturnRoom;
       state.blinkReturnRoom = null;
       state.playerRoom = back;
+      state.playerLocalPosition = { x: 50, y: 50 };
       state.nurseFollowUp = false;
       state.nurseFatiguePending = false;
       host.log(state, `你沿着残留的寒意回到${roomName(back)}，闪现的落点被抹掉了。`);
@@ -333,7 +417,7 @@ export function usePower(host: NpcHost, state: GameState, powerId: string): bool
       // 无法侦测状态下仍可积累尾随值，但不会因此增加警戒或生成察觉对白。
       if (!playerIsHidden(state)) {
         person.alert = Math.min(100, person.alert + 15);
-        person.activity = '感觉有人在远处持续盯着自己';
+        person.activity = person.alert >= 75 ? '察觉到持续尾随，准备逃离观察' : '感觉有人在远处持续盯着自己';
         person.dialogue = randomOf(['我总觉得有人在看着我……', '那边是不是有个人影？', '不能一直待在这里，我得换个地方。']);
       } else {
         person.activity = '仍未察觉杀手的存在';

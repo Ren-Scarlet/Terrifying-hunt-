@@ -1,4 +1,5 @@
 import { CARD_MAP } from '../../game/cards';
+import { localPointForPerson, personLocalPoint } from '../../game/world/perception';
 import { ALERT_LABEL, FEAR_LABEL, alertBand, fearBand } from '../../game/npc/ai/model';
 import { characterImage, POWER_RARITY_BG, uiIcon } from '../../game/assetMap';
 import {
@@ -517,12 +518,9 @@ function roomActionsHtml(state: GameState, roomId: RoomId): string {
 
 
 /** 房间内的人物站位：按房间与人物 id 稳定散开，避开顶部特性区和底部动作区。 */
-function personSlot(roomId: RoomId, personId: string, index: number): { x: number; y: number } {
-  let hash = 0;
-  for (const ch of roomId + personId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  const x = 42 + (hash % 18) + (index % 3) * 3;
-  const y = 52 + ((hash >> 9) % 13) + Math.floor(index / 3) * 4;
-  return { x: Math.min(61, x), y: Math.min(66, y) };
+function personSlot(state: GameState, roomId: RoomId, personId: string, index: number): { x: number; y: number } {
+  const person = state.people.find((item) => item.id === personId);
+  return person ? localPointForPerson(state, person) : personLocalPoint(roomId, personId, index);
 }
 
 /**
@@ -537,9 +535,9 @@ function chipHalf(roomId: RoomId): number {
 }
 
 /** 生成 left/top 的 clamp 内联样式，保证头像中心不会贴到房间边缘。 */
-function personSlotStyle(roomId: RoomId, personId: string, index: number): string {
+function personSlotStyle(state: GameState, roomId: RoomId, personId: string, index: number): string {
   const half = chipHalf(roomId);
-  const slot = personSlot(roomId, personId, index);
+  const slot = personSlot(state, roomId, personId, index);
   const axis = (value: number) => `clamp(${half}px, ${value.toFixed(1)}%, calc(100% - ${half}px))`;
   return `left:${axis(slot.x)};top:${axis(slot.y)}`;
 }
@@ -639,7 +637,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
                <div class="room-features">${roomFeatures(state, room.id)}</div>`}
         <div class="room-people ${adjacent && people.length ? 'adjacent-survivors' : ''}">
           ${lockedHidden ? '' : people.map((p) => p.hp <= 0 && p.room === state.playerRoom && !state.carryPersonId
-            ? `<div class="map-person-wrap" style="${personSlotStyle(room.id, p.id, people.indexOf(p))}">${personChip(p, false, false, undefined, !isRoomLit(state, p.room))}
+            ? `<div class="map-person-wrap" style="${personSlotStyle(state, room.id, p.id, people.indexOf(p))}">${personChip(p, false, false, undefined, !isRoomLit(state, p.room))}
                 <div class="person-world-actions">
                   ${bloodPointTotal(state) >= QTE_EXECUTION_THRESHOLD ? `<button class="btn qte-execution-btn" data-action="execute-qte" data-person-id="${p.id}" ${qteExecutionBlockReason(state, p.id) ? 'disabled' : ''} title="QTE 处决：血点达到 ${QTE_EXECUTION_THRESHOLD} 后解锁，消耗 1 AP 并进入快速反应挑战；完美输入额外获得 300 血点">QTE 处决</button>` : ''}
                   <button class="btn" data-action="carry" data-person-id="${p.id}" ${state.energy < 1 ? 'disabled' : ''} title="抱起倒地幸存者：消耗 1 AP；抱起后可搬运到指定地点执行地点处决">抱起</button>
@@ -652,7 +650,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
                 false,
                 state.huntressAiming ? 'hatchet' : undefined,
                 !isRoomLit(state, p.room),
-                personSlotStyle(room.id, p.id, people.indexOf(p)),
+                personSlotStyle(state, room.id, p.id, people.indexOf(p)),
               )).join('')}
           ${lockedHidden ? '' : (police ? personChip(police) : '')}
           ${lockedHidden ? '' : ghosts.map(() => '<span class="ghost-chip" title="最后确认位置：人可能已经走了">?</span>').join('')}
@@ -663,9 +661,12 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
   }).join('');
 
   const currentRect = ROOM_MAP[state.playerRoom].rect;
-  const markerStyle = `left:${currentRect.left + currentRect.width / 2}%;top:${currentRect.top + currentRect.height / 2}%`;
+  const localPosition = state.playerLocalPosition ?? { x: 50, y: 50 };
+  const facingAngle = Math.atan2(state.playerFacing.y, state.playerFacing.x) * 180 / Math.PI + 90;
+  const markerStyle = `left:${currentRect.left + currentRect.width * localPosition.x / 100}%;top:${currentRect.top + currentRect.height * localPosition.y / 100}%;--vision-angle:${facingAngle.toFixed(1)}deg`;
   const playerMarker = `
     <div class="player-marker" style="${markerStyle}" title="你在这里：${escape(killer.owner)}">
+      <i class="player-vision-cone" aria-hidden="true"></i>
       ${killerFaceHtml(killer, 'marker')}
       <span>你</span>
     </div>
@@ -976,7 +977,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
           <div class="play-status"><b>${escape(guidanceTitle)}</b><span> · ${escape(guidanceDetail)}</span></div>
         </div>
 
-        <div class="hint">W A S D 房间移动　E 交互　G 放下<br>方向键镜头　F 跟随　0 全局　＋ / − 缩放　T 任务　H 隐藏界面</div>
+        <div class="hint">W A S D 房间内移动／抵达门口跨房间（1 AP）　E 交互　G 放下<br>方向键镜头　F 跟随　0 全局　滚轮／＋／− 缩放　T 任务　H 隐藏界面</div>
         <div class="bottom-hud" id="bottomHud">
           <div class="action-pill">
             <div class="hand-actions">

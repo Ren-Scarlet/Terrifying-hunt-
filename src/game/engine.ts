@@ -16,6 +16,7 @@ import { ESCAPE_ROOMS, BASE_AP, SABOTAGE_COST, POSSESS_TURNS, SURVIVOR_MAX_HP, S
 import { drawCards } from './deck';
 import { executeOps } from './effects/runtime';
 import { createGame } from './setup';
+import { playerCanSeePerson } from './world/perception';
 export { drawCards } from './deck';
 export { createGame } from './setup';
 export { BASE_AP, SABOTAGE_COST, POSSESS_TURNS, SURVIVOR_MAX_HP, SURVIVOR_INJURED_HP, BLEEDOUT_TURNS, ALARM_MAX, HAND_LIMIT, FRENZY_THRESHOLD, FRENZY_AP_BONUS, SEARCH_COST, LOOK_COST, ATTACK_COST, PANIC_HOPS_ON_HIT, QTE_EXECUTION_THRESHOLD, QTE_PERFECT_BONUS } from './constants';
@@ -520,7 +521,8 @@ export function isRoomExplored(state: GameState, room: RoomId): boolean {
 export function isPersonVisible(state: GameState, person: Person): boolean {
   if (person.hidden) return person.trackedTurns > 0;
   if (person.trackedTurns > 0) return true;
-  return isRoomVisible(state, person.room);
+  if (!isRoomVisible(state, person.room)) return false;
+  return playerCanSeePerson(state, person);
 }
 
 /** 玩家"知道"的人：至少见过一次 */
@@ -1114,7 +1116,11 @@ export function rollD6Check(state: GameState, label: string, successOn = 4): boo
 export function breakBarricade(state: GameState, room: RoomId): boolean { return aiBreakBarricade(aiHost, state, room); }
 export function breakDoor(state: GameState, room: RoomId): boolean { return aiBreakDoor(aiHost, state, room); }
 export function waitAction(state: GameState): boolean { return aiWaitAction(aiHost, state); }
-export function movePlayer(state: GameState, room: RoomId): boolean { return aiMovePlayer(aiHost, state, room); }
+export function movePlayer(state: GameState, room: RoomId): boolean {
+  const moved = aiMovePlayer(aiHost, state, room);
+  if (moved) state.playerLocalPosition = { x: 50, y: 50 };
+  return moved;
+}
 export function lookAround(state: GameState): boolean { return aiLookAround(aiHost, state); }
 export function cancelLookSelection(state: GameState): boolean { return aiCancelLookSelection(aiHost, state); }
 export function lookAtRoom(state: GameState, room: RoomId): boolean { return aiLookAtRoom(aiHost, state, room); }
@@ -1360,8 +1366,7 @@ export function powerBlockReason(state: GameState, powerId: string): string { re
 export function beginGhostfaceNightfall(state: GameState): string | null {
   if (state.killer !== '鬼面' || state.energy < 1 || state.ghostfaceLockTurn === state.turn) return null;
   const targets = state.people.filter((person) =>
-    person.role !== 'police' && person.hp > 0 && !person.hidden &&
-    (person.room === state.playerRoom || ROOM_MAP[state.playerRoom].neighbors.includes(person.room)),
+    person.role !== 'police' && person.hp > 0 && !person.hidden && isRoomVisible(state, person.room) && playerCanSeePerson(state, person),
   );
   const target = targets.sort((a, b) => (b.watchValue ?? 0) - (a.watchValue ?? 0))[0];
   if (!target) return null;

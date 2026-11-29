@@ -9,6 +9,9 @@ import { roomName } from '../../missions';
 import { roomDistance } from '../../navigation';
 import { ROOM_MAP } from '../../rooms';
 import { nextStepToward } from '../../world/pathfinding';
+import { localPointForPerson } from '../../world/perception';
+import { isLocalMovementBlocked } from '../../world/roomGeometry';
+import { playerIsHidden } from './predicates';
 import type { GameState, Person } from '../../types';
 import { isLocked, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
 import { applyAlertEvent, applyFearEvent, decayFear, isSafe } from './model';
@@ -18,6 +21,21 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 export function npcTurn(host: NpcHost, state: GameState): void {
+  // 已经察觉危险的幸存者会在自己的行动开始时转向屠夫；
+  // 未察觉者仍保留各自的初始朝向，不会全体无条件锁定玩家。
+  if (!playerIsHidden(state)) {
+    state.survivorFacing ??= {};
+    const player = state.playerLocalPosition ?? { x: 50, y: 50 };
+    for (const person of state.people) {
+      if (person.role === 'police' || person.hp <= 0 || person.hidden
+        || person.room !== state.playerRoom || person.alert < 20) continue;
+      const origin = localPointForPerson(state, person);
+      const dx = player.x - origin.x;
+      const dy = player.y - origin.y;
+      const length = Math.hypot(dx, dy);
+      if (length > 0.001) state.survivorFacing[person.id] = { x: dx / length, y: dy / length };
+    }
+  }
   host.sameRoomKillerReact(state, !state.sadakoHidden && !state.nightfallActive);
   // 红色人影只保留到下一次 NPC 回合开始，给玩家足够时间确认陷阱命中。
   state.people.forEach((person) => { person.trapTriggered = false; });
@@ -187,7 +205,35 @@ export function npcTurn(host: NpcHost, state: GameState): void {
     }
 
     // 其余全部交给新决策：逃/躲/放板/报警/拆图腾/观察/日常。
+    const roomBeforeDecision = person.room;
     host.runDecision(state, person, true);
+    if (person.room !== roomBeforeDecision) {
+      // 跨房间后重新生成该房间的稳定站位，不能把旧房间坐标带过去。
+      if (state.survivorLocalPositions) delete state.survivorLocalPositions[person.id];
+    } else if (person.room === state.playerRoom && person.alert >= 40 && !person.hidden) {
+      // 没能从门口逃出去时，也会在房间内向远离屠夫的方向移动。
+      state.survivorLocalPositions ??= {};
+      state.survivorFacing ??= {};
+      const origin = localPointForPerson(state, person);
+      const player = state.playerLocalPosition ?? { x: 50, y: 50 };
+      const awayX = origin.x - player.x;
+      const awayY = origin.y - player.y;
+      const baseAngle = Math.atan2(awayY, awayX);
+      const step = 4.8;
+      const offsets = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2, Math.PI * 3 / 4, -Math.PI * 3 / 4, Math.PI];
+      for (const offset of offsets) {
+        const angle = baseAngle + offset;
+        const next = {
+          x: clamp(origin.x + Math.cos(angle) * step, 8, 92),
+          y: clamp(origin.y + Math.sin(angle) * step, 8, 92),
+        };
+        if (Math.hypot(next.x - origin.x, next.y - origin.y) < 0.5
+          || isLocalMovementBlocked(person.room, origin, next)) continue;
+        state.survivorLocalPositions[person.id] = next;
+        state.survivorFacing[person.id] = { x: Math.cos(angle), y: Math.sin(angle) };
+        break;
+      }
+    }
   }
   // 结算 NPC 本轮移动进入的陷阱；即时反应与直接移动也由统一入口处理。
   host.resolveTrapEntries(state, before);

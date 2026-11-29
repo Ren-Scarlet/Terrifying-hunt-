@@ -3,7 +3,7 @@ import './ui/immersive.css';
 import './ui/mobile-shell.css';
 import { applyMobileGameLayout } from './ui/mobile-layout';
 import { cancelQte, handleQteInput, isQteActive, startQte, syncQtePanel } from './ui/qte';
-import { handleImmersiveAction, installImmersiveKeys, openIntelDrawer, syncImmersiveCamera } from './ui/immersive';
+import { handleImmersiveAction, installImmersiveKeys, openIntelDrawer, syncImmersiveCamera, syncImmersivePlayerPosition } from './ui/immersive';
 import { CARD_MAP, deckCardsForKiller, STARTING_DECK } from './game/cards';
 import {
   attack,
@@ -48,7 +48,13 @@ import {
   togglePowerCircuit,
   usePower,
   wipeBlade,
+  isPersonVisible,
+  isRoomLit,
 } from './game/engine';
+import { applyAlertEvent } from './game/npc/ai/model';
+import { localPointForPerson, survivorCanSeePlayer } from './game/world/perception';
+import { isRoomPointBlocked, isLocalPointBlocked, isLocalMovementBlocked } from './game/world/roomGeometry';
+import { playerIsHidden } from './game/npc/ai/predicates';
 import { applyAchievements } from './game/achievements';
 import type { AchievementDef } from './game/achievements';
 import { renderAchievements } from './ui/render/achievements';
@@ -62,7 +68,7 @@ import { advanceRogue, applyRogueFloor, rollRogueOffers, startRogueRun } from '.
 import { addLevel, bloodwebCost, progressOf, rollBloodweb, syncSharedCards } from './game/progress';
 import type { BloodwebOffer } from './game/progress';
 import type { RogueOffer, RogueRun } from './game/rogue';
-import { CABINET_ROOMS, ROOM_MAP } from './game/rooms';
+import { CABINET_ROOMS, ROOM_MAP, doorMarkerPosition } from './game/rooms';
 import { SURVIVOR_MAP } from './game/survivors';
 import type { ExecutionMethodId } from './game/execution';
 import type { GameState, RoomId, SaveData } from './game/types';
@@ -143,13 +149,56 @@ let lastWanted = 0;
 /** 成功攻击后由下一次 render 消费，纯表现层，不进入存档或战斗状态。 */
 type AttackGhost = { roomId: string; element: HTMLElement; left: number; top: number; width: number; height: number; escapeAngle: number; trailClock: number };
 let pendingMapAttackTarget: string | null = null;
+let pendingHatchetTarget: string | null = null;
 let pendingMapAttackGhost: AttackGhost | null = null;
 let heldMoveKey: string | null = null;
 let heldMoveTimer = 0;
 let pendingMapWalk = false;
+let localSpottedIds = new Set<string>();
+let lastSurvivorMotionAt = 0;
 let lastShownExecutionSeq = 0;
 
 const app = document.getElementById('app')!;
+
+function showHatchetProjectile(targetId: string): void {
+  const viewport = app.querySelector<HTMLElement>('.map-viewport');
+  const marker = app.querySelector<HTMLElement>('.player-marker');
+  const target = Array.from(app.querySelectorAll<HTMLElement>('.person-chip[data-person-id]'))
+    .find((node) => node.dataset.personId === targetId);
+  if (!viewport || !marker || (!target && !pendingMapAttackGhost)) return;
+  const viewRect = viewport.getBoundingClientRect();
+  const from = marker.getBoundingClientRect();
+  const startX = from.left + from.width / 2 - viewRect.left;
+  const startY = from.top + from.height / 2 - viewRect.top;
+  let endX = 0;
+  let endY = 0;
+  if (target) {
+    const to = target.getBoundingClientRect();
+    endX = to.left + to.width / 2 - viewRect.left;
+    endY = to.top + to.height / 2 - viewRect.top;
+  } else if (pendingMapAttackGhost) {
+    const room = app.querySelector<HTMLElement>(`.room[data-room="${pendingMapAttackGhost.roomId}"]`);
+    if (!room) return;
+    const roomRect = room.getBoundingClientRect();
+    const scaleX = roomRect.width / Math.max(1, room.offsetWidth);
+    const scaleY = roomRect.height / Math.max(1, room.offsetHeight);
+    endX = roomRect.left - viewRect.left + (pendingMapAttackGhost.left + pendingMapAttackGhost.width / 2) * scaleX;
+    endY = roomRect.top - viewRect.top + (pendingMapAttackGhost.top + pendingMapAttackGhost.height / 2) * scaleY;
+  }
+  const dx = endX - startX;
+  const dy = endY - startY;
+  const projectile = document.createElement('span');
+  projectile.className = 'hatchet-projectile';
+  projectile.textContent = '🪓';
+  projectile.setAttribute('aria-hidden', 'true');
+  projectile.style.left = `${startX}px`;
+  projectile.style.top = `${startY}px`;
+  viewport.appendChild(projectile);
+  window.requestAnimationFrame(() => {
+    projectile.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(540deg)`;
+  });
+  window.setTimeout(() => projectile.remove(), 280);
+}
 
 function showLatestExecutionScene(): void {
   if (!game || !game.executionScene) return;
@@ -302,28 +351,165 @@ function clearHeldMovement(): void {
 }
 
 function nextRoomInDirection(key: string): RoomId | null {
-  if (!game) return null;
+  const state = game;
+  if (!state) return null;
   const direction = key === 'w' ? { x: 0, y: -1 } : key === 's' ? { x: 0, y: 1 } : key === 'a' ? { x: -1, y: 0 } : { x: 1, y: 0 };
-  const current = ROOM_MAP[game.playerRoom].rect;
+  const current = ROOM_MAP[state.playerRoom].rect;
   const cx = current.left + current.width / 2;
   const cy = current.top + current.height / 2;
-  const candidates = ROOM_MAP[game.playerRoom].neighbors.map((id) => {
+  const position = state.playerLocalPosition ?? { x: 50, y: 50 };
+  const candidates = ROOM_MAP[state.playerRoom].neighbors.map((id) => {
     const rect = ROOM_MAP[id].rect;
     const dx = rect.left + rect.width / 2 - cx;
     const dy = rect.top + rect.height / 2 - cy;
     const length = Math.hypot(dx, dy) || 1;
-    return { id, score: (dx / length) * direction.x + (dy / length) * direction.y };
+    const door = doorMarkerPosition(state.playerRoom, id);
+    let doorDistance = 100;
+    if (door) {
+      const localX = (door.left - current.left) / current.width * 100;
+      const localY = (door.top - current.top) / current.height * 100;
+      doorDistance = door.orientation === 'vertical' ? Math.abs(position.y - localY) : Math.abs(position.x - localX);
+    }
+    const directionScore = (dx / length) * direction.x + (dy / length) * direction.y;
+    return { id, score: directionScore - doorDistance * 0.0025 };
   }).sort((a, b) => b.score - a.score);
   return candidates[0] && candidates[0].score > 0.25 ? candidates[0].id : null;
+}
+
+function syncLocalVision(): void {
+  if (!game || !inGame()) return;
+  const localPeople = game.people.filter((person) =>
+    person.room === game!.playerRoom && person.role !== 'police' && person.hp > 0 && !person.hidden,
+  );
+  for (const person of localPeople) {
+    game.survivorLocalPositions ??= {};
+    game.survivorFacing ??= {};
+    const playerPoint = game.playerLocalPosition ?? { x: 50, y: 50 };
+    const personPoint = game.survivorLocalPositions[person.id] ?? (game.survivorLocalPositions[person.id] = localPointForPerson(game, person));
+    const seesPlayer = !playerIsHidden(game) && survivorCanSeePlayer(game, person);
+    if (seesPlayer) {
+      const dx = playerPoint.x - personPoint.x;
+      const dy = playerPoint.y - personPoint.y;
+      const length = Math.hypot(dx, dy) || 1;
+      game.survivorFacing[person.id] = { x: dx / length, y: dy / length };
+    }
+    if (playerIsHidden(game) || !seesPlayer || localSpottedIds.has(person.id)) continue;
+    localSpottedIds.add(person.id);
+    if (isRoomLit(game, person.room)) {
+      if (person.alert < 40) applyAlertEvent(person, 'player_enters');
+      person.activity = '看见屠夫，警戒上升，准备逃离';
+      game.log.unshift(`${person.name} 看见了你，警戒升至 ${person.alert}/100。`);
+    } else {
+      person.alert = Math.min(100, person.alert + 6);
+      person.activity = '黑暗中察觉到动静，但没有看清屠夫';
+      game.log.unshift(`${person.name} 在黑暗中听见动静，警戒 +6。`);
+    }
+    if (game.log.length > 80) game.log.length = 80;
+  }
+
+  // 高警戒幸存者会在房间内尝试拉开距离；撞上家具时尝试侧向绕开。
+  const now = Date.now();
+  if (now - lastSurvivorMotionAt > 420) {
+    lastSurvivorMotionAt = now;
+    for (const person of localPeople) {
+      if (person.alert < 40 || person.blockedTurns > 0 || person.hp <= 0) continue;
+      const current = game.survivorLocalPositions?.[person.id] ?? localPointForPerson(game, person);
+      const dx = current.x - (game.playerLocalPosition?.x ?? 50);
+      const dy = current.y - (game.playerLocalPosition?.y ?? 50);
+      const length = Math.hypot(dx, dy) || 1;
+      const away = { x: dx / length, y: dy / length };
+      const side = { x: -away.y, y: away.x };
+      const candidates = [away, { x: away.x + side.x * 0.8, y: away.y + side.y * 0.8 }, { x: away.x - side.x * 0.8, y: away.y - side.y * 0.8 }];
+      const step = person.alert >= 75 ? 3.4 : 2.2;
+      const next = candidates.map((dir) => {
+        const size = Math.hypot(dir.x, dir.y) || 1;
+        return { x: Math.max(8, Math.min(92, current.x + dir.x / size * step)), y: Math.max(8, Math.min(92, current.y + dir.y / size * step)), dir };
+      }).find((point) => !isLocalPointBlocked(person.room, { x: point.x, y: point.y }, 1.2));
+      if (next) {
+        game.survivorLocalPositions![person.id] = { x: next.x, y: next.y };
+        game.survivorFacing![person.id] = { x: next.dir.x, y: next.dir.y };
+        person.activity = '在房间内躲避并拉开距离';
+      }
+    }
+  }
+
+  // 同屋人物图标严格服从玩家视野锥；被遮挡/转到身后时不会继续显示。
+  app.querySelectorAll<HTMLElement>('.room.current .map-person-wrap').forEach((wrap) => {
+    const chip = wrap.querySelector<HTMLElement>('.person-chip[data-person-id]');
+    if (!chip) return;
+    const person = game!.people.find((item) => item.id === chip.dataset.personId);
+    const position = person ? game!.survivorLocalPositions?.[person.id] : undefined;
+    if (position) {
+      wrap.style.left = `clamp(34px, ${position.x.toFixed(1)}%, calc(100% - 34px))`;
+      wrap.style.top = `clamp(34px, ${position.y.toFixed(1)}%, calc(100% - 34px))`;
+    }
+    chip.hidden = !person || !isPersonVisible(game!, person);
+  });
 }
 
 function performHeldMovement(key: string): boolean {
   if (!game || !inGame() || game.phase !== 'playing') return false;
   if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting) return false;
   if (game.hand.length > 6) return false;
+
+  const direction = key === 'w' ? { x: 0, y: -1 } : key === 's' ? { x: 0, y: 1 } : key === 'a' ? { x: -1, y: 0 } : { x: 1, y: 0 };
+  const position = game.playerLocalPosition ?? (game.playerLocalPosition = { x: 50, y: 50 });
+  game.playerFacing = direction;
+
+  const step = 4.2;
+  const nextX = position.x + direction.x * step;
+  const nextY = position.y + direction.y * step;
+  if (nextX >= 8 && nextX <= 92 && nextY >= 8 && nextY <= 92
+    && !isLocalMovementBlocked(game.playerRoom, position, { x: nextX, y: nextY })) {
+    position.x = nextX;
+    position.y = nextY;
+    // 在房间内移动不消耗 AP，但会打断擦刀状态与迈尔斯尾随。
+    game.attackReady = true;
+    if (game.killer === '迈克尔·迈尔斯') {
+      game.myersMovedThisTurn = true;
+      game.myersStalking = false;
+    }
+    const room = ROOM_MAP[game.playerRoom].rect;
+    const marker = app.querySelector<HTMLElement>('.player-marker');
+    if (marker) {
+      marker.style.left = `${room.left + room.width * position.x / 100}%`;
+      marker.style.top = `${room.top + room.height * position.y / 100}%`;
+      marker.style.setProperty('--vision-angle', `${(Math.atan2(direction.y, direction.x) * 180 / Math.PI + 90).toFixed(1)}deg`);
+    }
+    playStep();
+    syncImmersivePlayerPosition();
+    syncLocalVision();
+    return true;
+  }
+
+  // 只有走到房间边缘才尝试穿门；跨房间仍沿用正式移动规则与 AP 结算。
   const nextRoom = nextRoomInDirection(key);
+  if (!nextRoom) return false;
+  const door = doorMarkerPosition(game.playerRoom, nextRoom);
+  if (!door) return false;
+  const currentRect = ROOM_MAP[game.playerRoom].rect;
+  const doorLocal = {
+    x: (door.left - currentRect.left) / currentRect.width * 100,
+    y: (door.top - currentRect.top) / currentRect.height * 100,
+  };
+  const directionMatchesDoor = (key === 'a' || key === 'd')
+    ? door.orientation === 'vertical'
+    : door.orientation === 'horizontal';
+  const atDoor = directionMatchesDoor && (door.orientation === 'vertical'
+    ? Math.abs(position.y - doorLocal.y) <= 14 && (key === 'a' ? position.x <= 16 : position.x >= 84)
+    : Math.abs(position.x - doorLocal.x) <= 14 && (key === 'w' ? position.y <= 16 : position.y >= 84));
+  if (!atDoor) return false;
   const previousRoom = game.playerRoom;
-  if (!nextRoom || !movePlayer(game, nextRoom)) return false;
+  if (!movePlayer(game, nextRoom)) return false;
+  localSpottedIds = new Set<string>();
+  const nextRect = ROOM_MAP[nextRoom].rect;
+  const nextDoorLocal = {
+    x: (door.left - nextRect.left) / nextRect.width * 100,
+    y: (door.top - nextRect.top) / nextRect.height * 100,
+  };
+  game.playerLocalPosition = door.orientation === 'vertical'
+    ? { x: key === 'a' ? 92 : 8, y: Math.max(8, Math.min(92, nextDoorLocal.y)) }
+    : { x: Math.max(8, Math.min(92, nextDoorLocal.x)), y: key === 'w' ? 92 : 8 };
   noteRoomEntry(previousRoom);
   pendingMapWalk = true;
   playStep();
@@ -342,7 +528,7 @@ function scheduleHeldMovement(key: string): void {
     }
     // 一次按键对应一次跨门行动；按住时持续重复，每一步仍单独结算行动点与幸存者反应。
     scheduleHeldMovement(key);
-  }, 520);
+  }, 90);
 }
 
 function renderMarkupPreservingMap(html: string): void {
@@ -470,6 +656,11 @@ function render(): void {
   }
   if (view.guide) html += renderGuide();
   renderMarkupPreservingMap(html);
+  if (pendingHatchetTarget) {
+    const targetId = pendingHatchetTarget;
+    pendingHatchetTarget = null;
+    showHatchetProjectile(targetId);
+  }
   showLatestExecutionScene();
   syncQtePanel();
   if (pendingMapWalk) {
@@ -514,7 +705,10 @@ function render(): void {
     selectedPersonId = null;
   }
   syncScene();
-  if (immersiveActive) syncImmersiveCamera(app);
+  if (immersiveActive) {
+    syncImmersiveCamera(app);
+    syncLocalVision();
+  }
   syncHuntAlerts();
 }
 
@@ -1236,15 +1430,17 @@ function createGameActions(): ActionTable {
       const game = currentGame();
       const personId = target.dataset.personId;
       const ghosts = captureAttackGhosts();
-      const victimIsSurvivor = !!personId && game.people.some((person) => person.id === personId && person.role !== 'police');
       const killsBefore = game.kills;
       if (personId && throwHuntressHatchet(game, personId)) {
-        pendingMapAttackTarget = personId;
-        pendingMapAttackGhost = ghosts.get(personId) ?? null;
-        updateAttackGhostEscapeDirection(pendingMapAttackGhost, personId);
+        const hitId = game.lastAttackedId ?? personId;
+        const hitSurvivor = Boolean(SURVIVOR_MAP[hitId]);
+        pendingHatchetTarget = hitId;
+        pendingMapAttackTarget = hitId;
+        pendingMapAttackGhost = ghosts.get(hitId) ?? null;
+        updateAttackGhostEscapeDirection(pendingMapAttackGhost, hitId);
         playSfx('huntressAxe');
-        if (victimIsSurvivor) playSurvivorHit(personId ? SURVIVOR_MAP[personId]?.gender ?? 'male' : 'male');
-        if (game.kills > killsBefore) playSurvivorDeath(SURVIVOR_MAP[personId]?.gender ?? 'male');
+        if (hitSurvivor) playSurvivorHit(SURVIVOR_MAP[hitId]?.gender ?? 'male');
+        if (game.kills > killsBefore) playSurvivorDeath(SURVIVOR_MAP[hitId]?.gender ?? 'male');
         lastLogHead = game.log[0] ?? '';
       }
       afterAction();
@@ -1710,6 +1906,44 @@ app.addEventListener('click', (event) => {
   }
 
   spec.run({ target, action });
+});
+
+// 触屏/鼠标点击当前房间空地即可走到该位置；不改变手机端既有布局。
+app.addEventListener('click', (event) => {
+  if (!game || !inGame() || game.phase !== 'playing') return;
+  if ((event.target as HTMLElement).closest('[data-action]')) return;
+  if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting || game.hand.length > 6) return;
+  const room = (event.target as HTMLElement).closest<HTMLElement>('.room.current');
+  if (!room) return;
+  const rect = room.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const next = {
+    x: Math.max(8, Math.min(92, (event.clientX - rect.left) / rect.width * 100)),
+    y: Math.max(8, Math.min(92, (event.clientY - rect.top) / rect.height * 100)),
+  };
+  if (isLocalPointBlocked(game.playerRoom, next, 2.8)) return;
+  const current = game.playerLocalPosition ?? { x: 50, y: 50 };
+  const dx = next.x - current.x;
+  const dy = next.y - current.y;
+  const length = Math.hypot(dx, dy);
+  if (length > 0.5) game.playerFacing = { x: dx / length, y: dy / length };
+  game.playerLocalPosition = next;
+  game.attackReady = true;
+  if (game.killer === '迈克尔·迈尔斯') {
+    game.myersMovedThisTurn = true;
+    game.myersStalking = false;
+  }
+  const mapRoom = ROOM_MAP[game.playerRoom].rect;
+  const marker = app.querySelector<HTMLElement>('.player-marker');
+  if (marker) {
+    marker.style.left = `${mapRoom.left + mapRoom.width * next.x / 100}%`;
+    marker.style.top = `${mapRoom.top + mapRoom.height * next.y / 100}%`;
+    const angle = Math.atan2(game.playerFacing.y, game.playerFacing.x) * 180 / Math.PI + 90;
+    marker.style.setProperty('--vision-angle', `${angle.toFixed(1)}deg`);
+  }
+  playStep();
+  syncImmersivePlayerPosition();
+  syncLocalVision();
 });
 
 /* 平衡调整：任何输入/下拉变化都直接写回运行中的数据（写回逻辑见 adminActions） */
