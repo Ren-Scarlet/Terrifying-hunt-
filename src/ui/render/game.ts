@@ -176,7 +176,6 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
   const boardBlocksRoom = state.barricades.includes(roomId) || (OBSTACLE_ROOMS.includes(roomId) && !cleared && !state.possessed);
   if (boardBlocksRoom) {
     // 相邻可以砸；如果人就在这间屋里（比如被堵在里面），也允许砸开。
-    const canBreak = ROOM_MAP[state.playerRoom].neighbors.includes(roomId) || state.playerRoom === roomId;
     const fixed = !state.barricades.includes(roomId);
     const label = fixed ? '固定木板' : '木板封门';
     const inner = `<span class="room-feature pallet" title="${fixed ? '固定木板：靠近后可花费 1 AP 砸开' : '幸存者放下的木板：靠近后可花费 1 AP 破坏'}">${icon('obstacle', 'ui-icon tiny')}<b>${label}</b></span>`;
