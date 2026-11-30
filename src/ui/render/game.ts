@@ -1,5 +1,6 @@
 import { CARD_MAP } from '../../game/cards';
 import { ALERT_LABEL, FEAR_LABEL, alertBand, fearBand } from '../../game/npc/ai/model';
+import { SURVIVOR_ARCHETYPES, survivorArchetypeOf } from '../../game/npc/ai/archetypes';
 import { characterImage, POWER_RARITY_BG, uiIcon } from '../../game/assetMap';
 import {
   ALARM_MAX,
@@ -717,6 +718,27 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     })
     .join('');
 
+  const npcLabEnabled = new URLSearchParams(window.location.search).get('npcLab') === '1';
+  const npcLabPanel = npcLabEnabled ? `
+    <section class="panel intel-subpanel" style="margin-top:12px;border:1px solid rgba(190,150,90,.55);background:rgba(18,15,14,.96);padding:14px">
+      <div class="panel-heading"><h2>NPC 实况实验室</h2><span>开发测试 · 全员数据</span></div>
+      <p style="font-size:12px;line-height:1.6;color:#c9b99f;margin:6px 0 10px">此面板会显示所有幸存者的真实状态，包括当前视野外与躲藏中的角色。普通游戏不会显示这些全知信息。用「等待」或「结束回合」观察 NPC 的实际决策。</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button type="button" class="btn" data-action="wait" ${state.energy < 1 ? 'disabled' : ''}>推进 NPC 行动 · 1 AP</button>
+        <button type="button" class="btn primary" data-action="end-turn">结束回合 · 全员行动</button>
+      </div>
+      <div style="display:grid;gap:8px">
+        ${state.people.filter(p => p.role !== 'police').map(p => {
+          const archetype = SURVIVOR_ARCHETYPES[survivorArchetypeOf(p)];
+          const stateLabel = p.hp <= 0 ? '倒地' : p.hidden ? '躲藏中' : p.escapeProgress > 0 ? '正在逃生' : '行动中';
+          return `<article style="padding:9px 10px;border:1px solid rgba(180,155,120,.22);border-radius:8px;background:rgba(255,255,255,.025)">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${escape(p.name)} · ${archetype.name}</b><small style="color:#d4b47d">${stateLabel}</small></div>
+            <div style="font-size:11px;color:#b9aa96;margin:4px 0">${escape(archetype.description)}</div>
+            <div style="font-size:12px;line-height:1.65">真实位置：${escape(roomName(p.room))}　生命：${p.hp}/4<br>警戒：${p.alert}/100　恐惧：${p.fear}/100　${p.armed ? '持有武器' : '未持武器'}<br>当前行为：<b>${escape(p.activity || '暂无')}</b>${p.lastFleeRoom ? `<br>上次逃离房间：${escape(roomName(p.lastFleeRoom))}` : ''}</div>
+          </article>`;
+        }).join('')}
+      </div>
+    </section>` : '';
   const known = knownPeople(state);
   const knownSurvivors = known.filter((person) => person.role !== 'police');
   const livingSurvivors = state.people.filter((person) => person.role !== 'police');
@@ -1098,6 +1120,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
           <div class='panel-heading'><h2>幸存者列表</h2><span>存活 ${livingSurvivors.length} / ${state.survivorTotal} · 死亡 ${state.corpseMarkers.length}${unknownCount ? ` · 未确认 ${unknownCount}` : ''}</span></div>
           <div class='roster survivor-roster' role='list'>${roster || '<div class="empty-roster">尚未确认任何幸存者</div>'}</div>
         </section>
+        ${npcLabPanel}
         <section class='panel person-dossier-panel intel-subpanel'>
           <div class="panel-heading"><h2>人物详情</h2><span>点击地图人物或悬停卡牌</span></div>
           <div id="cardDetail" class="detail-wrap">${defaultDetailHtml()}</div>
