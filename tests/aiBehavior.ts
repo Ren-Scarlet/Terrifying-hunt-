@@ -103,6 +103,10 @@ check('能力表单调：高一档只多不少', monotonic);
 check('未发觉不会主动逃', !CAPABILITIES.unaware.includes('flee'));
 check('警觉才会报警/锁门/放板',
   CAPABILITIES.alert.includes('call') && CAPABILITIES.alert.includes('lock') && CAPABILITIES.alert.includes('barricade'));
+check('怀疑阶段允许人格寻找电话和调查，但不能直接报警',
+  CAPABILITIES.suspicious.includes('seek_phone') && CAPABILITIES.suspicious.includes('investigate') && !CAPABILITIES.suspicious.includes('call'));
+check('警觉阶段才允许躲藏及寻找柜子',
+  CAPABILITIES.alert.includes('hide') && CAPABILITIES.alert.includes('seek_hide'));
 check('怀疑就会拆图腾', CAPABILITIES.suspicious.includes('totem'));
 check('慌乱才会喊人', !CAPABILITIES.alert.includes('shout') && CAPABILITIES.panicked.includes('shout'));
 
@@ -119,15 +123,19 @@ check('冷静/不安不限制动作',
 /* ---------------- 人格行为 ---------------- */
 
 check('逃避型：恐惧 60 后前往最近柜子',
-  decide(ctx({ archetypeId: 'avoidant', fear: 60, hideTargetRoom: 'bedroom' as RoomId })).kind === 'seek_hide');
+  decide(ctx({ archetypeId: 'avoidant', alert: 40, fear: 60, hideTargetRoom: 'bedroom' as RoomId })).kind === 'seek_hide');
 check('逃避型：已经在柜子房间就躲藏',
-  decide(ctx({ archetypeId: 'avoidant', fear: 60, canHideHere: true })).kind === 'hide');
-check('逃避型：即使恐惧崩溃也优先躲柜子',
-  decide(ctx({ archetypeId: 'avoidant', fear: 100, hideTargetRoom: 'bedroom' as RoomId })).kind === 'seek_hide');
+  decide(ctx({ archetypeId: 'avoidant', alert: 40, fear: 60, canHideHere: true })).kind === 'hide');
+check('逃避型：崩溃时不能绕过恐惧档的躲藏限制',
+  decide(ctx({ archetypeId: 'avoidant', alert: 100, fear: 100, hideTargetRoom: 'bedroom' as RoomId })).kind !== 'seek_hide');
+check('逃避型：警戒不足时不能绕过能力表强行躲藏',
+  decide(ctx({ archetypeId: 'avoidant', fear: 60, hideTargetRoom: 'bedroom' as RoomId })).kind !== 'seek_hide');
 check('报警型：怀疑阶段会主动寻找电话',
   decide(ctx({ archetypeId: 'alarmist', alert: 12, phoneTargetRoom: 'kitchen' as RoomId })).kind === 'seek_phone');
 check('报警型：电话就在身边时直接报警',
-  decide(ctx({ archetypeId: 'alarmist', alert: 12, phoneHere: true })).kind === 'call');
+  decide(ctx({ archetypeId: 'alarmist', alert: 40, phoneHere: true })).kind === 'call');
+check('报警型：怀疑阶段不能绕过能力表直接报警',
+  decide(ctx({ archetypeId: 'alarmist', alert: 12, phoneHere: true })).kind !== 'call');
 check('好奇型：怀疑阶段会调查可疑动静',
   decide(ctx({ archetypeId: 'curious', alert: 12, investigateRoom: 'kitchen' as RoomId })).kind === 'investigate');
 check('谨慎型保留通用日常行为',
