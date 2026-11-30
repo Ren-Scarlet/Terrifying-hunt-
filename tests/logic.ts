@@ -3296,10 +3296,13 @@ function caseHexPhonesAndAlarm(): void {
   cornered.room = face.playerRoom;
   cornered.alert = 0;
   cornered.hp = 4;
+  cornered.startleTurns = 1;
+  face.roomLocks = {};
+  face.barricades = [];
   endTurn(face);
-  check('同房间：幸存者会立刻警觉并逃跑',
-    cornered.alert >= 55,
-    `alert=${cornered.alert}`);
+  check('同房间：刚受惊的幸存者也会立刻警觉并逃离，不会愣在原地',
+    cornered.alert >= 55 && cornered.room !== face.playerRoom,
+    `alert=${cornered.alert} room=${cornered.room} player=${face.playerRoom}`);
 }
 
 caseRogueMode();
