@@ -4604,13 +4604,12 @@ body > .sadako-attack-screen {
   pointer-events: none;
   user-select: none;
   filter: drop-shadow(0 0 18px rgba(190, 218, 255, .5));
-  animation: sadakoAttackScreen .72s cubic-bezier(.16,.72,.24,1) both;
+  animation: sadakoAttackScreen .24s ease-out both;
 }
 @keyframes sadakoAttackScreen {
-  0% { opacity: 0; transform: scale(1.035); }
-  12% { opacity: 1; transform: scale(1); }
-  62% { opacity: .96; transform: scale(1.015); }
-  100% { opacity: 0; transform: scale(1.035); }
+  0% { opacity: 0; transform: scale(1.01); }
+  14% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.01); }
 }
 @media (prefers-reduced-motion: reduce) {
   body > .sadako-attack-screen { animation-duration: .01ms; }
