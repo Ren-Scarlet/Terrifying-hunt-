@@ -20,13 +20,12 @@ import { fearBand } from './ai/predicates';
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
-export function killPerson(host: NpcHost, state: GameState, person: Person): void {
+export function killPerson(host: NpcHost, state: GameState, person: Person, cause: 'kill' | 'execution' = 'kill'): void {
   if (state.carryPersonId === person.id) state.carryPersonId = null;
   if (!state.people.some((p) => p.id === person.id)) return;
   // 击杀与处决都能积累嗜血；处决奖励更高，流血死亡不冒领玩家的猎杀收益。
   if (person.role !== 'police' && person.bleed <= 0 && !/流血/.test(person.activity)) {
-    const execution = state.executionScene?.victimId === person.id;
-    const gain = execution ? 30 : 20;
+    const gain = cause === 'execution' ? 30 : 20;
     state.frenzy = clamp(state.frenzy + gain, 0, 100);
     host.log(state, `嗜血 +${gain}：${execution ? '处决猎物' : '击杀猎物'}（${state.frenzy}/100）。`);
   }
@@ -284,7 +283,7 @@ export function executePerson(host: NpcHost, state: GameState, person: Person): 
   createExecutionScene(state, { kind: 'normal', victim: person });
   awardBlood(state, 'brutal', `处决 · ${person.name}`, BLOOD.specialExecution, { key: `execution:${person.id}`, limit: 1 });
   host.log(state, witnessed ? `你处决了 ${person.name}，屋里的人看见了这一幕。` : `你悄悄处决了 ${person.name}，没有惊动别人。`);
-  killPerson(host, state, person);
+  killPerson(host, state, person, 'execution');
 }
 
 export function rescuePerson(host: NpcHost, state: GameState, person: Person): void {
