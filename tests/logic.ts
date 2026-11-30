@@ -1672,6 +1672,18 @@ function caseContractsPowerAndCarry(): void {
   waiting.energy = 2;
   const waitClock = waiting.trailClock;
   check('AB 等待行动消耗 1 AP 并让幸存者行动一次', waitAction(waiting) && waiting.energy === 1 && waiting.trailClock > waitClock && waiting.log.some((line) => line.includes('幸存者趁这个空档行动')));
+  const waitReaction = newGame();
+  waitReaction.energy = 2;
+  waitReaction.roomLocks = {};
+  const waitingSurvivor = waitReaction.people.find((person) => person.role !== 'police')!;
+  waitReaction.people.filter((person) => person.id !== waitingSurvivor.id).forEach((person) => { person.hidden = true; });
+  waitingSurvivor.room = waitReaction.playerRoom;
+  waitingSurvivor.alert = 0;
+  waitingSurvivor.fear = 0;
+  const waitingRoom = waitingSurvivor.room;
+  const waitMoved = waitAction(waitReaction);
+  check('AB 等待：同屋低警戒幸存者也会按新 AI 作出反应，不再原地跳过行动',
+    waitMoved && waitingSurvivor.room !== waitingRoom, `room=${waitingSurvivor.room} start=${waitingRoom}`);
   const watch = newGame();
   const watched = watch.people.find((p) => p.role !== 'police')!;
   const watchedRoom = openNeighbor(watch.playerRoom);

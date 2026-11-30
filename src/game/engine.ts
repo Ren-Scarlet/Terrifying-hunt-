@@ -941,8 +941,9 @@ function survivorsActOnce(state: GameState, actorId: string): void {
   for (const p of npcs(state)) {
     if (p.hp <= 0 || p.hidden || p.blockedTurns > 0 || p.movesThisTurn >= REACT_MOVE_CAP) continue;
     const from = p.room;
-    if (p.room === state.playerRoom) { if (p.alert >= 40) fleeAway(state, p); }
-    else actOnInstinct(state, p);
+    // 等待/打断属于即时反应窗口，也必须走统一的新 AI；旧分支会让同屋低警戒者原地不动，
+    // 也会绕过大门开启后的逃生优先级。
+    actOnInstinct(state, p);
     if (p.room !== from) p.movesThisTurn += 1;
   }
   resolveTrapEntries(state, before);
