@@ -245,6 +245,10 @@ export function lookAtRoom(host: NpcHost, state: GameState, room: RoomId): boole
     host.log(state, '只能查看与当前位置直接相邻的房间。');
     return false;
   }
+  if (isLocked(state, room)) {
+    host.log(state, roomName(room) + '的电子门锁挡住了视线，无法查看。');
+    return false;
+  }
   if (state.energy < LOOK_COST) {
     state.lookingAround = false;
     host.log(state, `行动点不足：查看需要 ${LOOK_COST} 点。`);
