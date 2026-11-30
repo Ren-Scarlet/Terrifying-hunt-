@@ -366,8 +366,13 @@ function renderMarkupPreservingMap(html: string): void {
   const previousViewport = app.querySelector<HTMLElement>('.map-viewport');
   const previousFloorplan = previousViewport?.querySelector<HTMLElement>('.floorplan') ?? null;
   const previousCanvas = previousFloorplan?.querySelector<HTMLCanvasElement>('.floorplan-canvas') ?? null;
+  const previousEventFeedOpen = app.querySelector<HTMLDetailsElement>('.map-event-feed')?.open;
 
   app.innerHTML = html;
+
+  // 现场动态由原生 details 收起/展开；重绘时保留玩家刚才选择的状态。
+  const nextEventFeed = app.querySelector<HTMLDetailsElement>('.map-event-feed');
+  if (previousEventFeedOpen !== undefined && nextEventFeed) nextEventFeed.open = previousEventFeedOpen;
 
   if (!previousViewport || !previousFloorplan || !previousCanvas) return;
   const nextViewport = app.querySelector<HTMLElement>('.map-viewport');
