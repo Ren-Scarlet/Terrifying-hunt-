@@ -91,7 +91,7 @@ import {
 } from './ui/workshop';
 import { initCloudAuth, loadCloudConfig } from './game/cloud';
 import { mountFloorplanScene, type SceneHandle } from './ui/scene';
-import { playHeartbeat, playSfx, playStep, playSurvivorHit, playSurvivorDeath, preloadAudio, setMusic, toggleMute, unlockAudio } from './ui/audio';
+import { playCabinetSearch, playHeartbeat, playSfx, playStep, playSurvivorHit, playSurvivorDeath, preloadAudio, setMusic, toggleMute, unlockAudio } from './ui/audio';
 import type { SfxName } from './ui/audio';
 import { currentMenuMap, rollMenuMap } from './ui/mapArt';
 import type { HuntingGroundId } from './game/maps';
@@ -1391,8 +1391,8 @@ function createGameActions(): ActionTable {
       searchRoom(state);
       // 翻柜子统一用柜子音效：以前不管房里有柜子没柜子都是“点击声”，和开柜子两套声音。
       if (state.energy < energyBefore) {
-        playSfx(isCabinetRoom(state) ? 'cabinet' : 'click');
-        if (isCabinetRoom(state)) window.setTimeout(() => playSfx('cabinetAfter'), 900);
+        if (isCabinetRoom(state)) playCabinetSearch();
+        else playSfx('click');
       }
       afterAction();
     },
@@ -1431,8 +1431,13 @@ function createGameActions(): ActionTable {
 
 
     'cabinet-interact': () => {
-      interactCabinet(currentGame());
-      playSfx('cabinet');
+      const state = currentGame();
+      const energyBefore = state.energy;
+      interactCabinet(state);
+      if (state.energy < energyBefore) {
+        if (isCabinetRoom(state)) playCabinetSearch();
+        else playSfx('cabinet');
+      }
       afterAction();
     },
 
