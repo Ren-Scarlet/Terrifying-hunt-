@@ -82,7 +82,7 @@ function buildContext(state: GameState, person: Person): DecisionContext {
     allyInjuredHere: here.some((other) => other.id !== person.id && other.role !== 'police' && other.hp > 0 && other.hp <= 2),
     gateOpen: state.escapeRooms.length > 0,
     atExit: state.escapeRooms.includes(person.room),
-    canHideHere: cabinetRoomsFor(state).includes(person.room),
+    canHideHere: availableCabinets.includes(person.room),
     canBarricadeHere: canPlaceBarricade(state, person),
     canLockHere: !isRoomLit(state, person.room) ? false : (state.roomLocks[person.room] ?? 0) <= 0,
     chase,
