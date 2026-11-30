@@ -130,8 +130,10 @@ check('怀疑在图腾旁：拆图腾',
 
 check('站在逃生点且门开着：逃出去',
   decide(ctx({ alert: 50, gateOpen: true, atExit: true })).kind === 'escape');
-check('慌乱且没事做：喊人',
-  decide(ctx({ alert: 80 })).kind === 'shout');
+check('高警觉且有体力：优先逃跑',
+  decide(ctx({ alert: 80 })).kind === 'flee');
+check('高警觉但体力耗尽：不再强制移动',
+  decide(ctx({ alert: 80, chase: { stamina: 0, stagger: 1 } })).kind === 'shout');
 check('未发觉：继续日常',
   decide(ctx({ alert: 0 })).kind === 'move');
 
