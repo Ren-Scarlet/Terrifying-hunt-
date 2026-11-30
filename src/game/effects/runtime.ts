@@ -234,9 +234,9 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
           break;
         }
         state.executionSiteHint = nearestRoom;
-        scoutRoom(state, nearestRoom, op.turns);
+        // 只标记处决地点，不把目标房间内部视野直接送给玩家。
         const methods = EXECUTION_METHODS.filter((method) => method.room === nearestRoom).map((method) => method.name).join('、');
-        log(state, `欣喜若狂：最近的特殊处决地点是${roomName(nearestRoom)}（${methods}），已在地图上标出。`);
+        log(state, `欣喜若狂：最近的特殊处决地点是${roomName(nearestRoom)}（${methods}），已在地图上标出；房间内部仍需亲自探索。`);
         break;
       }
       case 'contextSabotage':

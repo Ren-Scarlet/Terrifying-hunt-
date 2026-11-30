@@ -160,10 +160,19 @@ function walkTowardExit(state: GameState, person: Person): boolean {
     person.activity = '正在翻越逃生点';
     return true;
   }
-  const step = nextStepToward(state, person.room, state.escapeRooms[0], [state.playerRoom]);
-  if (!step) return false;
-  person.room = step;
-  person.activity = '正赶往逃生点';
+  const routes = state.escapeRooms
+    .filter((room) => room !== state.playerRoom)
+    .map((room) => ({ room, step: nextStepToward(state, person.room, room, [state.playerRoom]) }))
+    .filter((route): route is { room: RoomId; step: RoomId } => route.step !== null)
+    .sort((a, b) => roomDistance(person.room, a.room) - roomDistance(person.room, b.room));
+  const route = routes[0];
+  if (!route) {
+    person.activity = '逃生路线被杀手或障碍封锁';
+    return true;
+  }
+  person.escapeTargetRoom = route.room;
+  person.room = route.step;
+  person.activity = `正赶往${roomName(route.room)}`;
   return true;
 }
 

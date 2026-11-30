@@ -1418,7 +1418,7 @@ export function powerBlockReason(state: GameState, powerId: string): string { re
 export function beginGhostfaceNightfall(state: GameState): string | null {
   if (state.killer !== '鬼面' || state.energy < 1 || state.ghostfaceLockTurn === state.turn) return null;
   const targets = state.people.filter((person) =>
-    person.hp > 0 && person.role !== 'police' && isPersonVisible(state, person),
+    person.hp > 0 && person.role !== 'police' && !person.hidden && isRoomVisible(state, person.room),
   );
   const target = targets.sort((a, b) => (b.watchValue ?? 0) - (a.watchValue ?? 0))[0];
   if (!target) return null;

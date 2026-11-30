@@ -115,7 +115,7 @@ export function blinkPlayer(host: NpcHost, state: GameState, room: RoomId): bool
   return true;
 }
 
-export function throwHuntressHatchet(host: NpcHost, state: GameState, targetId: string): boolean {
+export function throwHuntressHatchet(host: NpcHost, state: GameState, targetId: string, qteSuccess = true): boolean {
   if (state.killer !== '女猎手') { host.log(state, '只有女猎手可以投掷狩猎飞斧。'); return false; }
   if (!state.huntressAiming) { host.log(state, '请先点击「狩猎飞斧」进入瞄准状态。'); return false; }
   if (state.hatchets <= 0) { host.log(state, '飞斧已经耗尽：前往柜子补充后再投掷。'); return false; }
@@ -128,11 +128,22 @@ export function throwHuntressHatchet(host: NpcHost, state: GameState, targetId: 
   }
   state.energy -= 1;
   state.hatchets -= 1;
-  state.huntCounters.hatchetHits += 1;
   state.huntressAiming = false;
-  host.log(state, `女猎手掷出狩猎飞斧，命中${target.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
+  if (!qteSuccess) {
+    host.log(state, `飞斧 QTE 失败：你出手慢了一拍，斧头偏离${target.name}。本次仍消耗 1 点行动点与 1 把飞斧（剩余 ${state.hatchets}/${hatchetMax(state)}）。`);
+    state.attackReady = true;
+    host.afterPlayerAction(state);
+    host.checkImmediateWin(state);
+    return true;
+  }
+  state.huntCounters.hatchetHits += 1;
+  host.log(state, `飞斧 QTE 成功：女猎手掷出狩猎飞斧，命中${target.name}（剩余飞斧 ${state.hatchets}/${hatchetMax(state)}）。`);
   // 飞斧不影响恐惧值，也不因恐惧满值放大伤害；命中后仍会触发逃跑反应。
+  const roomBeforeHit = target.room;
   host.damagePerson(state, target, hatchetDamageOf(state), { affectFear: false, forceFlee: true });
+  if (target.hp > 0 && target.room === roomBeforeHit) {
+    host.log(state, `${target.name} 被飞斧击中后想要逃跑，但${roomName(target.room)}没有可通行的退路（门锁、障碍或杀手封路）。`);
+  }
   state.attackReady = true;
   host.afterPlayerAction(state);
   host.checkImmediateWin(state);

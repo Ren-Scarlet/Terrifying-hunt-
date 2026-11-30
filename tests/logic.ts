@@ -643,9 +643,9 @@ function caseMyersStalkingAndFearRadius(): void {
   euphoriaCard.hand = [{ uid: 'test-trapper-euphoria', defId: 'trapper_euphoria' }];
   euphoriaCard.energy = 0;
   const euphoriaPlayed = playCard(euphoriaCard, 'test-trapper-euphoria');
-  check('欣喜若狂：抱起幸存者后免费获得 1 AP 并标记最近特殊处决地点',
+  check('欣喜若狂：抱起幸存者后免费获得 1 AP 并标记最近特殊处决地点，但不揭示房间',
     euphoriaPlayed && euphoriaCard.energy === 1 && !!euphoriaCard.executionSiteHint &&
-    (euphoriaCard.scouted[euphoriaCard.executionSiteHint] ?? 0) >= 1);
+    (euphoriaCard.scouted[euphoriaCard.executionSiteHint] ?? 0) === 0);
 
   // 抓取判定依赖随机原型（有的幸存者会改伤害/状态），整段固定随机源，避免偶发失败。
   const nurseAttack = createGame(STARTING_DECK, undefined, '护士');
@@ -671,9 +671,20 @@ function caseMyersStalkingAndFearRadius(): void {
   hatchetTarget.fear = 80;
   check('女猎手：开局携带 3 把飞斧并可进入瞄准状态',
     huntress.hatchets === 3 && usePower(huntress, 'huntress_axe') && huntress.huntressAiming);
-  check('女猎手：投掷飞斧消耗 1 把、造成伤害，并迫使幸存者逃离',
-    throwHuntressHatchet(huntress, hatchetTarget.id) && huntress.hatchets === 2 && hatchetTarget.hp === 3 &&
+  check('女猎手：飞斧 QTE 成功后命中、消耗资源并迫使幸存者逃离',
+    throwHuntressHatchet(huntress, hatchetTarget.id, true) && huntress.hatchets === 2 && hatchetTarget.hp === 3 &&
     huntress.huntCounters.hatchetHits === 1 && hatchetTarget.fear === 80 && hatchetTarget.room !== huntress.playerRoom);
+
+  const missedHatchet = createGame(STARTING_DECK, undefined, '女猎手');
+  const missedTarget = player(missedHatchet);
+  missedTarget.room = missedHatchet.playerRoom;
+  missedHatchet.energy = 4;
+  missedHatchet.huntressAiming = true;
+  const missedBeforeHp = missedTarget.hp;
+  check('女猎手：飞斧 QTE 失败会消耗斧头与行动点，但不会造成伤害或计入命中',
+    throwHuntressHatchet(missedHatchet, missedTarget.id, false) && missedHatchet.hatchets === 2 &&
+    missedHatchet.energy === 3 && missedTarget.hp === missedBeforeHp && missedHatchet.huntCounters.hatchetHits === 0 &&
+    missedHatchet.log.some((line) => line.includes('QTE 失败')));
 
   const highFearHuntress = createGame(STARTING_DECK, undefined, '女猎手');
   const highFearTarget = player(highFearHuntress);
@@ -1809,6 +1820,9 @@ function caseExecutionTexts(): void {
   check('处决文本：site 只使用处决点或房间 id',
     entries.every((entry) => !entry.site || methodIds.has(entry.site) || roomIds.has(entry.site)),
     entries.filter((entry) => entry.site && !methodIds.has(entry.site) && !roomIds.has(entry.site)).map((entry) => `${entry.id}:${entry.site}`).join(','));
+  check('处决文本：17 个地点均有独立的专属描述，不依赖通用兜底',
+    EXECUTION_METHODS.every((method) => entries.some((entry) => entry.kind === 'special' && entry.site === method.id && !!entry.description)),
+    EXECUTION_METHODS.filter((method) => !entries.some((entry) => entry.kind === 'special' && entry.site === method.id && !!entry.description)).map((method) => method.id).join(','));
   const killerNames = new Set(KILLERS.map((killer) => killer.owner));
   check('处决文本：killer 只使用已开放杀手名',
     entries.every((entry) => !entry.killer || killerNames.has(entry.killer)),
@@ -2231,6 +2245,12 @@ function caseChaseAndGhostface(): void {
     check('鬼面：夜幕不会锁定视野外相邻房间的人', beginGhostfaceNightfall(ghostFail) === null);
     failTarget.room = ghostFail.playerRoom;
   }
+  failTarget.hidden = true;
+  failTarget.trackedTurns = 2;
+  check('鬼面：隔墙追踪到的藏匿目标不能被夜幕直接标记', beginGhostfaceNightfall(ghostFail) === null);
+  failTarget.hidden = false;
+  failTarget.trackedTurns = 0;
+  failTarget.room = ghostFail.playerRoom;
   beginGhostfaceNightfall(ghostFail);
   resolveGhostfaceNightfall(ghostFail, failTarget.id, false);
   check('鬼面：QTE 失败解除夜幕、锁定本回合并提高目标警觉',
@@ -2562,8 +2582,8 @@ function caseNewPerkSystem(): void {
   deer.hand = [{ uid: 'test-deerstalker', defId: 'deerstalker' }];
   deer.energy = 6;
   const deerPlayed = playCard(deer, 'test-deerstalker');
-  check('猎鹿者：侦查脚印与相邻房间，且不推进幸存者行动',
-    deerPlayed && deer.energy === 5 && Object.keys(deer.scouted).length > 0);
+  check('猎鹿者：显现脚印但不揭示相邻房间，也不推进幸存者行动',
+    deerPlayed && deer.energy === 5 && deer.trailRevealActions > 0 && Object.keys(deer.scouted).length === 0);
 
   const stealth = createGame(['insidious'], undefined, '迈克尔·迈尔斯');
   stealth.hand = [{ uid: 'test-stealth', defId: 'insidious' }];

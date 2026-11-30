@@ -13,6 +13,7 @@ import {
   recoverBearTrap,
   refillHuntressHatchets,
   throwHuntressHatchet,
+  isRoomVisible,
   executeCarriedPerson,
   executeDownedPerson,
   executeQtePerson,
@@ -825,7 +826,8 @@ let knownSurvivorIds = new Set<string>();
  */
 function announceNewSightings(): void {
   if (!game) return;
-  const seen = game.people.filter((person) => person.hp > 0 && (person.lastSeenTurn ?? 0) > 0);
+  // 发现音效只对应此刻真正看得见的幸存者；旧位置记忆、追踪红影与空房间均不算发现。
+  const seen = game.people.filter((person) => person.hp > 0 && !person.hidden && isRoomVisible(game, person.room));
   const fresh = seen.filter((person) => !knownSurvivorIds.has(person.id));
   knownSurvivorIds = new Set(seen.map((person) => person.id));
   freshSightings = fresh.length;
@@ -1271,19 +1273,32 @@ function createGameActions(): ActionTable {
     'hatchet-target': ({ target }) => {
       const game = currentGame();
       const personId = target.dataset.personId;
-      const ghosts = captureAttackGhosts();
-      const victimIsSurvivor = !!personId && game.people.some((person) => person.id === personId && person.role !== 'police');
-      const killsBefore = game.kills;
-      if (personId && throwHuntressHatchet(game, personId)) {
-        pendingMapAttackTarget = personId;
-        pendingMapAttackGhost = ghosts.get(personId) ?? null;
-        updateAttackGhostEscapeDirection(pendingMapAttackGhost, personId);
-        playSfx('huntressAxe');
-        if (victimIsSurvivor) playSurvivorHit(personId ? SURVIVOR_MAP[personId]?.gender ?? 'male' : 'male');
-        if (game.kills > killsBefore) playSurvivorDeath(SURVIVOR_MAP[personId]?.gender ?? 'male');
-        lastLogHead = game.log[0] ?? '';
-      }
-      afterAction();
+      if (!personId || isQteActive()) return;
+      unlockAudio();
+      startQte({
+        label: '女猎手 · 飞斧时机',
+        mode: 'timing',
+        durationMs: 2600,
+        anchor: () => app.querySelector<HTMLElement>(`[data-person-id="${personId}"]`),
+        onComplete: ({ success }) => {
+          const current = currentGame();
+          const ghosts = captureAttackGhosts();
+          const victimIsSurvivor = current.people.some((person) => person.id === personId && person.role !== 'police');
+          const killsBefore = current.kills;
+          const thrown = throwHuntressHatchet(current, personId, success);
+          if (thrown && success) {
+            pendingMapAttackTarget = personId;
+            pendingMapAttackGhost = ghosts.get(personId) ?? null;
+            updateAttackGhostEscapeDirection(pendingMapAttackGhost, personId);
+            playSfx('huntressAxe');
+            if (victimIsSurvivor) playSurvivorHit(SURVIVOR_MAP[personId]?.gender ?? 'male');
+            if (current.kills > killsBefore) playSurvivorDeath(SURVIVOR_MAP[personId]?.gender ?? 'male');
+          }
+          lastLogHead = current.log[0] ?? '';
+          afterAction();
+        },
+      });
+      render();
     },
 
     'recover-trap': () => {

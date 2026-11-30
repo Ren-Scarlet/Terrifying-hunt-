@@ -111,7 +111,7 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
   const archetype = ctx.archetypeId ?? 'steady';
 
   // 已经站在逃生点、门也开着：先跑
-  if (ctx.atExit && ctx.gateOpen && canDo('escape')) {
+  if (ctx.atExit && ctx.gateOpen) {
     return { kind: 'escape', reason: 'gate_open' };
   }
 
@@ -134,6 +134,9 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
     if (ctx.canBarricadeHere && canDo('barricade')) return { kind: 'barricade', reason: 'killer_same_room' };
     return { kind: 'flee', reason: 'cornered' };
   }
+
+  // 大门开启后，逃生成为全体幸存者的共同目标，不再要求警戒达到某一档。
+  if (ctx.gateOpen) return { kind: 'escape', reason: 'gate_open' };
 
   // 救援/治疗仍是全体幸存者的共同底线，不会被人格偏好覆盖。
   if (ctx.allyDownedHere && canDo('rescue')) return { kind: 'rescue', reason: 'ally_downed' };

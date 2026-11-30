@@ -194,8 +194,10 @@ check('警觉以上在电话旁：报警',
 check('怀疑在图腾旁：拆图腾',
   decide(ctx({ alert: 20, totemHere: true })).kind === 'totem');
 
-check('站在逃生点且门开着：逃出去',
-  decide(ctx({ alert: 50, gateOpen: true, atExit: true })).kind === 'escape');
+check('站在逃生点且门开着：低警戒也会逃出去',
+  decide(ctx({ alert: 0, gateOpen: true, atExit: true })).kind === 'escape');
+check('大门开启：不在出口的低警戒幸存者也会主动赶往出口',
+  decide(ctx({ alert: 0, gateOpen: true, atExit: false })).kind === 'escape');
 check('慌乱且没事做：喊人',
   decide(ctx({ alert: 80 })).kind === 'shout');
 check('未发觉：继续日常',
