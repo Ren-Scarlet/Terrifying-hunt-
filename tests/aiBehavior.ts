@@ -175,6 +175,10 @@ check('崩溃但不是每次都会卡住', notFrozen.kind === 'flee');
 
 check('玩家贴脸：警觉以上先跑',
   decide(ctx({ alert: 50, sameRoomKiller: true })).kind === 'flee');
+check('刚受惊但杀手已在同屋：威胁反应优先于短暂观察',
+  decide(ctx({ alert: 70, startled: true, sameRoomKiller: true })).kind === 'flee');
+check('刚受惊且杀手不在同屋：仍可先观察环境',
+  decide(ctx({ alert: 20, startled: true })).kind === 'observe');
 check('玩家贴脸且跑不了：躲柜子',
   decide(ctx({ alert: 50, sameRoomKiller: true, canHideHere: true, chase: { stamina: 0, stagger: 1 } })).kind === 'hide');
 check('玩家贴脸且体力见底：仍然尝试夺门而出',
