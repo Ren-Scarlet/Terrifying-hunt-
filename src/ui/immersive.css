@@ -441,7 +441,7 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
 #app.immersive-game .floorplan .room.room-size-small .room-people .person-chip .person-avatar-wrap .person-avatar {
   width: 46px;
   height: 46px;
-  object-fit: cover;
+  object-fit: contain;
 }
 #app.immersive-game .floorplan .room-people .person-chip > img,
 #app.immersive-game .floorplan .room.room-size-small .room-people .person-chip > img {
@@ -4607,9 +4607,9 @@ body > .sadako-attack-screen {
   animation: sadakoAttackScreen .24s ease-out both;
 }
 @keyframes sadakoAttackScreen {
-  0% { opacity: 0; transform: scale(1.01); }
-  14% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1.01); }
+  0% { opacity: 0; }
+  14% { opacity: 1; }
+  100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   body > .sadako-attack-screen { animation-duration: .01ms; }
