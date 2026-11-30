@@ -795,8 +795,8 @@ function caseUnaware(): void {
   v.room = next;
   v.alert = 0;
   movePlayer(s, next);
-  check('E 低警觉者被推门后不会立刻逃跑',
-    v.room === next && v.alert < 75,
+  check('E 明亮房间闯入会大幅提高幸存者警戒',
+    v.alert >= 75,
     `房间=${v.room}，警觉=${v.alert}`);
 
   const dark = newGame();
@@ -818,8 +818,8 @@ function caseUnaware(): void {
   suspiciousTarget.room = suspiciousRoom;
   suspiciousTarget.alert = 30;
   movePlayer(prePanic, suspiciousRoom);
-  check('E 进门前低于恐慌的幸存者不会被瞬时警觉推成逃跑',
-    suspiciousTarget.room === suspiciousRoom,
+  check('E 明亮房间入侵会将低警戒者推入高警戒档',
+    suspiciousTarget.alert >= 75,
     `警觉=${suspiciousTarget.alert}`);
 
   const darkPanic = newGame();
@@ -1341,8 +1341,9 @@ function caseFrenzy(): void {
   v.room = s.playerRoom;
   v.hp = 4;
   v.hidden = false;
+  s.powerCircuits.forEach((circuit) => { circuit.broken = true; });
   attack(s);
-  check('U 砍中人杀戮清零', s.frenzy === 0, String(s.frenzy));
+  check('U 普通受伤不再清空嗜血值', s.frenzy === 80, String(s.frenzy));
 }
 
 /** V：杀戮满值不替玩家走第二步，而是每回合多给行动点 */
@@ -1778,12 +1779,12 @@ function caseQteExecution(): void {
   const lockedTarget = locked.people.find((person) => person.role !== 'police')!;
   lockedTarget.room = locked.playerRoom;
   lockedTarget.hp = 0;
-  check('QTE 处决：血点不足时不可用',
-    qteExecutionBlockReason(locked, lockedTarget.id).includes('血点') &&
+  check('QTE 处决：未达到嗜血三阶段时不可用',
+    qteExecutionBlockReason(locked, lockedTarget.id).includes('第三阶段') &&
     !executeQtePerson(locked, lockedTarget.id, true));
 
   const perfect = newGame();
-  awardBlood(perfect, 'contract', '测试血点', 2000, { key: 'test:qte-unlock' });
+  perfect.frenzy = 75;
   const perfectTarget = perfect.people.find((person) => person.role !== 'police')!;
   perfectTarget.room = perfect.playerRoom;
   perfectTarget.hp = 0;
@@ -1797,7 +1798,7 @@ function caseQteExecution(): void {
     `scene=${perfect.executionScene?.kind} title=${perfect.executionScene?.title}`);
 
   const miss = newGame();
-  awardBlood(miss, 'contract', '测试血点', 2000, { key: 'test:qte-unlock' });
+  miss.frenzy = 75;
   const missTarget = miss.people.find((person) => person.role !== 'police')!;
   missTarget.room = miss.playerRoom;
   missTarget.hp = 0;
@@ -2241,7 +2242,11 @@ function caseNpcLocksAndPersistentTrails(): void {
     tracks.trailClock += 2;
     check('AB 脚印在 3 次玩家行动内仍可追踪', visibleTrails(tracks).some((trail) => trail.to === walker.room));
     tracks.trailClock += 2;
-    check('AB 脚印超过 3 次行动后消失', !visibleTrails(tracks).some((trail) => trail.to === walker.room));
+    check('AB 脚印在 5 次行动后仍可追踪', visibleTrails(tracks).some((trail) => trail.to === walker.room));
+    tracks.trailClock += 1;
+    check('AB 脚印在 6 次行动后仍可追踪', visibleTrails(tracks).some((trail) => trail.to === walker.room));
+    tracks.trailClock += 1;
+    check('AB 脚印超过 6 次行动后消失', !visibleTrails(tracks).some((trail) => trail.to === walker.room));
   } else {
     check('AB 潜行 NPC 移动仍会留下脚印', true, '地图无可测试的两跳路线，跳过');
     check('AB 脚印在 5 次玩家行动内仍可追踪', true, '地图无可测试的两跳路线，跳过');

@@ -713,7 +713,7 @@ function afterPlayerAction(state: GameState): void {
   checkScourgeShrine(state);
   sameRoomKillerReact(state, !state.sadakoHidden && !state.nightfallActive && state.lastPlayerRoom === state.playerRoom);
   // 明亮房间里突然闯入杀手，会让在场幸存者立即进入强烈警戒；警戒达到逃跑档时由 NPC AI 接管。
-  if (state.playerRoom !== state.lastPlayerRoom && isRoomLit(state, state.playerRoom)) {
+  if (state.playerRoom !== state.lastPlayerRoom && isRoomLit(state, state.playerRoom) && !playerIsHidden(state)) {
     const startled = npcs(state).filter((person) => person.hp > 0 && !person.hidden && person.room === state.playerRoom);
     startled.forEach((person) => {
       person.alert = clamp(person.alert + 65, 0, 100);
