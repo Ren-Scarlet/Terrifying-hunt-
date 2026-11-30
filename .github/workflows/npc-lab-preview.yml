@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 concurrency:
-  group: npc-lab-preview
+  group: npc-lab-preview-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -61,6 +61,7 @@ jobs:
           path: dist
 
   deploy:
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     permissions:
