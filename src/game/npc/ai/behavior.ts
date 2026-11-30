@@ -141,6 +141,17 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
     return { kind: 'idle', reason: 'broken_freeze' };
   }
 
+  // 高警觉者会持续尝试逃跑，但逃跑必须消耗真实追逐体力。
+  // 体力耗尽时改为躲藏/封路/呼救或停留，不允许任何反应入口绕过体力。
+  if (ctx.alert >= 75) {
+    if (canFlee(ctx.chase)) return { kind: 'flee', reason: 'high_alert' };
+    if (ctx.canHideHere && canDo('hide')) return { kind: 'hide', reason: 'out_of_stamina' };
+    if (ctx.canBarricadeHere && canDo('barricade')) return { kind: 'barricade', reason: 'out_of_stamina' };
+    return band === 'panicked'
+      ? { kind: 'shout', reason: 'out_of_stamina' }
+      : { kind: 'idle', reason: 'out_of_stamina' };
+  }
+
   // 被追：先放板/锁门/躲，再考虑硬跑
   if (ctx.chased) {
     if (ctx.canBarricadeHere && canDo('barricade')) return { kind: 'barricade', reason: 'chased' };
