@@ -131,7 +131,8 @@ check('开局会随机生成少量上锁住屋，且断电可解除电子门锁'
   circuit.enabled = false;
   return !isLocked(locked, room);
 })());
-check('初始幸存者人数为 10，UI 可按 1/10 形式显示', newGame().survivorTotal === 10);
+const openingPopulation = newGame().survivorTotal;
+check('初始幸存者人数每局随机为 5–7 人，UI 使用本局实际总数', openingPopulation >= 5 && openingPopulation <= 7, `count=${openingPopulation}`);
 
 const boardRules = newGame();
 const boardPerson = player(boardRules);
