@@ -357,7 +357,10 @@ function caseDrawAndDiscardRules(): void {
   const initialDeck = s.drawPile.length;
   s.people.forEach((p) => { p.alert = 0; });
   endTurn(s);
-  check('抽牌规则：新回合只补 1 张且保留原手牌', s.hand.length === 6 && s.drawPile.length === initialDeck - 1, `hand=${s.hand.length} deck=${s.drawPile.length}`);
+  check('抽牌规则：新回合补牌至 6 张并保留原手牌', s.hand.length === 6 && s.drawPile.length === initialDeck - 1, `hand=${s.hand.length} deck=${s.drawPile.length}`);
+  const fullHandDeck = s.drawPile.length;
+  endTurn(s);
+  check('抽牌规则：手牌满时自动跳过补牌，不强迫弃牌', s.hand.length === 6 && s.drawPile.length === fullHandDeck, `hand=${s.hand.length} deck=${s.drawPile.length}`);
 
   const draw = newGame();
   draw.energy = 2;
@@ -366,12 +369,14 @@ function caseDrawAndDiscardRules(): void {
   check('抽牌规则：主动抽 1 张消耗 1 AP', ok && draw.hand.length === before + 1 && draw.energy === 1, `hand=${draw.hand.length} AP=${draw.energy}`);
 
   const discard = newGame();
-  discard.hand = [...discard.hand, ...discard.hand.slice(0, 2).map((card, index) => ({ ...card, uid: `${card.uid}-extra-${index}` }))];
-  const denied = !drawCardAction(discard);
   const selected = discard.hand[0].uid;
   const dropped = discardCard(discard, selected);
-  check('抽牌规则：手牌超过 6 张必须先弃牌', denied && dropped && discard.hand.length === HAND_LIMIT && discard.discardPile.some((c) => c.uid === selected));
-  check('抽牌规则：弃牌后恢复正常操作', discard.hand.length === HAND_LIMIT && drawCardAction(discard) && discard.hand.length === HAND_LIMIT + 1);
+  check('抽牌规则：玩家可以自愿弃牌整理手牌', dropped && discard.hand.length === 4 && discard.discardPile.some((c) => c.uid === selected));
+  const beforeFullDraw = drawCardAction(discard);
+  check('抽牌规则：自愿弃牌后可主动抽牌', beforeFullDraw && discard.hand.length === 5);
+  discard.hand = Array.from({ length: HAND_LIMIT }, (_, index) => ({ ...discard.hand[index % discard.hand.length], uid: 'full-' + index }));
+  const energyAtFull = discard.energy;
+  check('抽牌规则：手牌满时不能主动抽牌且不扣 AP', !drawCardAction(discard) && discard.energy === energyAtFull);
 
   const shuffle = newGame();
   shuffle.drawPile = [];
@@ -1340,6 +1345,8 @@ function caseFrenzy(): void {
   s.attackReady = true;
   v.room = s.playerRoom;
   v.hp = 4;
+  v.alert = 0;
+  v.watched = true;
   v.hidden = false;
   attack(s);
   check('U 砍中人杀戮清零', s.frenzy === 0, String(s.frenzy));
@@ -1397,6 +1404,38 @@ caseDisturbance();
 caseAlarmThresholds();
 caseDisturbanceDecay();
 caseFrenzy();
+
+function caseChaseMusicRequiresFootsteps(): void {
+  const nurse = newGame();
+  nurse.killer = '护士';
+  const target = player(nurse);
+  const destination = openNeighbor(nurse.playerRoom);
+  target.room = destination;
+  target.alert = 0;
+  target.hp = 4;
+  target.hidden = false;
+  nurse.nurseBlinkTargeting = true;
+  nurse.energy = 8;
+  const blinked = blinkPlayer(nurse, destination);
+  check('追逐音乐：护士瞬移到幸存者面前不会直接启动正式追逐',
+    blinked && nurse.chaseTargetId === null,
+    `blink=${blinked} target=${String(nurse.chaseTargetId)}`);
+
+  const hit = newGame();
+  const victim = player(hit);
+  victim.room = hit.playerRoom;
+  victim.hp = 4;
+  victim.alert = 0;
+  victim.watched = true;
+  victim.hidden = false;
+  hit.energy = 5;
+  hit.attackReady = true;
+  const attacked = attack(hit, victim.id);
+  check('追逐音乐：攻击命中也不能跳过脚印直接启动正式追逐',
+    attacked && hit.chaseTargetId === null,
+    `attack=${attacked} target=${String(hit.chaseTargetId)}`);
+}
+caseChaseMusicRequiresFootsteps();
 caseFrenzyMobility();
 caseSneaky();
 
@@ -2779,7 +2818,7 @@ check('苦涩低语：出牌后会等待下一次人类死亡，再触发全场�
   victim.alert = 90;
   victim.activity = '';
   withRandomSource(() => 0.9, () => endTurn(broken));
-  check('恐惧崩溃：失去目的，只会僵住、乱跑或喊叫', /瘫软|乱跑|缩在墙角|喊|跑|电话/.test(victim.activity), `activity=${victim.activity}`);
+  check('恐惧崩溃：失去目的，只会僵住、乱跑或喊叫', /瘫软|乱跑|缩在墙角|喊|跑|逃|电话/.test(victim.activity), `activity=${victim.activity}`);
 }
 // 独处不再凭空累积恐惧：恐惧只由黑暗、尸体、攻击等事件驱动。
 {

@@ -115,7 +115,7 @@ import {
   tryRescue as aiTryRescue,
 } from './npc/ai/support';
 import { npcTurn as aiNpcTurn } from './npc/ai/turn';
-import { executeDecision, tickAllChase, chaseStaminaOf as aiChaseStamina } from './npc/ai/runtime';
+import { executeDecision, tickAllChase, chaseStaminaOf as aiChaseStamina, forceFleePerson } from './npc/ai/runtime';
 import {
   npcOnPlayerEnter as aiNpcOnPlayerEnter,
   npcReact as aiNpcReact,
@@ -191,6 +191,7 @@ const aiHost: NpcHost = {
   addDisturbance,
   triggerBearTrapForPerson,
   fleeAway,
+  forceFlee: (state, person) => forceFleePerson(aiHost, state, person),
   shout,
   barricadeRoom,
   repairBreaker,
@@ -923,8 +924,7 @@ function survivorsActOnce(state: GameState, actorId: string): void {
   for (const p of npcs(state)) {
     if (p.hp <= 0 || p.hidden || p.blockedTurns > 0 || p.movesThisTurn >= REACT_MOVE_CAP) continue;
     const from = p.room;
-    if (p.room === state.playerRoom) { if (p.alert >= 40) fleeAway(state, p); }
-    else if (p.alert >= 40) actOnInstinct(state, p);
+    if (p.alert >= 40) actOnInstinct(state, p);
     else if (random() < 0.35) {
       const options = ROOM_MAP[p.room].neighbors.filter((room) => room !== state.playerRoom && !isLocked(state, room));
       if (options.length) { const next = randomOf(options); p.room = next; p.activity = `趁你等待时移动到${roomName(next)}`; }
@@ -1499,8 +1499,8 @@ function drawForPlayer(state: GameState, count: number): number {
 /** 主动抽 1 张牌，消耗 1 点行动点；手牌超限时必须先弃牌。 */
 export function drawCardAction(state: GameState): boolean {
   if (state.phase !== 'playing') return false;
-  if (state.hand.length > HAND_LIMIT) {
-    log(state, `手牌超过上限 ${HAND_LIMIT} 张，请先选择弃牌。`);
+  if (state.hand.length >= HAND_LIMIT) {
+    log(state, `手牌已满（${HAND_LIMIT} 张），本次无法主动抽牌。`);
     return false;
   }
   if (state.energy < DRAW_CARD_COST) {
@@ -1524,7 +1524,7 @@ export function drawCardAction(state: GameState): boolean {
 
 /** 玩家选择一张手牌弃掉；弃牌不消耗行动点，也不触发幸存者行动。 */
 export function discardCard(state: GameState, cardUid: string): boolean {
-  if (state.phase !== 'playing' || state.hand.length <= HAND_LIMIT) return false;
+  if (state.phase !== 'playing') return false;
   const index = state.hand.findIndex((card) => card.uid === cardUid);
   if (index < 0) return false;
   const [card] = state.hand.splice(index, 1);

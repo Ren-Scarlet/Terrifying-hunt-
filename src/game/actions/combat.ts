@@ -147,7 +147,10 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
     host.log(state, '鬼面发动攻击，夜幕隐匿解除。');
   }
   const target = host.findVictim(state, state.playerRoom, Infinity, false, targetId)!;
-  state.chaseTargetId = target.id;
+  // 攻击会结束当前脚印追踪，但不能直接把被砍的人设为正式追逐目标。
+  // 若幸存者因此逃跑，fleeAway 会把他登记为候选；玩家仍须跟对脚印才能开追逐音乐。
+  state.chaseTargetId = null;
+  state.chaseCandidateId = null;
   state.chaseTurns = 0;
   // 警觉以上的幸存者可能侧身闪开这一刀；闪避会消耗这次攻击，但目标不会掉血。
   if (target.hp > 0 && target.alert >= 40 && target.blockedTurns <= 0 && !target.watched
@@ -176,8 +179,8 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
     if (flasher.room !== state.playerRoom) flasher.room = state.playerRoom;
     host.interruptPlayer(state, `${flasher.name} 从旁边冲进来，手电筒正照着你的眼睛——这一刀落空了。`, flasher.id);
     if (target.hp > 0 && state.people.some((person) => person.id === target.id)) {
-      host.fleeAway(state, target);
       target.alert = 100;
+      host.runDecision(state, target);
       host.log(state, `${target.name} 毫发无伤地跟着跑出了屋子。`);
     }
     host.afterPlayerAction(state);

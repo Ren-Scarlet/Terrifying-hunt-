@@ -6,9 +6,8 @@
  */
 import { roomDistance } from '../../navigation';
 import { roomName } from '../../missions';
-import { random, randomOf } from '../../random';
-import { ROOM_MAP } from '../../rooms';
-import type { GameState, Person } from '../../types';
+import { ROOM_MAP, ROOMS } from '../../rooms';
+import type { GameState, Person, RoomId } from '../../types';
 import { nextStepToward } from '../../world/pathfinding';
 import { phoneWorks } from '../../world/phones';
 import { cabinetRoomsFor, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
@@ -17,7 +16,6 @@ import { type ChaseState, afterFlee, canFlee, createChaseState, tickChase } from
 import { CHASE } from './chase';
 import { decayAlert } from './model';
 import type { NpcHost } from './host';
-import { ACTIVITIES } from '../factory';
 import { canPlaceBarricade } from './predicates';
 
 /** 每个幸存者的追逐体力（按 id 记，避免往存档结构里加字段） */
@@ -70,18 +68,47 @@ function buildContext(state: GameState, person: Person): DecisionContext {
   };
 }
 
-/** 日常移动：大部分时间只是原地做自己的事，偶尔走一间；别自己走进玩家怀里 */
+/**
+ * 每名幸存者都有一条稳定的日常路线。
+ * 他们会在两处生活空间之间往返；玩家观察到活动时，可以据此推测下一步去向。
+ * 路线不穿过玩家所在房间、封锁门或障碍，也不会把 NPC 随机传送到远处。
+ */
+const DAILY_ROUTINES: Array<{ rooms: [RoomId, RoomId]; activities: [string, string] }> = [
+  { rooms: ['kitchen', 'dining'], activities: ['在厨房翻找食物', '坐在餐桌旁吃东西'] },
+  { rooms: ['study', 'library'], activities: ['整理桌上的文件', '翻阅书架上的旧书'] },
+  { rooms: ['bedroom', 'bathroom'], activities: ['在卧室休息', '在浴室洗漱'] },
+  { rooms: ['garage', 'workshop'], activities: ['检查停放的车辆', '整理维修工具'] },
+  { rooms: ['conservatory', 'balcony'], activities: ['照料温室里的花草', '靠在阳台边透气'] },
+  { rooms: ['hall', 'foyer'], activities: ['查看大厅里的旧钟', '整理门厅的外套和鞋子'] },
+];
+
 function dailyMove(state: GameState, person: Person): boolean {
-  if (random() < 0.18) {
-    const options = ROOM_MAP[person.room].neighbors.filter((room) =>
-      room !== state.playerRoom && !state.barricades.includes(room));
-    if (options.length) {
-      person.room = randomOf(options);
-      person.activity = randomOf(ACTIVITIES);
-      return true;
-    }
+  const seed = [...person.id].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  const routine = DAILY_ROUTINES[seed % DAILY_ROUTINES.length];
+  const slot = Math.floor((state.turn + (seed % 4)) / 2) % routine.rooms.length;
+  let target = routine.rooms[slot];
+  if (target === state.playerRoom) target = routine.rooms[1 - slot];
+
+  // 目标房间在当前猎场中不存在时，安全地退回原地活动。
+  if (!ROOMS.some((room) => room.id === target)) {
+    person.activity = '继续忙着自己的事';
+    return true;
   }
-  person.activity = randomOf(ACTIVITIES);
+  if (person.room === target) {
+    person.activity = routine.activities[routine.rooms.indexOf(target)];
+    return true;
+  }
+
+  const avoid = [state.playerRoom, ...state.barricades];
+  const step = nextStepToward(state, person.room, target, avoid);
+  if (step) {
+    person.room = step;
+    person.activity = `正前往${roomName(target)}`;
+    return true;
+  }
+
+  // 路线被玩家或障碍截断时，不乱窜；留在原地等待下一次日常行动重新选择路线。
+  person.activity = `暂时无法前往${roomName(target)}`;
   return true;
 }
 
@@ -194,11 +221,6 @@ export function executeDecision(host: NpcHost, state: GameState, person: Person,
       person.activity = '缩在墙角，止不住地发抖';
       return;
     }
-    // 被堵在同一间屋、体力又见底时，仍然强行夺门而出；不能站着挨刀。
-    if (ctx.sameRoomKiller && decision.kind === 'flee' && host.fleeAway(state, person, false, true)) {
-      person.activity = '夺门而出';
-      return;
-    }
     if (!perform(host, state, person, 'move')) {
       person.activity = '无处可去，只能待在原地';
     }
@@ -220,6 +242,15 @@ export function tickAllChase(state: GameState): void {
   }
   // 没人再被追时，体力恢复得更自然；这里只做清理，避免 id 无限增长
 
+}
+
+/** 强制击退仍然受追逐体力约束，只忽略「恐惧 100 不肯跑」这一项。 */
+export function forceFleePerson(host: NpcHost, state: GameState, person: Person): boolean {
+  const chase = chaseOf(state, person);
+  if (!canFlee(chase)) return false;
+  const moved = host.fleeAway(state, person, false, true);
+  if (moved) chaseStates.get(state)!.set(person.id, afterFlee(chase));
+  return moved;
 }
 
 /** 供界面/调试查看某个幸存者还剩多少追逐体力（默认满值）。 */

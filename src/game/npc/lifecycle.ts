@@ -173,10 +173,14 @@ export function damagePerson(host: NpcHost, state: GameState, person: Person, am
   else host.log(state, `${person.name} 受到 ${dmg} 点伤害（剩余 ${person.hp}/${SURVIVOR_MAX_HP}）。`);
   // 同屋目击者必须形成真实行为反应；邻近房间只通过喊声获得转述信息。
   host.npcWitnessEvent(state, person.room, 'attack', person.id);
-  // 一刀下去他会连着跑两间屋，地板上留下一道血痕：
-  // 「砍一刀、他挪一格、我跟上去」那种没有张力的追逐到此为止。
+  // 受击后最多尝试两次逃跑，但每一步都必须通过统一 AI 决策并消耗追逐体力。
+  // 不再直接调用底层位移，否则护士截击后仍会被强制跑出两格。
   for (let i = 0; i < PANIC_HOPS_ON_HIT; i++) {
-    if (!host.fleeAway(state, person, false, forceFlee)) break;
+    const beforeRoom = person.room;
+    const moved = forceFlee
+      ? host.forceFlee(state, person)
+      : (host.runDecision(state, person), person.room !== beforeRoom);
+    if (!moved || person.room === beforeRoom) break;
     person.movesThisTurn += 1;
   }
 }

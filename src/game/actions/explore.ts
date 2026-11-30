@@ -131,7 +131,7 @@ export function movePlayer(host: NpcHost, state: GameState, room: RoomId): boole
         host.log(state, `${carried.name} 在搬运途中猛然挣脱，恢复为受伤状态并逃走！`);
         state.carryPersonId = null;
         state.carryDistance = 0;
-        host.fleeAway(state, carried);
+        host.runDecision(state, carried);
       }
       state.energy = Math.max(0, state.energy - 1);
       host.afterPlayerAction(state);
@@ -254,6 +254,26 @@ export function lookAtRoom(host: NpcHost, state: GameState, room: RoomId): boole
   state.lookingAround = false;
   host.scoutRoom(state, room, 1);
   host.log(state, `你屏住呼吸查看了「${roomName(room)}」（消耗 ${LOOK_COST} 点行动点）。`);
+
+  // 观察必须给玩家可用于规划的情报，而不只是点亮一个空房间。
+  const observedPeople = peopleInRoom(state, room).filter((person) => person.hp > 0 && !person.hidden);
+  if (observedPeople.length) {
+    host.log(state, `【观察情报】${observedPeople.map((person) => `${person.name}：${person.activity}（警觉 ${person.alert}/100）`).join('；')}`);
+  } else {
+    const recentTrail = state.trails
+      .filter((trail) => trail.to === room && state.trailClock - trail.clock <= 3)
+      .sort((a, b) => b.clock - a.clock)[0];
+    const recentNoise = state.disturbances
+      .filter((noise) => noise.room === room && state.trailClock - noise.clock <= 3)
+      .sort((a, b) => b.clock - a.clock)[0];
+    if (recentTrail) {
+      host.log(state, `【观察情报】${roomName(room)}地面有新鲜脚印，痕迹从${roomName(recentTrail.room)}通向这里。`);
+    } else if (recentNoise) {
+      host.log(state, `【观察情报】${roomName(room)}刚才传出过动静：${recentNoise.label}。`);
+    } else {
+      host.log(state, `【观察情报】${roomName(room)}暂时没有发现人影或新鲜活动痕迹。`);
+    }
+  }
   state.attackReady = true;
   host.afterPlayerAction(state);
   host.checkImmediateWin(state);

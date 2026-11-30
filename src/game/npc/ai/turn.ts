@@ -158,8 +158,10 @@ export function npcTurn(host: NpcHost, state: GameState): void {
       // 藏起来的人只在玩家进房间且警觉拉满时才会冲出去
       if (person.room === state.playerRoom && person.alert >= 85) {
         person.hidden = false;
-        if (person.movesThisTurn < REACT_MOVE_CAP && host.fleeAway(state, person)) {
-          person.movesThisTurn += 1;
+        if (person.movesThisTurn < REACT_MOVE_CAP) {
+          const beforeRoom = person.room;
+          host.runDecision(state, person);
+          if (person.room !== beforeRoom) person.movesThisTurn += 1;
         }
       } else {
         person.activity = '缩在柜子里，不敢出声';
