@@ -924,11 +924,7 @@ function survivorsActOnce(state: GameState, actorId: string): void {
     if (p.hp <= 0 || p.hidden || p.blockedTurns > 0 || p.movesThisTurn >= REACT_MOVE_CAP) continue;
     const from = p.room;
     if (p.room === state.playerRoom) { if (p.alert >= 40) fleeAway(state, p); }
-    else if (p.alert >= 40) actOnInstinct(state, p);
-    else if (random() < 0.35) {
-      const options = ROOM_MAP[p.room].neighbors.filter((room) => room !== state.playerRoom && !isLocked(state, room));
-      if (options.length) { const next = randomOf(options); p.room = next; p.activity = `趁你等待时移动到${roomName(next)}`; }
-    }
+    else actOnInstinct(state, p);
     if (p.room !== from) p.movesThisTurn += 1;
   }
   resolveTrapEntries(state, before);
