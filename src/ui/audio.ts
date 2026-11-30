@@ -41,7 +41,7 @@
  * 所有实际使用的音效槽位都必须映射到仓库中存在的素材；缺少专用素材时，调用处使用最接近且语义正确的现有资源。
  * 浏览器要求「先有用户交互」才能出声，第一次点击会调 unlockAudio() 把当前音乐真正响起来。
  */
-const SFX_FILES = {
+// 当前音效目录由作者统一清空，等待新素材上传；上传后再启用并逐项重做映射。\nconst AUDIO_ASSETS_READY = false;\n\nconst SFX_FILES = {
   click: '悬停鼠标指向可以按的按钮音效.ogg',
   step: '脚步声 (1).ogg',
   step2: '脚步声 (2).ogg',

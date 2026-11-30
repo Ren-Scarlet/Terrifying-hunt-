@@ -226,12 +226,13 @@ function doorMarkersHtml(state: GameState): string {
 
 /** 把最近发生的关键行动投射到地图上；完整记录仍保留在情报抽屉。 */
 function mapEventFeedHtml(state: GameState): string {
-  const important = /攻击被躲开|这一刀落空|毫发无伤|你挥刀砍向|受到 \d+ 点伤害|被打倒在地|受伤了（|刀还没收回来|这间屋子里没有站立目标|不在这间屋子|躲起来了|目标已经倒地|需要 \d+ 点行动点|录像带|取走了里面的录像带|塞回了.*电视|手电筒|白光正打在你脸上|翻出了|修理箱|医疗箱|恐惧|尸体|柜子|没能再起来|停止了呼吸|处决了|特殊处决|砸毁了|砸烂了|立即断电|电话线被剪断|封锁了|放下木板|踩中捕兽夹|报警成功|成功逃离|通过出口|已抵达逃生点|地图出现两个逃生点|逃生点开启|被同伴救起|【环境事件】|雷雨|电话突然响起|玻璃碎裂声|灯光突然闪烁|主目标|契约达成|猎杀失败|最终危机/;
+  const important = /攻击被躲开|这一刀落空|毫发无伤|你挥刀砍向|受到 \\d+ 点伤害|被打倒在地|受伤了（|刀还没收回来|这间屋子里没有站立目标|不在这间屋子|躲起来了|目标已经倒地|需要 \\d+ 点行动点|录像带|取走了里面的录像带|塞回了.*电视|手电筒|白光正打在你脸上|翻出了|修理箱|医疗箱|恐惧|尸体|柜子|没能再起来|停止了呼吸|处决了|特殊处决|砸毁了|砸烂了|立即断电|电话线被剪断|封锁了|放下木板|踩中捕兽夹|报警成功|成功逃离|通过出口|已抵达逃生点|地图出现两个逃生点|逃生点开启|被同伴救起|治疗完成|伤口被处理过|【图腾被拆】|发现并破坏了图腾|供电恢复|修好了.*电闸|【环境事件】|雷雨|电话突然响起|玻璃碎裂声|灯光突然闪烁|主目标|契约达成|猎杀失败|最终危机|难逃一死/;
+  const critical = /【图腾被拆】|治疗完成|被同伴救起|供电恢复|修好了.*电闸|成功逃离|被打倒在地|停止了呼吸|处决了|特殊处决|警报.*(拉满|最终危机)|逃生点开启|主目标已完成|契约达成|猎杀失败|踩中捕兽夹|难逃一死|被控制住了/;
   const recent = state.log.filter((line) => {
-    const match = line.match(/^\[第 (\d+) 回合\]/);
+    const match = line.match(/^\\[第 (\\d+) 回合\\]/);
     const turn = match ? Number(match[1]) : state.turn;
     return state.turn - turn <= 2 && important.test(line);
-  }).slice(0, 6).reverse();
+  }).slice(0, 8).reverse();
 
   const heard = state.disturbances
     .filter((disturbance) => state.trailClock - disturbance.clock <= 3)
@@ -249,16 +250,20 @@ function mapEventFeedHtml(state: GameState): string {
         : Math.abs(dx) > Math.abs(dy)
           ? (dx < 0 ? '左侧' : '右侧')
           : (dy < 0 ? '楼上方向' : '楼下方向');
-      return `<div class="map-event sound-clue"><b>声音线索</b> · ${direction}传来${escape(disturbance.label)}，来源尚未确认。</div>`;
+      return `<div class="map-event sound-clue"><span class="map-event-kind">声音线索</span><span>${direction}传来${escape(disturbance.label)}，来源尚未确认。</span></div>`;
     });
 
   if (!recent.length && !heard.length) {
-    return '<div class="map-event-feed quiet" aria-live="polite"><span class="map-event-feed-title">即时情报 · 现场动态</span><div class="map-event">暂时没有可辨认的新动静。安静不代表这里没有人。</div></div>';
+    return '<div class="map-event-feed quiet" aria-live="polite"><span class="map-event-feed-title">现场动态 · 即时情报</span><div class="map-event">暂时没有可辨认的新动静。安静不代表这里没有人。</div></div>';
   }
   return `<div class="map-event-feed" aria-live="polite">
     <span class="map-event-feed-title">现场动态 · 即时情报</span>
     ${heard.join('')}
-    ${recent.map((line, index) => `<div class="map-event ${index === recent.length - 1 ? 'latest' : ''}">${escape(line.replace(/^\[第 \d+ 回合\]\s*/, ''))}</div>`).join('')}
+    ${recent.map((line, index) => {
+      const isCritical = critical.test(line);
+      const content = escape(line.replace(/^\\[第 \\d+ 回合\\]\\s*/, ''));
+      return `<div class="map-event ${isCritical ? 'critical' : ''} ${index === recent.length - 1 ? 'latest' : ''}"><span class="map-event-kind">${isCritical ? '重要事件' : '现场记录'}</span><span>${content}</span></div>`;
+    }).join('')}
   </div>`;
 }
 
@@ -420,8 +425,14 @@ function trailOverlay(state: GameState): string {
 /** 行动点下方的 buff / debuff 提示行：状态全部读自 GameState，后续卡牌加一条即可。 */
 function killerBuffsHtml(state: GameState): string {
   const chips: Array<{ label: string; hint: string; tone: 'buff' | 'debuff' | 'neutral' | 'danger' }> = [];
-  if (state.hexNoedActive && state.alarm >= ALARM_MAX && state.totems.length > 0) {
-    chips.push({ label: '厄咒 · 难逃一死', hint: '警报已拉满，厄咒图腾仍在：攻击命中直接把幸存者击倒。', tone: 'buff' });
+  if (state.hexNoedActive) {
+    if (state.alarm >= ALARM_MAX && state.totems.length > 0) {
+      chips.push({ label: '难逃一死 · 已生效', hint: '警报已拉满，至少一座厄咒图腾仍存续：攻击命中直接击倒目标。', tone: 'buff' });
+    } else if (state.totems.length === 0) {
+      chips.push({ label: '难逃一死 · 图腾已清除', hint: '所有厄咒图腾均已被破坏，难逃一死失效。', tone: 'debuff' });
+    } else {
+      chips.push({ label: '难逃一死 · 等待最终危机', hint: `警报达到 ${ALARM_MAX} 且至少一座厄咒图腾存续后，攻击命中才会直接击倒目标。当前警报 ${state.alarm}/${ALARM_MAX}，图腾剩余 ${state.totems.length} 座。`, tone: 'neutral' });
+    }
   }
   if (state.hexHuntressActive) {
     chips.push({ label: '厄咒 · 猎杀戾气', hint: '咒术生效中：命中幸存者后额外累积恐惧。', tone: 'buff' });

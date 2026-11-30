@@ -4212,3 +4212,47 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   object-fit: contain !important; filter: drop-shadow(0 1px 3px #000) !important;
 }
 #app.immersive-game .floorplan .player-marker { overflow: visible !important; }
+
+
+/* 现场动态可读性：关键消息必须在地图上直接被看见，而不是藏在 10px 小字里。 */
+#app.immersive-game .map-event-feed{
+  width:min(430px,40vw)!important;max-height:48vh!important;overflow-y:auto!important;
+  padding:10px 12px!important;gap:7px!important;
+  background:rgba(5,8,12,.94)!important;border:1px solid rgba(206,170,125,.58)!important;
+  box-shadow:0 10px 34px rgba(0,0,0,.78)!important;backdrop-filter:blur(5px)!important;
+  pointer-events:none!important;z-index:32!important;
+}
+#app.immersive-game .map-event-feed-title{
+  display:block!important;font-size:12px!important;line-height:1.4!important;
+  font-weight:900!important;letter-spacing:1.8px!important;color:#f1d7b1!important;
+  padding:3px 2px 6px!important;border-bottom:1px solid rgba(206,170,125,.35)!important;
+}
+#app.immersive-game .map-event{
+  display:flex!important;flex-direction:column!important;gap:3px!important;
+  font-size:13px!important;line-height:1.55!important;font-weight:600!important;
+  padding:8px 10px!important;color:#e8e3dc!important;
+  background:rgba(30,34,39,.9)!important;border-left:3px solid rgba(160,174,185,.65)!important;
+  border-radius:2px!important;overflow-wrap:anywhere!important;
+}
+#app.immersive-game .map-event-kind{
+  font-size:10px!important;line-height:1.2!important;font-weight:900!important;
+  letter-spacing:1.2px!important;color:#b8c4cf!important;
+}
+#app.immersive-game .map-event.critical{
+  font-size:15px!important;line-height:1.55!important;font-weight:850!important;
+  color:#fff1df!important;background:rgba(86,35,29,.94)!important;
+  border-left:5px solid #e35b4d!important;
+  box-shadow:inset 0 0 18px rgba(190,55,43,.16)!important;
+}
+#app.immersive-game .map-event.critical .map-event-kind{font-size:11px!important;color:#ffd18c!important;}
+#app.immersive-game .map-event.latest{outline:1px solid rgba(240,205,154,.28)!important;}
+#app.immersive-game .activity-log-list{
+  font-size:13px!important;line-height:1.85!important;color:#e1d8ce!important;
+}
+#app.immersive-game .activity-log-toggle{font-size:12px!important;font-weight:800!important;}
+@media(max-width:900px){
+  #app.immersive-game .map-event-feed{width:min(360px,68vw)!important;max-height:36vh!important;right:6px!important;top:6px!important;padding:7px 8px!important;gap:5px!important;}
+  #app.immersive-game .map-event-feed-title{font-size:11px!important;}
+  #app.immersive-game .map-event{font-size:12px!important;padding:6px 8px!important;}
+  #app.immersive-game .map-event.critical{font-size:13px!important;}
+}

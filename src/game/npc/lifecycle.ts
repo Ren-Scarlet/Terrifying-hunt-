@@ -300,5 +300,9 @@ export function healPerson(host: NpcHost, state: GameState, person: Person, amou
   const maxHp = (person.statusEffects?.incurable ?? 0) > 0 ? SURVIVOR_INJURED_HP : SURVIVOR_MAX_HP;
   person.hp = Math.min(maxHp, person.hp + amount);
   if (person.hp > before && amount >= 2 && person.statusEffects?.deepWound) person.statusEffects.deepWound = 0;
-  if (person.hp > before) host.log(state, `${person.name} 的伤口被处理过（${person.hp}/${SURVIVOR_MAX_HP}）。`);
+  if (person.hp > before) {
+    host.log(state, person.hp >= SURVIVOR_MAX_HP
+      ? `${person.name} 治疗完成，伤势已完全恢复（${person.hp}/${SURVIVOR_MAX_HP}）。`
+      : `${person.name} 的伤口被处理过（${person.hp}/${SURVIVOR_MAX_HP}），仍需继续治疗。`);
+  }
 }

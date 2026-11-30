@@ -147,6 +147,9 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
     host.log(state, '鬼面发动攻击，夜幕隐匿解除。');
   }
   const target = host.findVictim(state, state.playerRoom, Infinity, false, targetId)!;
+  // 难逃一死只有在厄咒已启用、警报拉满、至少一座图腾仍存续时才真正生效。
+  // 在闪避判定前计算，避免状态已生效却仍被普通闪避分支吞掉命中。
+  const noedActive = state.hexNoedActive && state.alarm >= ALARM_MAX && state.totems.length > 0;
   // 对幸存者发动有效攻击（包括被闪避）就视为追逐已经开始，立即切入追逐音乐。
   // 嗜血奖励仍只在沿着这名目标的连续脚印移动时发放。
   const chaseJustStarted = state.chaseTargetId !== target.id;
@@ -156,7 +159,7 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   if (chaseJustStarted) host.log(state, `【追逐开始】你对 ${target.name} 发动攻击，追逐开始！`);
   // 警觉以上的幸存者可能侧身闪开这一刀；闪避会消耗这次攻击，但目标不会掉血。
   if (target.hp > 0 && target.alert >= 40 && target.blockedTurns <= 0 && !target.watched
-    && !(state.alarm >= 100 && state.totems.length > 0)) {
+    && !noedActive) {
     const dodgeChance = target.alert >= 75 ? 0.18 : 0.1;
     if (random() < dodgeChance) {
       state.energy -= attackCost;
@@ -211,7 +214,6 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   );
   const ambushStrike = ambushActive(state) && target.alert < 100 && alone;
   // 难逃一死：警报拉满（最终危机）之后才生效；图腾被拆光也会失效。
-  const noedActive = state.hexNoedActive && state.alarm >= ALARM_MAX && state.totems.length > 0;
   state.energy -= attackCost;
   if (state.killer === '护士' && state.nurseFollowUp) {
     state.huntCounters.nurseBlinkAttacks += 1;
@@ -246,16 +248,17 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   // 配件的「挥刀伤害」只在普通挥刀上生效，不放大厄咒/附身的一击倒地。
   const softPossess = state.possessed && hasEffect(state, 'possessHit', 'possessDamage');
   const baseDamage = noedActive || nightfallKill
-    ? SURVIVOR_MAX_HP
+    ? Math.max(target.hp, SURVIVOR_MAX_HP)
     : softPossess
       ? Math.max(1, effectTotal(state, 'possessHit', 'possessDamage'))
       : heavy && state.killer === '迈克尔·迈尔斯'
         ? SURVIVOR_MAX_HP
         : Math.min(SURVIVOR_MAX_HP, 1 + modifierValue(state, 'attackDamage'));
   const comboDamage = controlCombo && baseDamage < SURVIVOR_MAX_HP ? 1 : 0;
-  if (noedActive && target.role !== 'police') {
-    host.damagePerson(state, target, SURVIVOR_MAX_HP);
-    host.log(state, `难逃一死：厄咒图腾仍然存续，${target.name}被攻击后直接倒地（图腾剩余 ${state.totems.length} 座）。`);
+  if (noedActive) {
+    // 使用目标当前生命值而非固定 4 点：肉鸽强化等效果可能提高生命上限。
+    host.damagePerson(state, target, Math.max(target.hp, SURVIVOR_MAX_HP));
+    host.log(state, `难逃一死：最终危机已触发且厄咒图腾仍存续，${target.name}被命中后直接倒地（图腾剩余 ${state.totems.length} 座）。`);
   } else {
     host.damagePerson(state, target, baseDamage + comboDamage);
   }

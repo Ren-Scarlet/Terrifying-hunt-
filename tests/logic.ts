@@ -2536,12 +2536,14 @@ function caseNewPerkSystem(): void {
     `alarm=${noed.alarm} hp=${noedTarget.hp} totems=${noed.totems.length}`);
 
   noed.alarm = 100;
-  noedTarget.hp = 4;
+  // 肉鸽「皮糙肉厚」等效果可能让目标生命超过基础 4 点；难逃一死仍必须一击击倒。
+  noedTarget.hp = 6;
+  noedTarget.alert = 90;
   noed.energy = 6;
   noed.attackReady = true;
   noedTarget.room = noed.playerRoom;
   const noedAttack = attack(noed, noedTarget.id);
-  check('难逃一死：警报拉满且图腾仍在时，攻击命中直接倒地',
+  check('难逃一死：警报拉满且图腾仍在时，即使目标生命提高也会一击倒地',
     noed.totems.length > 0 && noedAttack && noed.people.some((person) => person.id === noedTarget.id && person.hp === 0),
     `alarm=${noed.alarm} attacked=${noedAttack} totems=${noed.totems.length} hp=${noedTarget.hp}`);
 
