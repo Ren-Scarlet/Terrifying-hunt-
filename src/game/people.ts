@@ -56,7 +56,7 @@ export function getPersonProfile(id: string, role: PersonRole = 'civilian'): Per
   if (!survivor) return fallbackProfile(id);
 
   const tags = survivor.threat
-    ? [THREAT_LABEL[survivor.threat], survivor.franchise ?? '知名角色']
+    ? [`角色特质：${THREAT_LABEL[survivor.threat]}`, survivor.franchise ?? '知名角色']
     : ['住户', survivor.franchise ?? '普通住客'];
   const bio = [survivor.bio];
   if (survivor.threat) bio.push(THREAT_DESC[survivor.threat]);
@@ -71,7 +71,7 @@ export function getPersonProfile(id: string, role: PersonRole = 'civilian'): Per
     bio,
     habit: survivor.threat === 'spiritual' ? '会低声重复别人还没说出口的话。' : '进屋前总要先看一眼窗户。',
     secret: survivor.threat
-      ? `他的威胁类型：${THREAT_LABEL[survivor.threat]}。`
+      ? `他的角色特质：${THREAT_LABEL[survivor.threat]}。`
       : '他知道自己不该出现在这份名单上。',
     franchise: survivor.franchise,
     threat: survivor.threat,
