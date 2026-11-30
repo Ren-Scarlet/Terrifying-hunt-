@@ -19,6 +19,7 @@ import {
   tickChase,
 } from '../src/game/npc/ai/chase';
 import { createSurvivorArchetypeRoster } from '../src/game/npc/ai/archetypes';
+import { dailyRoutineFor, routinePhaseForTurn } from '../src/game/npc/ai/routines';
 import type { RoomId } from '../src/game/types';
 
 let pass = 0;
@@ -74,6 +75,20 @@ check('标准十人局按 3/2/2/3 分配四类人格',
   && rosterCounts.steady === 3);
 check('人格只使用四种明确类型',
   roster.every((id) => ['avoidant', 'alarmist', 'curious', 'steady'].includes(id)));
+
+/* ---------------- 日常剧本 ---------------- */
+
+check('第 1–2 回合使用开局日常', routinePhaseForTurn(1) === 'opening' && routinePhaseForTurn(2) === 'opening');
+check('第 3–4 回合进入局中日常', routinePhaseForTurn(3) === 'middle' && routinePhaseForTurn(4) === 'middle');
+check('第 5 回合起进入后期日常', routinePhaseForTurn(5) === 'late' && routinePhaseForTurn(8) === 'late');
+check('逃避型日常偏好卧室/洗衣房等私密地点',
+  dailyRoutineFor('avoidant', 1).preferredRooms.some((room) => ['bedroom', 'nursery', 'laundry'].includes(room)));
+check('报警型日常偏好电话附近区域',
+  dailyRoutineFor('alarmist', 3).preferredRooms.some((room) => ['study', 'hall', 'foyer'].includes(room)));
+check('好奇型日常偏好调查地点',
+  dailyRoutineFor('curious', 3).preferredRooms.some((room) => ['conservatory', 'workshop', 'attic'].includes(room)));
+check('谨慎型拥有独立的日常活动',
+  dailyRoutineFor('steady', 1).activity !== dailyRoutineFor('curious', 1).activity);
 
 /* ---------------- 能力表 ---------------- */
 
