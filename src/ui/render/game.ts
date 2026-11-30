@@ -278,7 +278,7 @@ function powerButtonHtml(state: GameState, killer: KillerProfile): string {
       actionHint = state.nurseBlinkTargeting ? `点击地图 ${blinkRangeOf(state)} 格内的任意位置` : state.nurseFollowUp ? '闪现后攻击窗口可用' : reason || '穿墙闪现 · 1 AP';
     } else if (power.id === 'huntress_axe') {
       label = state.huntressAiming ? '取消飞斧瞄准' : '狩猎飞斧';
-      actionHint = state.huntressAiming ? '点击直线视野内的幸存者' : reason || `飞斧 ${state.hatchets}/${hatchetMax(state)} · 选择目标投掷（1 AP）`;
+      actionHint = state.huntressAiming ? '点击当前或已查看的相邻房间内的幸存者' : reason || `飞斧 ${state.hatchets}/${hatchetMax(state)} · 选择目标投掷（1 AP）`;
     } else if (power.id === 'myers_gaze') {
       label = state.possessed ? '恶魔附身中' : state.stalkMeter >= 100 ? '恶魔附身' : '尾随';
       actionHint = state.possessed

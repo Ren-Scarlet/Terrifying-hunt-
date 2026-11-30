@@ -172,11 +172,15 @@ export function npcWitnessEvent(host: NpcHost,
           : randomOf(['他袭击了那个人！', '救命！有人受伤了！', '快离开这里！']);
 
     const previousRoom = witness.room;
-    if (supernatural) {
-      // 面对超自然威胁，普通人优先逃命，不会像目击普通凶杀那样统一报警。
-      witness.activity = '目睹无法理解的恐怖，拼命逃离';
-      if (witness.movesThisTurn < REACT_MOVE_CAP && host.fleeAway(state, witness, true)) {
+    if (supernatural || event === 'attack') {
+      // 目睹同伴当场受袭时，不再把逃跑交给人格抽签或 startle 观察分支：所有目击者先撤离现场。
+      witness.activity = supernatural ? '目睹无法理解的恐怖，拼命逃离' : '目睹同伴遭到袭击，转身逃离';
+      const escaped = witness.movesThisTurn < REACT_MOVE_CAP && host.fleeAway(state, witness, true, true);
+      if (escaped) {
         witness.movesThisTurn += 1;
+      } else {
+        witness.activity = '目睹同伴遭到袭击，但退路被封锁';
+        host.log(state, `${witness.name} 想逃离袭击现场，但门锁、障碍或杀手位置挡住了退路。`);
       }
     } else {
       host.actOnInstinct(state, witness);

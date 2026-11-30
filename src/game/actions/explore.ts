@@ -238,7 +238,7 @@ export function cancelLookSelection(host: NpcHost, state: GameState): boolean {
   return true;
 }
 
-/** 查看相邻房间：消耗 1 点行动点，获得短暂视野。 */
+/** 查看相邻房间：消耗 1 AP，视野至少保留到下一回合结束。 */
 export function lookAtRoom(host: NpcHost, state: GameState, room: RoomId): boolean {
   if (state.phase !== 'playing' || !state.lookingAround) return false;
   if (!ROOM_MAP[state.playerRoom].neighbors.includes(room)) {
@@ -252,7 +252,8 @@ export function lookAtRoom(host: NpcHost, state: GameState, room: RoomId): boole
   }
   state.energy -= LOOK_COST;
   state.lookingAround = false;
-  host.scoutRoom(state, room, 1);
+  // 视野需要跨过本次回合结算，完整保留到下一回合；refreshVision 会在回合末扣 1。
+  host.scoutRoom(state, room, 2);
   host.log(state, `你屏住呼吸查看了「${roomName(room)}」（消耗 ${LOOK_COST} 点行动点）。`);
   state.attackReady = true;
   host.afterPlayerAction(state);

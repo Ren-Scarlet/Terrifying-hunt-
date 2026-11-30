@@ -675,6 +675,19 @@ function caseMyersStalkingAndFearRadius(): void {
     throwHuntressHatchet(huntress, hatchetTarget.id, true) && huntress.hatchets === 2 && hatchetTarget.hp === 3 &&
     huntress.huntCounters.hatchetHits === 1 && hatchetTarget.fear === 80 && hatchetTarget.room !== huntress.playerRoom);
 
+  const sideHuntress = createGame(STARTING_DECK, undefined, '女猎手');
+  const sideTarget = player(sideHuntress);
+  const sideRoom = ROOM_MAP[sideHuntress.playerRoom].neighbors[0];
+  sideTarget.room = sideRoom;
+  sideTarget.hidden = false;
+  sideHuntress.scouted[sideRoom] = 2;
+  sideHuntress.playerFacing = { x: 0, y: 0 };
+  sideHuntress.energy = 4;
+  sideHuntress.huntressAiming = true;
+  check('女猎手：已查看的侧向相邻房间也能选为飞斧目标',
+    throwHuntressHatchet(sideHuntress, sideTarget.id, true) && sideTarget.hp === 3 && sideHuntress.hatchets === 2,
+    `targetRoom=${sideTarget.room}`);
+
   const missedHatchet = createGame(STARTING_DECK, undefined, '女猎手');
   const missedTarget = player(missedHatchet);
   missedTarget.room = missedHatchet.playerRoom;
@@ -1217,9 +1230,9 @@ function caseWitnessFearAndUnifiedSabotage(): void {
   attackState.people.filter((p) => p.id !== victim.id && p.id !== witness.id && p.role !== 'police').forEach((p) => { p.room = 'attic'; p.hidden = true; });
   attackState.energy = 4; attackState.attackReady = true;
   const attacked = attack(attackState, victim.id);
-  check('目击袭击：同屋目击者不仅增加恐惧警戒，还会立刻改变行动',
-    attacked && witness.fear >= 22 && witness.alert >= 55,
-    `fear=${witness.fear} alert=${witness.alert}`);
+  check('目击袭击：同屋目击者增加恐惧警戒并立即逃离袭击现场',
+    attacked && witness.fear >= 22 && witness.alert >= 55 && witness.room !== attackState.playerRoom,
+    `fear=${witness.fear} alert=${witness.alert} room=${witness.room} player=${attackState.playerRoom}`);
 
   const murder = newGame();
   const murderVictim = murder.people.find((p) => p.role !== 'police' && p.hp > 0)!;
@@ -2690,11 +2703,15 @@ const looked = lookAtRoom(lookTest, selectedLookRoom);
 check(
   '查看：玩家点选后仅显示所选相邻房间并消耗 1 AP',
   looked && !lookTest.lookingAround && lookTest.energy === lookBefore - LOOK_COST &&
-    lookTest.scouted[selectedLookRoom] === 1 &&
+    lookTest.scouted[selectedLookRoom] === 2 &&
     lookNeighbors.filter((room) => room !== selectedLookRoom).every((room) => !lookTest.scouted[room]),
   `selected=${selectedLookRoom} AP ${lookBefore}→${lookTest.energy}`,
 );
 check('查看：不会把两格外房间一并点亮', !isRoomVisible(lookTest, lookFarRoom), `远处房间=${lookFarRoom}`);
+endTurn(lookTest);
+check('查看：结束当前回合后，已查看房间仍在下一回合保持可见',
+  lookTest.scouted[selectedLookRoom] === 1 && isRoomVisible(lookTest, selectedLookRoom),
+  `remaining=${lookTest.scouted[selectedLookRoom] ?? 0}`);
 const cancelLook = newGame();
 const cancelAp = cancelLook.energy;
 lookAround(cancelLook);

@@ -33,7 +33,8 @@ function trapPlacementBlockReason(host: NpcHost, state: GameState): string | nul
 function huntressTargetable(host: NpcHost, state: GameState, person: Person): boolean {
   if (person.role === 'police' || person.hp <= 0 || person.hidden || !host.isPersonVisible(state, person)) return false;
   if (person.room === state.playerRoom) return true;
-  return host.forwardRoom(state) === person.room;
+  // 已查看的相邻房间同样属于玩家明确获得的视野；不能只认朝向正前方。
+  return ROOM_MAP[state.playerRoom].neighbors.includes(person.room) && host.isRoomVisible(state, person.room);
 }
 
 export function sadakoTeleport(host: NpcHost, state: GameState, room: RoomId): boolean {
@@ -123,7 +124,7 @@ export function throwHuntressHatchet(host: NpcHost, state: GameState, targetId: 
   if (state.attackBlockedTurn === state.turn) { host.log(state, '本回合攻击动作已被打断，暂时无法投掷飞斧。'); return false; }
   const target = state.people.find((person) => person.id === targetId);
   if (!target || !huntressTargetable(host, state, target)) {
-    host.log(state, '飞斧未投出：只能选择可见、未倒地、未藏匿，且位于当前房间或正前方直线房间的幸存者。');
+    host.log(state, '飞斧未投出：只能选择当前房间或已看清的相邻房间内，未倒地、未藏匿的幸存者。');
     return false;
   }
   state.energy -= 1;
@@ -227,7 +228,7 @@ export function powerBlockReason(host: NpcHost, state: GameState, powerId: strin
     if (state.huntressAiming) return '再次点击可取消瞄准';
     if (state.hatchets <= 0) return '飞斧耗尽：请前往柜子补充';
     if (state.energy < 1) return '至少需要 1 点行动点';
-    if (!visibleMyersStalkTargets(host, state).some((person) => huntressTargetable(host, state, person))) return '视野内没有直线可命中的站立幸存者';
+    if (!visibleMyersStalkTargets(host, state).some((person) => huntressTargetable(host, state, person))) return '当前房间或已查看的相邻房间没有可投掷目标';
     return '';
   }
   if (powerId === 'myers_gaze') {
