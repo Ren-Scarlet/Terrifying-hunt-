@@ -10,13 +10,51 @@ import { roomDistance } from '../../navigation';
 import { nextStepToward } from '../../world/pathfinding';
 import { random } from '../../random';
 import { ROOM_MAP } from '../../rooms';
-import type { GameState, Person } from '../../types';
+import type { GameState, Person, RoomId } from '../../types';
 import { canStand, isLocked, isRoomLit, peopleInRoom } from '../../world/roomState';
 import type { NpcHost } from './host';
 import { effectiveFearRadius, isQuietMove, playerIsHidden } from './predicates';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
+}
+
+/**
+ * 追逐期间为每名幸存者保留一个稳定的逃跑目的地。
+ * 这避免 NPC 每次只挑「离杀手更远」的邻房，随后又因局部距离变化来回折返。
+ * 杀手占据原路线时会重新寻路；路线被截断后则选择另一处可达的安全房间。
+ */
+const fleeTargets = new WeakMap<GameState, Map<string, RoomId>>();
+
+function fleeTargetFor(state: GameState, person: Person): RoomId | null {
+  let targets = fleeTargets.get(state);
+  if (!targets) {
+    targets = new Map<string, RoomId>();
+    fleeTargets.set(state, targets);
+  }
+  const existing = targets.get(person.id);
+  if (existing && existing !== person.room && existing !== state.playerRoom
+    && !isLocked(state, existing) && canStand(state, existing)
+    && !state.barricades.includes(existing)
+    && nextStepToward(state, person.room, existing, [state.playerRoom]) !== null) {
+    return existing;
+  }
+
+  const candidates = (Object.keys(ROOM_MAP) as RoomId[])
+    .filter((room) => room !== person.room && room !== state.playerRoom
+      && !isLocked(state, room) && canStand(state, room)
+      && !state.barricades.includes(room)
+      && nextStepToward(state, person.room, room, [state.playerRoom]) !== null)
+    .sort((a, b) =>
+      roomDistance(b, state.playerRoom) - roomDistance(a, state.playerRoom)
+      || roomDistance(person.room, a) - roomDistance(person.room, b)
+      || a.localeCompare(b),
+    );
+
+  const selected = candidates[0] ?? null;
+  if (selected) targets.set(person.id, selected);
+  else targets.delete(person.id);
+  return selected;
 }
 
 /**
@@ -87,7 +125,18 @@ export function fleeAway(
     }
   }
 
-  // 被追但尚未决定逃生时，优先选择远离杀手的路；上一格会被暂时排除，防止 A→B→A 折返。
+  // 追逐中先锁定一个远端目的地，沿可达路径持续前进。
+  // 杀手进入路线节点后，寻路会绕开杀手；若整条路线失效，则重选目的地。
+  if (!destination && (state.chaseTargetId === person.id || person.alert >= 75)) {
+    const target = fleeTargetFor(state, person);
+    if (target) {
+      const route = nextStepToward(state, person.room, target, [state.playerRoom, ...(person.lastFleeRoom ? [person.lastFleeRoom] : [])]);
+      const fallbackRoute = route ?? nextStepToward(state, person.room, target, [state.playerRoom]);
+      if (fallbackRoute && options.includes(fallbackRoute)) destination = fallbackRoute;
+    }
+  }
+
+  // 非正式追逐阶段仍采用局部避险；上一格暂时排除，避免 A→B→A 折返。
   if (!destination) {
     const forwardOptions = options.filter((room) => room !== person.lastFleeRoom);
     const candidates = forwardOptions.length ? forwardOptions : options;
