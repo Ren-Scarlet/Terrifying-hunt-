@@ -203,7 +203,7 @@ export function movePlayer(host: NpcHost, state: GameState, room: RoomId): boole
   }
   // 走出了第一步，刀就收回来了：边走边砍是这个游戏的基本节奏
   state.attackReady = true;
-  host.updateFrenzy(state, from, room);
+  host.updateFrenzy(state, from, room, cost);
   host.afterPlayerAction(state);
 
   host.checkImmediateWin(state);

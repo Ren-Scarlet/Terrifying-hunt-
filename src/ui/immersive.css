@@ -4425,26 +4425,30 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
 .hit-feedback-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1800;
+  z-index: 2147483000;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(ellipse at center, transparent 38%, rgba(145, 0, 0, .34) 100%);
+  background:
+    radial-gradient(ellipse at center, transparent 24%, rgba(120, 0, 0, .58) 100%),
+    rgba(105, 0, 0, .16);
+  mix-blend-mode: screen;
 }
-#app.hit-feedback-active .hit-feedback-overlay { animation: hit-red-flash 220ms ease-out both; }
-#app.hit-feedback-active .map-viewport { animation: hit-screen-shake 180ms ease-out both; }
+body.hit-feedback-active .hit-feedback-overlay { animation: hit-red-flash 260ms ease-out both; }
+body.hit-feedback-active #app .map-viewport { animation: hit-screen-shake 220ms ease-out both; }
 @keyframes hit-red-flash {
   0% { opacity: 0; }
-  18% { opacity: 1; }
+  12% { opacity: 1; }
   100% { opacity: 0; }
 }
 @keyframes hit-screen-shake {
   0%,100% { translate: 0 0; }
-  18% { translate: -2px 1px; }
-  38% { translate: 2px -1px; }
-  58% { translate: -1px -1px; }
-  78% { translate: 1px 1px; }
+  16% { translate: -4px 2px; }
+  34% { translate: 4px -2px; }
+  52% { translate: -3px -1px; }
+  70% { translate: 2px 2px; }
+  86% { translate: -1px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #app.hit-feedback-active .map-viewport { animation: none; }
-  #app.hit-feedback-active .hit-feedback-overlay { animation-duration: 90ms; }
+  body.hit-feedback-active #app .map-viewport { animation: none; }
+  body.hit-feedback-active .hit-feedback-overlay { animation-duration: 120ms; }
 }

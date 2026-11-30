@@ -860,19 +860,26 @@ function snapshotSurvivorHp(state: GameState): Map<string, number> {
   return new Map(state.people.filter((person) => person.role !== 'police').map((person) => [person.id, person.hp]));
 }
 
+let hitFeedbackTimer = 0;
+
 function triggerHitFeedback(): void {
   let overlay = document.querySelector<HTMLElement>('.hit-feedback-overlay');
   if (!overlay) {
     overlay = document.createElement('div');
     overlay.className = 'hit-feedback-overlay';
     overlay.setAttribute('aria-hidden', 'true');
-    app.appendChild(overlay);
+    // 必须放在 #app 外：攻击后 render() 会整体替换 #app 的内容。
+    document.body.appendChild(overlay);
   }
-  app.classList.remove('hit-feedback-active');
-  // 强制重启动画，连续命中也能逐次反馈。
-  void app.offsetWidth;
-  app.classList.add('hit-feedback-active');
-  window.setTimeout(() => app.classList.remove('hit-feedback-active'), 240);
+  document.body.classList.remove('hit-feedback-active');
+  // 强制重启动画，连续命中也能逐次反馈；body 状态不会被游戏界面重绘清除。
+  void document.body.offsetWidth;
+  document.body.classList.add('hit-feedback-active');
+  if (hitFeedbackTimer) window.clearTimeout(hitFeedbackTimer);
+  hitFeedbackTimer = window.setTimeout(() => {
+    document.body.classList.remove('hit-feedback-active');
+    hitFeedbackTimer = 0;
+  }, 280);
 }
 
 function feedbackIfHealthDropped(before: Map<string, number>, state: GameState): void {
