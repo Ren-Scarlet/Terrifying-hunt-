@@ -68,6 +68,7 @@ import type { BloodwebOffer } from './game/progress';
 import type { RogueOffer, RogueRun } from './game/rogue';
 import { CABINET_ROOMS, ROOM_MAP } from './game/rooms';
 import { SURVIVOR_MAP } from './game/survivors';
+import { uiIcon } from './game/assetMap';
 import type { ExecutionMethodId } from './game/execution';
 import type { GameState, RoomId, SaveData } from './game/types';
 import {
@@ -158,6 +159,7 @@ let lastWanted = 0;
 /** 成功攻击后由下一次 render 消费，纯表现层，不进入存档或战斗状态。 */
 type AttackGhost = { roomId: string; element: HTMLElement; left: number; top: number; width: number; height: number; escapeAngle: number; trailClock: number };
 let pendingMapAttackTarget: string | null = null;
+let pendingSadakoAttackEffect = false;
 let pendingMapAttackGhost: AttackGhost | null = null;
 let heldMoveKey: string | null = null;
 let heldMoveTimer = 0;
@@ -524,6 +526,19 @@ function render(): void {
       app.classList.remove('map-attack');
       app.querySelectorAll<HTMLElement>('.attack-hit').forEach((node) => node.classList.remove('attack-hit'));
     }, 620);
+  }
+  if (pendingSadakoAttackEffect) {
+    pendingSadakoAttackEffect = false;
+    const marker = app.querySelector<HTMLElement>('.player-marker');
+    if (marker) {
+      const effect = document.createElement('img');
+      effect.className = 'sadako-attack-effect';
+      effect.src = uiIcon('sadakoAttack');
+      effect.alt = '';
+      effect.setAttribute('aria-hidden', 'true');
+      marker.appendChild(effect);
+      window.setTimeout(() => effect.remove(), 560);
+    }
   }
   const immersiveActive = Boolean(game && view.screen === 'game');
   app.classList.toggle('immersive-game', immersiveActive);
@@ -1200,7 +1215,9 @@ function createGameActions(): ActionTable {
       const victimIsSurvivor = game.people.some((person) => person.id === personId && person.role !== 'police');
       const hpBefore = snapshotSurvivorHp(game);
       const killsBefore = game.kills;
+      const energyBeforeAttack = game.energy;
       const hit = attack(game, personId);
+      if (game.killer === '贞子' && game.energy < energyBeforeAttack && !game.attackReady) pendingSadakoAttackEffect = true;
       feedbackIfHealthDropped(hpBefore, game);
       if (hit) {
         pendingMapAttackTarget = personId;
@@ -1383,7 +1400,9 @@ function createGameActions(): ActionTable {
       const survivorIdsBefore = new Set(game.people.filter((person) => person.role !== 'police').map((person) => person.id));
       const hpBefore = snapshotSurvivorHp(game);
       const kills = game.kills;
+      const energyBeforeAttack = game.energy;
       const hit = attack(game);
+      if (game.killer === '贞子' && game.energy < energyBeforeAttack && !game.attackReady) pendingSadakoAttackEffect = true;
       feedbackIfHealthDropped(hpBefore, game);
       if (hit) {
         pendingMapAttackTarget = game.lastAttackedId ?? null;
