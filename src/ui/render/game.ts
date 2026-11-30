@@ -569,7 +569,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
   const half = chipHalf(roomId);
   const slot = personSlot(roomId, personId, index);
   const axis = (value: number) => `clamp(${half}px, ${value.toFixed(1)}%, calc(100% - ${half}px))`;
-  return `position:absolute;left:${axis(slot.x)};top:${axis(slot.y)};transform:translate(-50%,-50%)`;
+  return `position:absolute;left:${axis(slot.x)};top:${axis(slot.y)};width:${half * 2}px;height:${half * 2}px;transform:translate(-50%,-50%)`;
 }
   const rooms = ROOMS.map((room) => {
     const visible = isRoomVisible(state, room.id);
