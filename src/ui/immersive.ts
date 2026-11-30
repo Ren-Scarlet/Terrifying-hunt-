@@ -310,6 +310,8 @@ export function syncImmersiveCamera(nextRoot: HTMLElement): void {
   }
   updateCameraControls();
   updateCamera(hasCamera);
+  // 即使镜头没有移动，气场名单变化后也要刷新边缘方向提示。
+  window.requestAnimationFrame(() => updateAuraEdgeIndicators());
 }
 
 function pan(dx: number, dy: number): void {
@@ -517,6 +519,7 @@ export function installImmersiveKeys(): void {
         if (heldPanFrame) window.cancelAnimationFrame(heldPanFrame);
         heldPanFrame = 0;
         heldPanLastTime = 0;
+        updateAuraEdgeIndicators();
       }
     }
   });
