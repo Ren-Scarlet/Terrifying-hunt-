@@ -3,6 +3,8 @@ name: Build isolated NPC lab preview
 on:
   push:
     branches: [feature/survivor-archetypes]
+  pull_request:
+    branches: [main]
 
 concurrency:
   group: github-pages
