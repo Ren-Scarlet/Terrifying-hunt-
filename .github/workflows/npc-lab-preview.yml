@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 concurrency:
-  group: github-pages
+  group: npc-lab-preview
   cancel-in-progress: true
 
 jobs:
