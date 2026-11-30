@@ -1345,6 +1345,8 @@ function caseFrenzy(): void {
   s.attackReady = true;
   v.room = s.playerRoom;
   v.hp = 4;
+  v.alert = 0;
+  v.watched = true;
   v.hidden = false;
   attack(s);
   check('U 砍中人杀戮清零', s.frenzy === 0, String(s.frenzy));
