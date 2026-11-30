@@ -28,6 +28,11 @@ jobs:
           ref: feature/survivor-archetypes
           path: npc-lab
 
+      - name: Stage special-execution audio from production library
+        run: |
+          mkdir -p npc-lab/public/assets/audio
+          cp production/public/assets/audio/点击地图中执行特殊数据的音效.ogg npc-lab/public/assets/audio/
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
