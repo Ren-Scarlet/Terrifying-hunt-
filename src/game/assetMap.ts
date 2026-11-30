@@ -68,6 +68,7 @@ export const ASSET_PATHS: AssetPaths = {
     statusDanger: 'assets/ui/危险.webp', statusDeepWound: 'assets/ui/深度伤口.webp',
     statusBleed: 'assets/ui/流血.webp', statusOblivious: 'assets/ui/浑然不觉.webp',
     statusIncurable: 'assets/ui/不治.webp', statusCursed: 'assets/ui/被诅咒.webp',
+    sadakoAttack: 'assets/ui/贞子攻击特效.webp',
     statusKill: 'assets/ui/杀戮.webp',
   },
 };
