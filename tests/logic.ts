@@ -125,15 +125,26 @@ import type { NpcHost } from '../src/game/npc/ai/host';
 let pass = 0;
 let fail = 0;
 
-check('开局会随机生成少量上锁住屋，且断电可解除电子门锁', (() => {
+check('开局随机锁门不会封锁玩家出生的大厅，且断电可解除电子门锁', (() => {
   const locked = createGame(['insidious', 'iron_grasp', 'iron_grasp', 'sloppy_butcher'], undefined, '迈克尔·迈尔斯');
   const room = Object.keys(locked.roomLocks)[0] as RoomId | undefined;
-  if (!room || !isLocked(locked, room)) return false;
+  if (!room || room === ENTRY_ROOM || room === 'exit' || isLocked(locked, ENTRY_ROOM) || !isLocked(locked, room)) return false;
   const circuit = locked.powerCircuits.find((item) => item.affectedRooms.includes(room));
-  if (!circuit) return false;
+  if (!circuit || !locked.log.some((line) => line.includes('电闸位置'))) return false;
   circuit.enabled = false;
   return !isLocked(locked, room);
 })());
+const lockExitTest = newGame();
+const lockExitRoom = ROOMS.find((room) => room.neighbors.some((neighbor) => !OBSTACLE_ROOMS.includes(neighbor)))!;
+const lockExitTarget = lockExitRoom.neighbors.find((neighbor) => !OBSTACLE_ROOMS.includes(neighbor))!;
+lockExitTest.playerRoom = lockExitRoom.id;
+lockExitTest.roomLocks[lockExitRoom.id] = 3;
+lockExitTest.roomLocks[lockExitTarget] = 0;
+lockExitTest.barricades = [];
+lockExitTest.clearedObstacles = [...OBSTACLE_ROOMS];
+lockExitTest.energy = 5;
+check('电子锁：玩家即使身处被锁住的房间，也始终可以离开', isLocked(lockExitTest, lockExitRoom.id) &&
+  moveBlockReason(lockExitTest, lockExitTarget) === null && canMoveTo(lockExitTest, lockExitTarget));
 const openingPopulation = newGame().survivorTotal;
 check('初始幸存者人数每局随机为 5–7 人，UI 使用本局实际总数', openingPopulation >= 5 && openingPopulation <= 7, `count=${openingPopulation}`);
 
