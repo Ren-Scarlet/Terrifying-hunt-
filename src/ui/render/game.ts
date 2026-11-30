@@ -2,6 +2,7 @@ import { CARD_MAP } from '../../game/cards';
 import { ALERT_LABEL, FEAR_LABEL, alertBand, fearBand } from '../../game/npc/ai/model';
 import { SURVIVOR_ARCHETYPES, survivorArchetypeOf } from '../../game/npc/ai/archetypes';
 import { dailyRoutineFor, routinePhaseForTurn } from '../../game/npc/ai/routines';
+import { chaseRouteHint } from '../../game/npc/ai/actions';
 import { characterImage, POWER_RARITY_BG, uiIcon } from '../../game/assetMap';
 import {
   ALARM_MAX,
@@ -719,6 +720,23 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     })
     .join('');
 
+  const chaseTarget = state.chaseTargetId ? state.people.find(person => person.id === state.chaseTargetId) : null;
+  const chaseCandidate = !chaseTarget && state.chaseCandidateId
+    ? state.people.find(person => person.id === state.chaseCandidateId)
+    : null;
+  const chaseRoute = chaseTarget ? chaseRouteHint(state, chaseTarget) : null;
+  const chasePanel = chaseTarget || chaseCandidate ? `
+    <section class="panel intel-subpanel" style="margin:0 0 12px;border:1px solid rgba(210,145,85,.7);background:rgba(24,14,12,.96);padding:12px">
+      <div class="panel-heading"><h2>${chaseTarget ? '正式追逐' : '追逐线索'}</h2><span>${chaseTarget ? '沿目标脚印持续追踪' : '双方已发现 · 追踪尚未成立'}</span></div>
+      <div style="font-size:13px;line-height:1.7">
+        目标：<b>${escape((chaseTarget ?? chaseCandidate)!.name)}</b><br>
+        ${chaseTarget
+          ? chaseRoute
+            ? `预计下一站：<b>${escape(roomName(chaseRoute.nextRoom))}</b>；当前逃跑方向：${escape(roomName(chaseRoute.destination))}。<br><span style="color:#d7b995">可抢先进入下一站堵路，或在通路布置捕兽夹；目标发现路线受阻后会尝试改道。</span>`
+            : '目标正在寻找可行路线，暂时无法预测下一站。'
+          : '目标已经开始逃跑，但你还没有沿着同一人的连续脚印追上。跟错脚印不会触发正式追逐音乐或杀戮值奖励。'}
+      </div>
+    </section>` : '';
   const npcLabEnabled = new URLSearchParams(window.location.search).get('npcLab') === '1';
   const npcLabPeople = state.people.filter(p => p.role !== 'police');
   const npcLabCounts = npcLabPeople.reduce((counts, person) => {
@@ -1137,6 +1155,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
       </div>
       <aside class="hunt-sidebar hunt-sidebar-left">
         <div class='intel-grid'>
+        ${chasePanel}
         ${npcLabPanel}
         <section class='panel survivor-roster-panel intel-subpanel'>
           <div class='panel-heading'><h2>幸存者列表</h2><span>存活 ${livingSurvivors.length} / ${state.survivorTotal} · 死亡 ${state.corpseMarkers.length}${unknownCount ? ` · 未确认 ${unknownCount}` : ''}</span></div>
