@@ -6,8 +6,7 @@
  */
 import { roomDistance } from '../../navigation';
 import { roomName } from '../../missions';
-import { random, randomOf } from '../../random';
-import { ROOM_MAP } from '../../rooms';
+import { ROOM_MAP, ROOMS } from '../../rooms';
 import type { GameState, Person, RoomId } from '../../types';
 import { nextStepToward } from '../../world/pathfinding';
 import { phoneWorks } from '../../world/phones';
@@ -17,9 +16,9 @@ import { type ChaseState, afterFlee, canFlee, createChaseState, tickChase } from
 import { CHASE } from './chase';
 import { decayAlert } from './model';
 import type { NpcHost } from './host';
-import { ACTIVITIES } from '../factory';
 import { canPlaceBarricade } from './predicates';
 import { nearestRoom, survivorArchetypeOf } from './archetypes';
+import { dailyRoutineFor } from './routines';
 
 /** 每个幸存者的追逐体力（按 id 记，避免往存档结构里加字段） */
 const chaseStates = new WeakMap<GameState, Map<string, ChaseState>>();
@@ -105,18 +104,42 @@ function moveTowardRoom(state: GameState, person: Person, target: RoomId | null 
   return true;
 }
 
-/** 日常移动：大部分时间只是原地做自己的事，偶尔走一间；别自己走进玩家怀里 */
+/**
+ * 日常移动：按人格剧本前往偏好的房间。
+ * 同一人格在同一阶段有稳定目标；不同 NPC 用稳定 ID 偏移分散目标，不会每次行动重掷随机数。
+ */
 function dailyMove(state: GameState, person: Person): boolean {
-  if (random() < 0.18) {
-    const options = ROOM_MAP[person.room].neighbors.filter((room) =>
-      room !== state.playerRoom && !state.barricades.includes(room));
-    if (options.length) {
-      person.room = randomOf(options);
-      person.activity = randomOf(ACTIVITIES);
-      return true;
-    }
+  const routine = dailyRoutineFor(survivorArchetypeOf(person), state.turn);
+  const activeRooms = new Set(ROOMS.map((room) => room.id));
+  const seed = [...person.id].reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 7);
+  const options = routine.preferredRooms
+    .map((room, index) => ({ room, index }))
+    .filter(({ room }) =>
+      activeRooms.has(room)
+      && room !== state.playerRoom
+      && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
+    )
+    .map(({ room, index }) => {
+      const occupants = peopleInRoom(state, room).filter((other) => other.id !== person.id && other.hp > 0 && !other.hidden).length;
+      const preferenceRank = (index - (seed % routine.preferredRooms.length) + routine.preferredRooms.length) % routine.preferredRooms.length;
+      return { room, score: roomDistance(person.room, room) * 10 + occupants * 3 + preferenceRank };
+    })
+    .sort((a, b) => a.score - b.score || a.room.localeCompare(b.room));
+
+  const target = options[0]?.room;
+  if (!target || target === person.room) {
+    person.activity = routine.activity;
+    return true;
   }
-  person.activity = randomOf(ACTIVITIES);
+
+  const step = nextStepToward(state, person.room, target, [state.playerRoom]);
+  if (!step) {
+    person.activity = routine.activity;
+    return true;
+  }
+
+  person.room = step;
+  person.activity = `正前往${roomName(target)}，${routine.activity}`;
   return true;
 }
 
