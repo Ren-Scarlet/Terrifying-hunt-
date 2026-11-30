@@ -44,8 +44,9 @@ jobs:
         run: |
           npm ci --prefix feature
           npm run check --prefix feature
-          npx --prefix feature vite build --base=/Terrifying-hunt-/feature-preview/
-          node feature/scripts/build-sw.mjs
+          cd feature
+          npx vite build --base=/Terrifying-hunt-/feature-preview/
+          node scripts/build-sw.mjs
       - name: Assemble production site and isolated preview
         run: |
           mkdir -p dist/feature-preview
