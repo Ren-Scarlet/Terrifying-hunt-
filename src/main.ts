@@ -535,7 +535,7 @@ function render(): void {
     effect.alt = '';
     effect.setAttribute('aria-hidden', 'true');
     document.body.appendChild(effect);
-    window.setTimeout(() => effect.remove(), 720);
+    window.setTimeout(() => effect.remove(), 260);
   }
   const immersiveActive = Boolean(game && view.screen === 'game');
   app.classList.toggle('immersive-game', immersiveActive);
