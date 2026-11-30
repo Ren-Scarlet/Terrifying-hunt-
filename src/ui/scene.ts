@@ -853,7 +853,10 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     for (const room of ROOMS) {
       if (!isRoomVisible(state, room.id)) continue;
       const r = rectOf(room.id, view);
-      const ambient = ROOM_AMBIENT[room.id] * (isRoomLit(state, room.id) ? 1 : 0.32);
+      // 有电房间明显抬亮；无电房间只保留极弱环境光，月光不算玩法照明。
+      const ambient = isRoomLit(state, room.id)
+        ? Math.max(ROOM_AMBIENT[room.id], 0.58)
+        : Math.min(ROOM_AMBIENT[room.id] * 0.12, 0.035);
       cutLight(d, r.x + r.w / 2, r.y + r.h / 2, Math.max(r.w, r.h) * 0.72, ambient);
     }
 
@@ -895,7 +898,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
           (horizontal ? along : win.side === 'left' ? r.x : r.x + r.w);
         const gy =
           (horizontal ? (win.side === 'top' ? r.y : r.y + r.h) : along);
-        cutLight(d, gx, gy, Math.max(span * 1.3, depth * 0.95), 0.9);
+        cutLight(d, gx, gy, Math.max(span * 1.3, depth * 0.95), isRoomLit(state, room.id) ? 0.72 : 0.12);
       }
     }
 
