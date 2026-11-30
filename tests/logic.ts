@@ -1363,6 +1363,20 @@ function caseFrenzy(): void {
   check('U 严格踩着脚印走会攒杀戮', s.frenzy > before, `${before} → ${s.frenzy}`);
 
   withRandomSource(() => 0.99, () => {
+    const sTier2 = newGame();
+    sTier2.powerCircuits.forEach((circuit) => { circuit.broken = true; });
+    const tier2Target = player(sTier2);
+    const tier2Room = openNeighbor(sTier2.playerRoom);
+    tier2Target.room = tier2Room;
+    tier2Target.hp = 4;
+    tier2Target.alert = 0;
+    sTier2.chaseCandidateId = tier2Target.id;
+    sTier2.trails = [{ room: sTier2.playerRoom, to: tier2Room, turn: sTier2.turn, clock: sTier2.trailClock, blood: false, personId: tier2Target.id }];
+    sTier2.frenzy = FRENZY_QTE_THRESHOLD;
+    sTier2.energy = 1;
+    movePlayer(sTier2, tier2Room);
+    check('U 嗜血 II 正确追踪不提前返还 AP', sTier2.energy === 0, `energy=${sTier2.energy}`);
+
     const s3 = newGame();
     const tracked = player(s3);
     const trackedRoom = openNeighbor(s3.playerRoom);
