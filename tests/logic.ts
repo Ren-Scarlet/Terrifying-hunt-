@@ -1361,8 +1361,8 @@ function caseFrenzy(): void {
     .forEach((person) => { person.room = 'attic'; person.hidden = true; });
   attackChase.energy = 4;
   withRandomSource(() => 0.99, () => attack(attackChase, attackVictim.id));
-  check('追逐规则：攻击后只记录候选目标，不立即播放追逐音乐',
-    attackChase.chaseTargetId === null && attackChase.chaseCandidateId === attackVictim.id,
+  check('追逐规则：对幸存者发动攻击立即进入正式追逐并切换追逐音乐状态',
+    attackChase.chaseTargetId === attackVictim.id && attackChase.chaseCandidateId === null,
     `target=${attackChase.chaseTargetId} candidate=${attackChase.chaseCandidateId}`);
 
   const candidateFlight = createGame(STARTING_DECK, undefined, '设陷者');
@@ -1386,6 +1386,25 @@ function caseFrenzy(): void {
     runner.room !== runnerRoomBefore && candidateFlight.chaseTargetId === null
       && candidateFlight.chaseCandidateId === runner.id,
     `room=${runnerRoomBefore}->${runner.room} chase=${candidateFlight.chaseTargetId}`);
+
+  const heldAtExit = createGame(STARTING_DECK, undefined, '设陷者');
+  const heldRunner = player(heldAtExit);
+  heldAtExit.escapeRooms = ['street_exit_west', 'street_exit_east'];
+  heldAtExit.playerRoom = 'kitchen';
+  heldRunner.room = heldAtExit.escapeRooms[0];
+  heldRunner.alert = 100;
+  heldRunner.fear = 20;
+  heldRunner.hidden = false;
+  heldRunner.escapeProgress = 0;
+  heldRunner.blockedTurns = 1;
+  heldAtExit.people.filter((person) => person.id !== heldRunner.id && person.role !== 'police')
+    .forEach((person) => { person.room = 'attic'; person.hidden = true; person.alert = 0; });
+  endTurn(heldAtExit);
+  check('牢牢紧握：本次行动被定身的幸存者不能直接从出口逃走',
+    heldAtExit.people.some((person) => person.id === heldRunner.id)
+      && heldAtExit.escaped === 0 && heldRunner.escapeProgress === 0 && heldRunner.blockedThisTurn === true,
+    `alive=${heldAtExit.people.some((person) => person.id === heldRunner.id)} escaped=${heldAtExit.escaped} progress=${heldRunner.escapeProgress} blocked=${heldRunner.blockedThisTurn}`);
+
 }
 
 /** V：杀戮满值不替玩家走第二步，而是每回合多给行动点 */

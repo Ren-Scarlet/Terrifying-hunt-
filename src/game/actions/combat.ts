@@ -147,12 +147,13 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
     host.log(state, '鬼面发动攻击，夜幕隐匿解除。');
   }
   const target = host.findVictim(state, state.playerRoom, Infinity, false, targetId)!;
-  // 攻击或受击只建立追逐候选；只有玩家沿着该幸存者的真实脚印移动，才正式进入追逐并播放追逐音乐。
-  if (state.chaseTargetId !== target.id) {
-    state.chaseTargetId = null;
-    state.chaseCandidateId = target.id;
-    state.chaseTurns = 0;
-  }
+  // 对幸存者发动有效攻击（包括被闪避）就视为追逐已经开始，立即切入追逐音乐。
+  // 嗜血奖励仍只在沿着这名目标的连续脚印移动时发放。
+  const chaseJustStarted = state.chaseTargetId !== target.id;
+  state.chaseTargetId = target.id;
+  state.chaseCandidateId = null;
+  state.chaseTurns = 0;
+  if (chaseJustStarted) host.log(state, `【追逐开始】你对 ${target.name} 发动攻击，追逐开始！`);
   // 警觉以上的幸存者可能侧身闪开这一刀；闪避会消耗这次攻击，但目标不会掉血。
   if (target.hp > 0 && target.alert >= 40 && target.blockedTurns <= 0 && !target.watched
     && !(state.alarm >= 100 && state.totems.length > 0)) {
@@ -181,6 +182,10 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
     const resistedFlashlight = state.possessed;
     host.interruptPlayer(state, `${flasher.name} 从旁边冲进来，手电筒正照着你的眼睛——这一刀落空了。`, flasher.id);
     if (!resistedFlashlight) {
+      // 手电筒会打断动作，但双方已经发现彼此，追逐目标仍然成立。
+      state.chaseTargetId = target.id;
+      state.chaseCandidateId = null;
+      state.chaseTurns = 0;
       if (target.hp > 0 && state.people.some((person) => person.id === target.id)) {
         host.fleeAway(state, target);
         target.alert = 100;

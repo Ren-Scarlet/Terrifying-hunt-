@@ -1189,7 +1189,7 @@ function createGameActions(): ActionTable {
     },
 
     'hide-carried-corpse': () => {
-      if (hideCarriedCorpse(currentGame())) playSfx('cabinet');
+      if (hideCarriedCorpse(currentGame())) playCabinetSearch();
       afterAction();
     },
 

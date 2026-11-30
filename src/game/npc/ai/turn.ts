@@ -18,6 +18,8 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 export function npcTurn(host: NpcHost, state: GameState): void {
+  // 每次 NPC 阶段重置标记；若本阶段被定身跳过行动，则保留到 escapePhase 结束。
+  state.people.forEach((person) => { person.blockedThisTurn = false; });
   host.sameRoomKillerReact(state, !state.sadakoHidden && !state.nightfallActive);
   // 红色人影只保留到下一次 NPC 回合开始，给玩家足够时间确认陷阱命中。
   state.people.forEach((person) => { person.trapTriggered = false; });
@@ -146,11 +148,13 @@ export function npcTurn(host: NpcHost, state: GameState): void {
     }
 
     if (person.blockedTurns > 0) {
+      person.blockedThisTurn = true;
       person.blockedTurns -= 1;
       person.activity = person.blockedTurns > 0 ? '被按在原地，动不了' : '扶着墙站起来';
       continue;
     }
     if (state.pinnedPeople.includes(person.id)) {
+      person.blockedThisTurn = true;
       person.activity = '被锁链钉住，无法动弹';
       continue;
     }

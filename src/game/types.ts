@@ -268,6 +268,8 @@ export interface Person {
   activity: string;
   /** 被限制移动的剩余回合（支配、钉住、恐惧、夹子） */
   blockedTurns: number;
+  /** 本次 NPC 阶段确实因定身跳过行动；供逃生结算识别。 */
+  blockedThisTurn?: boolean;
   /** 刚踩中捕兽夹：地图短暂显示红色人影。 */
   trapTriggered?: boolean;
   /** 流血：每回合结束掉血 */

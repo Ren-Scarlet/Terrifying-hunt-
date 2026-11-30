@@ -93,6 +93,7 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
       case 'block':
         selectPeople(state, op.who).forEach((p) => {
           p.blockedTurns = Math.max(p.blockedTurns, op.turns);
+          log(state, `${p.name} 被牢牢紧握，本次幸存者行动无法行动。`);
         });
         break;
       case 'status':

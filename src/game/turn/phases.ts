@@ -36,6 +36,15 @@ export function escapePhase(host: NpcHost, state: GameState): void {
       person.escapeProgress = 0;
       continue;
     }
+    // 定身、牢牢紧握或锁链钉住期间，不能在 NPC 行动受限时继续翻越逃生点。
+    // blockedThisTurn 覆盖 blockedTurns 在 NPC 阶段中途递减到 0 的边界。
+    if (person.blockedThisTurn || person.blockedTurns > 0 || state.pinnedPeople.includes(person.id)) {
+      if (person.escapeProgress > 0 || wantsToLeave(state, person)) {
+        person.activity = state.pinnedPeople.includes(person.id) ? '被锁链钉住，无法逃离' : '被控制住，无法逃离';
+        host.log(state, `${person.name} 被控制住了，无法继续逃离。`);
+      }
+      continue;
+    }
     if (!wantsToLeave(state, person)) continue;
     // 逃生点本身的房门被封锁时，NPC 不能穿过房门离开。
     if (isLocked(state, person.room)) {
