@@ -4,10 +4,8 @@
  * 人格不是随机台词或数值标签，而是影响决策优先级的规则配置。
  * 每局按权重抽取一组，再固定到每名幸存者身上；本局内不会重抽。
  */
-import type { Person, RoomId } from '../../types';
+import type { Person, RoomId, SurvivorArchetypeId } from '../../types';
 import { shuffle } from '../../random';
-
-export type SurvivorArchetypeId = 'avoidant' | 'alarmist' | 'curious' | 'steady';
 
 export interface SurvivorArchetype {
   id: SurvivorArchetypeId;
@@ -46,8 +44,6 @@ const ARCHETYPE_WEIGHTED_POOL: SurvivorArchetypeId[] = [
   'steady', 'steady', 'steady',
 ];
 
-type ArchetypedPerson = Person & { archetypeId?: SurvivorArchetypeId };
-
 export function createSurvivorArchetypeRoster(count: number): SurvivorArchetypeId[] {
   if (count <= 0) return [];
   const pool: SurvivorArchetypeId[] = [];
@@ -56,11 +52,11 @@ export function createSurvivorArchetypeRoster(count: number): SurvivorArchetypeI
 }
 
 export function assignSurvivorArchetype(person: Person, archetypeId: SurvivorArchetypeId): void {
-  (person as ArchetypedPerson).archetypeId = archetypeId;
+  person.archetypeId = archetypeId;
 }
 
 export function survivorArchetypeOf(person: Person): SurvivorArchetypeId {
-  return (person as ArchetypedPerson).archetypeId ?? 'steady';
+  return person.archetypeId ?? 'steady';
 }
 
 export function nearestRoom(from: RoomId, rooms: readonly RoomId[], distance: (a: RoomId, b: RoomId) => number): RoomId | null {
