@@ -331,15 +331,13 @@ export function playCabinetSearch(): void {
   if (muted) return;
   const playPart = (name: 'cabinet' | 'cabinetAfter', after?: () => void): void => {
     if (muted) return;
-    if (missing.has(name)) { after?.(); return; }
     const audio = new Audio(src(SFX_FILES[name]));
     audio.volume = VOLUME[name] ?? 0.65;
-    if (after) audio.addEventListener('ended', after, { once: true });
-    audio.addEventListener('error', () => {
-      missing.add(name);
-      after?.();
-    }, { once: true });
-    void audio.play().catch(() => {});
+    let advanced = false;
+    const advance = (): void => { if (advanced) return; advanced = true; after?.(); };
+    if (after) audio.addEventListener('ended', advance, { once: true });
+    audio.addEventListener('error', () => { missing.add(name); advance(); }, { once: true });
+    void audio.play().catch(() => advance());
   };
   playPart('cabinet', () => playPart('cabinetAfter'));
 }

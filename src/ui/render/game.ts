@@ -14,6 +14,8 @@ import {
   HAND_LIMIT,
   FRENZY_MAX,
   FRENZY_THRESHOLD,
+  FRENZY_TIER1_THRESHOLD,
+  FRENZY_QTE_THRESHOLD,
   HEALTH_LABEL,
   LOOK_COST,
   SEARCH_COST,
@@ -38,6 +40,7 @@ import {
   powerCooldown,
   visibleDisturbances,
   visibleTrails,
+  trailActionWindow,
   wipeBlockReason,
   WIPE_COST,
   SABOTAGE_COST,
@@ -372,7 +375,7 @@ function trailOverlay(state: GameState): string {
   const candidates = (state.trailRevealActions > 0
     ? visibleTrails(state)
     : visibleTrails(state).filter((t) => near.has(t.room) || near.has(t.to)))
-    .filter((trail) => state.trailClock - trail.clock <= 3)
+    .filter((trail) => state.trailClock - trail.clock <= trailActionWindow(state))
     .sort((a, b) => b.clock - a.clock);
   const seenPaths = new Set<string>();
   const segs = candidates.filter((trail) => {
@@ -401,7 +404,7 @@ function trailOverlay(state: GameState): string {
       // 鞋印默认脚趾朝上：旋转到「朝下一间屋」的方向
       const rot = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
       const age = state.trailClock - t.clock;
-      const cls = `footprint age-${Math.min(3, age)}${t.blood ? ' blood' : ''}${age <= 0 ? ' fresh' : ''}`;
+      const cls = `footprint age-${Math.min(3, age)}${t.blood ? ' blood' : ''}${age <= 0 ? ' fresh' : ''}${state.frenzy >= FRENZY_TIER1_THRESHOLD ? ' frenzy-clear' : ''}`;
       const opacity = Math.max(0.18, 1 - age * 0.24);
       // 贴图 + 滤镜染红：遮罩方案在 WebP 上会整块消失，滤镜方案跨浏览器稳定。
       return `<img class="${cls}" src="${uiIcon('trail')}" alt="" aria-hidden="true" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--rot:${rot.toFixed(1)}deg;--trail-opacity:${opacity.toFixed(2)}">`;
@@ -428,8 +431,12 @@ function killerBuffsHtml(state: GameState): string {
   if (state.possessed) {
     chips.push({ label: `恶魔附身 · ${state.possessTurns} 回合`, hint: '迈尔斯恶魔附身：挥刀直接击倒站立目标。', tone: 'buff' });
   }
-  if (state.frenzy >= FRENZY_MAX / 2) {
-    chips.push({ label: '杀戮沸腾 · 每回合 +2 AP', hint: '杀戮值已过半：每回合额外获得 2 点行动点。', tone: 'buff' });
+  if (state.frenzy >= FRENZY_QTE_THRESHOLD) {
+    chips.push({ label: '嗜血 III · QTE 处决', hint: '第三阶段：已解锁 QTE 处决。', tone: 'buff' });
+  } else if (state.frenzy >= FRENZY_THRESHOLD) {
+    chips.push({ label: '嗜血 II · 每回合 +1 AP', hint: '第二阶段：每个新回合额外获得 1 点行动点。', tone: 'buff' });
+  } else if (state.frenzy >= FRENZY_TIER1_THRESHOLD) {
+    chips.push({ label: '嗜血 I · 追踪本能', hint: '第一阶段：目标脚印更清晰，线索保留时间延长。', tone: 'buff' });
   }
   if (state.bonusDamage > 0) {
     chips.push({ label: `下一刀 +${state.bonusDamage}`, hint: '下一次攻击额外造成伤害，挥刀或擦刀后失效。', tone: 'buff' });
@@ -538,10 +545,10 @@ function personSlot(roomId: RoomId, personId: string, index: number): { x: numbe
   // 以网格而非微小随机偏移分配位置；同屋人数增加时向下一行扩展。
   const column = index % 3;
   const row = Math.floor(index / 3);
-  const jitterX = (hash % 5) - 2;
-  const jitterY = ((hash >> 5) % 5) - 2;
-  const x = 24 + column * 26 + jitterX;
-  const y = 48 + row * 19 + jitterY;
+  const jitterX = (hash % 3) - 1;
+  const jitterY = ((hash >> 5) % 3) - 1;
+  const x = 20 + column * 30 + jitterX;
+  const y = 28 + row * 20 + jitterY;
   return { x: Math.max(18, Math.min(78, x)), y: Math.max(42, Math.min(82, y)) };
 }
 
@@ -561,7 +568,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
   const half = chipHalf(roomId);
   const slot = personSlot(roomId, personId, index);
   const axis = (value: number) => `clamp(${half}px, ${value.toFixed(1)}%, calc(100% - ${half}px))`;
-  return `left:${axis(slot.x)};top:${axis(slot.y)}`;
+  return `position:absolute;left:${axis(slot.x)};top:${axis(slot.y)};transform:translate(-50%,-50%)`;
 }
   const rooms = ROOMS.map((room) => {
     const visible = isRoomVisible(state, room.id);
@@ -666,7 +673,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
           ${lockedHidden ? '' : people.map((p) => p.hp <= 0 && p.room === state.playerRoom && !state.carryPersonId
             ? `<div class="map-person-wrap" style="${personSlotStyle(room.id, p.id, people.indexOf(p))}">${personChip(p, false, false, undefined, !isRoomLit(state, p.room))}
                 <div class="person-world-actions">
-                  ${bloodPointTotal(state) >= QTE_EXECUTION_THRESHOLD ? `<button class="btn qte-execution-btn" data-action="execute-qte" data-person-id="${p.id}" ${qteExecutionBlockReason(state, p.id) ? 'disabled' : ''} title="QTE 处决：血点达到 ${QTE_EXECUTION_THRESHOLD} 后解锁，消耗 1 AP 并进入快速反应挑战；完美输入额外获得 300 血点">QTE 处决</button>` : ''}
+                  ${state.frenzy >= FRENZY_QTE_THRESHOLD ? `<button class="btn qte-execution-btn" data-action="execute-qte" data-person-id="${p.id}" ${qteExecutionBlockReason(state, p.id) ? 'disabled' : ''} title="QTE 处决：嗜血达到第三阶段后解锁，消耗 1 AP 并进入快速反应挑战；完美输入额外获得 300 血点">QTE 处决</button>` : ''}
                   <button class="btn" data-action="carry" data-person-id="${p.id}" ${state.energy < 1 ? 'disabled' : ''} title="抱起倒地幸存者：消耗 1 AP；抱起后可搬运到指定地点执行地点处决">抱起</button>
                   <button class="btn execute" data-action="execute-target" data-person-id="${p.id}" ${executeBlockReason(state, p.id) ? 'disabled' : ''} title="普通处决：消耗 1 AP，立即击杀倒地目标">普通处决</button>
                 </div>
@@ -688,9 +695,11 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
 
   const currentRect = ROOM_MAP[state.playerRoom].rect;
   const markerStyle = `left:${currentRect.left + currentRect.width / 2}%;top:${currentRect.top + currentRect.height / 2}%`;
+  const carriedPortrait = state.carryPersonId ? state.people.find((person) => person.id === state.carryPersonId) : null;
   const playerMarker = `
     <div class="player-marker" style="${markerStyle}" title="你在这里：${escape(killer.owner)}">
       ${killerFaceHtml(killer, 'marker')}
+      ${carriedPortrait ? `<span class="carried-survivor-marker" title="正在搬运：${escape(carriedPortrait.name)}"><img src="${characterImage(carriedPortrait.id)}" alt="${escape(carriedPortrait.name)}" onerror="this.style.display='none'"></span>` : ''}
       <span>你</span>
     </div>
   `;

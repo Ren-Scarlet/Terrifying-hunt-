@@ -23,6 +23,13 @@ function clamp(value: number, min: number, max: number): number {
 export function killPerson(host: NpcHost, state: GameState, person: Person): void {
   if (state.carryPersonId === person.id) state.carryPersonId = null;
   if (!state.people.some((p) => p.id === person.id)) return;
+  // 击杀与处决都能积累嗜血；处决奖励更高，流血死亡不冒领玩家的猎杀收益。
+  if (person.role !== 'police' && person.bleed <= 0 && !/流血/.test(person.activity)) {
+    const execution = state.executionScene?.victimId === person.id;
+    const gain = execution ? 30 : 20;
+    state.frenzy = clamp(state.frenzy + gain, 0, 100);
+    host.log(state, `嗜血 +${gain}：${execution ? '处决猎物' : '击杀猎物'}（${state.frenzy}/100）。`);
+  }
   const directWitnesses = person.role === 'police'
     ? 0
     : host.npcWitnessEvent(state, person.room, 'murder', person.id);
@@ -133,9 +140,6 @@ export function damagePerson(host: NpcHost, state: GameState, person: Person, am
     if (witnessAttack) host.npcWitnessEvent(state, person.room, 'attack', person.id);
     return;
   }
-  // 见血就清醒：杀戮值一脚踩空
-  state.frenzy = 0;
-
   const before = person.hp;
   if (affectFear) {
     // 配件「命中恐惧」在这里统一加；基础值走恐惧事件表。

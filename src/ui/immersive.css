@@ -4089,3 +4089,55 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   font-size: 11px !important;
   line-height: 1.55 !important;
 }
+
+
+/* Stable absolute survivor slots prevent large portraits from colliding in narrow rooms. */
+#app.immersive-game .floorplan .room-people {
+  position: absolute !important; inset: 0 !important; display: block !important;
+  width: auto !important; height: 100% !important; pointer-events: none;
+}
+#app.immersive-game .floorplan .room-people .person-chip {
+  position: absolute !important; display: flex !important; flex-direction: column;
+  align-items: center; justify-content: flex-start; width: 52px !important;
+  min-width: 52px !important; max-width: 52px !important; min-height: 0 !important;
+  padding: 2px !important; gap: 1px !important; pointer-events: auto;
+  transform: translate(-50%, -50%); background: rgba(8,10,12,.72);
+  border: 1px solid rgba(190,175,150,.24); border-radius: 7px;
+}
+#app.immersive-game .floorplan .room-people .person-chip .person-avatar-wrap,
+#app.immersive-game .floorplan .room-people .person-chip .person-avatar-wrap .person-avatar,
+#app.immersive-game .floorplan .room-people .person-chip > img {
+  flex: 0 0 42px !important; width: 42px !important; height: 42px !important;
+}
+#app.immersive-game .floorplan .room-people .person-chip > span:not(.person-avatar-wrap):not(.person-status-row):not(.chip-alert) {
+  display: block; max-width: 50px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-size: 8px; line-height: 1.1;
+}
+#app.immersive-game .floorplan .room-people .person-chip .chip-alert {
+  min-width: 0; height: auto; padding: 1px 3px; font-size: 8px; line-height: 1.1;
+}
+#app.immersive-game .floorplan .room-people .person-chip .person-status-row { top: -18px; gap: 2px; }
+#app.immersive-game .floorplan .room-people .person-chip .person-status-icon {
+  flex-basis: 16px; width: 16px; height: 16px; padding: 1px;
+}
+#app.immersive-game .person-avatar-wrap { position: relative; }
+#app.immersive-game .person-avatar-wrap .chip-sacrifice-frame {
+  position: absolute; inset: -5px; z-index: 3; border: 2px solid #d7a84d;
+  border-radius: 8px; box-shadow: 0 0 7px rgba(236,174,65,.9), inset 0 0 5px rgba(236,174,65,.45);
+  pointer-events: none;
+}
+#app.immersive-game .person-avatar-wrap .chip-sacrifice-mark {
+  position: absolute; z-index: 4; right: -8px; top: -8px; width: 20px; height: 20px;
+  object-fit: contain; filter: drop-shadow(0 1px 3px #000);
+}
+#app.immersive-game .floorplan .player-marker .carried-survivor-marker {
+  position: absolute; z-index: 12; right: -13px; bottom: -2px; width: 34px; height: 34px;
+  overflow: hidden; border: 2px solid rgba(220,190,145,.9); border-radius: 50%;
+  background: rgba(8,10,12,.96); box-shadow: 0 2px 8px #000, 0 0 9px rgba(220,160,95,.35);
+}
+#app.immersive-game .floorplan .player-marker .carried-survivor-marker img {
+  width: 100%; height: 100%; object-fit: cover;
+}
+#app.immersive-game .floorplan .footprint.frenzy-clear {
+  filter: brightness(1.55) drop-shadow(0 0 5px rgba(255,70,45,.95));
+}

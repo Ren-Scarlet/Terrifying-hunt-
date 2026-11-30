@@ -143,7 +143,7 @@ export function movePlayer(host: NpcHost, state: GameState, room: RoomId): boole
     state.energy -= 1;
     state.barricades = state.barricades.filter((r) => r !== room);
     host.log(state, `你试图撞开${roomName(room)}入口的木板，木板突然向你砸来！`);
-    host.interruptPlayer(state, '你撞上幸存者刚放下的木板，被重重砸晕！杀戮值清零。', state.chaseTargetId ?? 'dropped-pallet');
+    host.interruptPlayer(state, '你撞上幸存者刚放下的木板，被重重砸晕！嗜血值下降 25。', state.chaseTargetId ?? 'dropped-pallet');
     state.attackReady = true;
     host.afterPlayerAction(state);
     host.checkImmediateWin(state);

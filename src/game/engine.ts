@@ -12,7 +12,7 @@ import {
   trapDamageOf,
   trapHoldTurns,
 } from './modifiers';
-import { ESCAPE_ROOMS, BASE_AP, SABOTAGE_COST, POSSESS_TURNS, SURVIVOR_MAX_HP, SURVIVOR_INJURED_HP, REACT_MOVE_CAP, BLEEDOUT_TURNS, ALARM_MAX, HAND_LIMIT, FRENZY_THRESHOLD, FRENZY_AP_BONUS, WATCH_GAIN, SEARCH_COST, LOOK_COST, ATTACK_COST, PANIC_HOPS_ON_HIT, QTE_EXECUTION_THRESHOLD, QTE_PERFECT_BONUS } from './constants';
+import { ESCAPE_ROOMS, BASE_AP, SABOTAGE_COST, POSSESS_TURNS, SURVIVOR_MAX_HP, SURVIVOR_INJURED_HP, REACT_MOVE_CAP, BLEEDOUT_TURNS, ALARM_MAX, HAND_LIMIT, FRENZY_THRESHOLD, FRENZY_AP_BONUS, FRENZY_TIER1_THRESHOLD, WATCH_GAIN, SEARCH_COST, LOOK_COST, ATTACK_COST, PANIC_HOPS_ON_HIT, QTE_EXECUTION_THRESHOLD, QTE_PERFECT_BONUS } from './constants';
 import { drawCards } from './deck';
 import { executeOps } from './effects/runtime';
 import { createGame } from './setup';
@@ -281,8 +281,8 @@ export const TRAIL_TURNS = 3;
 /**
  * 痕迹保留最近五次「玩家行动」（不是按回合），给玩家足够时间追踪路线。
  */
-/** 脚印保留的行动次数：所有地图统一 3 次行动。 */
-const TRAIL_ACTION_WINDOW = 3;
+/** 基础脚印寿命；嗜血一阶段会进一步延长。 */
+const TRAIL_ACTION_WINDOW = 6;
 /** 天亮阶段：每 5 回合推进一次，共 4 个阶段。 */
 export const DAWN_PHASE_TURNS = 5;
 /** 天亮阶段不再额外增加全局警报。 */
@@ -296,8 +296,8 @@ const DISTURBANCE_WINDOW = 3;
 /** 杀戮值上限 / 激活阈值：满值后每回合多 2 行动点，由玩家自己决定怎么走 */
 export const FRENZY_MAX = 100;
 /** 每跟对一段脚印涨多少，跟丢一次掉多少 */
-const FRENZY_GAIN = 25;
-const FRENZY_LOSS = 20;
+const FRENZY_GAIN = 15;
+const FRENZY_LOSS = 10;
 
 /* ---------- 本轮新增：擦刀 / 守尸 / 追击热度 / 眩晕致盲 / 鬼面夜幕 ---------- */
 /** 每击杀一名幸存者，其他人的干活效率加成（恐惧催出来的拼命） */
@@ -599,8 +599,8 @@ function snapshotRooms(state: GameState): Map<string, RoomId> {
 }
 
 /** 脚印在多少次行动后淡出：统一 3 次行动。 */
-export function trailActionWindow(_state: GameState): number {
-  return TRAIL_ACTION_WINDOW;
+export function trailActionWindow(state: GameState): number {
+  return state.frenzy >= FRENZY_TIER1_THRESHOLD ? TRAIL_ACTION_WINDOW + 2 : TRAIL_ACTION_WINDOW;
 }
 
 /**
@@ -698,7 +698,7 @@ function afterPlayerAction(state: GameState): void {
   if (state.chaseTargetId) {
     const target = state.people.find((person) => person.id === state.chaseTargetId);
     if (!target || target.hp <= 0 || target.hidden
-      || !visibleTrails(state).some((trail) => trail.personId === target.id)) {
+      || (!isPersonVisible(state, target) && !visibleTrails(state).some((trail) => trail.personId === target.id))) {
       state.chaseTargetId = null;
       state.chaseTurns = 0;
     }
@@ -706,12 +706,22 @@ function afterPlayerAction(state: GameState): void {
   if (state.chaseCandidateId) {
     const candidate = state.people.find((person) => person.id === state.chaseCandidateId);
     if (!candidate || candidate.hp <= 0 || candidate.hidden
-      || !visibleTrails(state).some((trail) => trail.personId === candidate.id)) {
+      || (!isPersonVisible(state, candidate) && !visibleTrails(state).some((trail) => trail.personId === candidate.id))) {
       state.chaseCandidateId = null;
     }
   }
   checkScourgeShrine(state);
   sameRoomKillerReact(state, !state.sadakoHidden && !state.nightfallActive && state.lastPlayerRoom === state.playerRoom);
+  // 明亮房间里突然闯入杀手，会让在场幸存者立即进入强烈警戒；警戒达到逃跑档时由 NPC AI 接管。
+  if (state.playerRoom !== state.lastPlayerRoom && isRoomLit(state, state.playerRoom)) {
+    const startled = npcs(state).filter((person) => person.hp > 0 && !person.hidden && person.room === state.playerRoom);
+    startled.forEach((person) => {
+      person.alert = clamp(person.alert + 65, 0, 100);
+      person.fear = clamp(person.fear + 15, 0, 100);
+      person.activity = '在明亮灯光下发现杀手，惊慌失措';
+    });
+    if (startled.length) log(state, `灯光暴露了你的身影！${startled.map((person) => person.name).join('、')}警戒大幅上升，开始寻找逃生机会。`);
+  }
   const beforeReaction = snapshotRooms(state);
   npcReact(state);
   checkScourgeShrine(state);
@@ -746,8 +756,15 @@ function afterPlayerAction(state: GameState): void {
       log(state, `恶魔附身消耗 ${cost} 点尾随值（剩余 ${state.stalkMeter}/100）。`);
     }
   }
-  // 玩家的一次行动结束：痕迹的寿命按行动数走，不是按回合。
-  // 这让「跟着脚印走」变成一段短线索，走错再回头就真的断了。
+  // 灯光持续压制嗜血：每次玩家行动结算时，在有电照明的房间损失 8 点。
+  if (isRoomLit(state, state.playerRoom) && state.frenzy > 0) {
+    const beforeLightDrain = state.frenzy;
+    state.frenzy = Math.max(0, state.frenzy - 8);
+    if ((beforeLightDrain >= 50 && state.frenzy < 50) || (beforeLightDrain >= 25 && state.frenzy < 25)) {
+      log(state, `强光压制了你的猎杀欲望（${beforeLightDrain} → ${state.frenzy}）。`);
+    }
+  }
+  // 玩家的一次行动结束：痕迹的寿命按行动数走；一阶段会让线索更持久。
   state.trailClock += 1;
   state.lastPlayerRoom = state.playerRoom;
   pruneTrails(state);
@@ -908,7 +925,7 @@ function interruptPlayer(state: GameState, reason: string, actorId: string): voi
   if (/手电筒|木板/.test(reason)) addAlarm(state, 3);
   state.blindTurns = 1;
   state.attackReady = false;
-  state.frenzy = 0;
+  state.frenzy = Math.max(0, state.frenzy - 25);
   state.frenzyStreak = 0;
   state.chaseTargetId = null;
   state.chaseCandidateId = null;
@@ -1086,11 +1103,8 @@ function updateFrenzy(state: GameState, from: RoomId, to: RoomId): void {
   } else {
     state.frenzyStreak = 0;
     state.frenzy = Math.max(0, state.frenzy - FRENZY_LOSS);
-    // 走错路线立即结束正式追逐；候选目标可在脚印过期前重新追上。
-    if (state.chaseTargetId) {
-      state.chaseTargetId = null;
-      state.chaseTurns = 0;
-    }
+    // 走错路线会中断嗜血连击，但只要目标仍在视野中，追逐关系与音乐就不会突然消失。
+    // 目标离开视野且没有残留脚印时，统一由 afterPlayerAction 结束追逐。
   }
 }
 

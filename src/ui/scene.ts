@@ -1,4 +1,4 @@
-import { isLocked, isRoomExplored, isRoomVisible } from '../game/engine';
+import { isLocked, isRoomExplored, isRoomVisible, isRoomLit } from '../game/engine';
 import { OBSTACLE_ROOMS, ROOMS, ROOM_MAP, ROOM_EDGE_GAP_TOLERANCE } from '../game/rooms';
 import { BULBS, PROPS, ROOM_AMBIENT, ROOM_MATERIAL, ROOM_TINT, WINDOWS, type Bulb, type MatKind, type Prop, type WindowLight } from './scene/config';
 import type { GameState, RoomId } from '../game/types';
@@ -853,12 +853,14 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     for (const room of ROOMS) {
       if (!isRoomVisible(state, room.id)) continue;
       const r = rectOf(room.id, view);
-      cutLight(d, r.x + r.w / 2, r.y + r.h / 2, Math.max(r.w, r.h) * 0.72, ROOM_AMBIENT[room.id]);
+      const ambient = ROOM_AMBIENT[room.id] * (isRoomLit(state, room.id) ? 1 : 0.32);
+      cutLight(d, r.x + r.w / 2, r.y + r.h / 2, Math.max(r.w, r.h) * 0.72, ambient);
     }
 
     // 灯泡
     const lampPulse = new Map<RoomId, number>();
     for (const room of ROOMS) {
+      if (!isRoomLit(state, room.id)) continue;
       const bulbs = BULBS[room.id];
       if (!bulbs) continue;
       const r = rectOf(room.id, view);
@@ -1046,6 +1048,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     // 灯泡暖光
     for (const room of ROOMS) {
       if (!isRoomVisible(state, room.id)) continue;
+      if (!isRoomLit(state, room.id)) continue;
       const bulbs = BULBS[room.id];
       if (!bulbs) continue;
       const r = rectOf(room.id, view);
@@ -1151,15 +1154,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     ctx.fillRect(0, 0, w, h);
     ctx.globalCompositeOperation = 'source-over';
 
-    // 玩家脚底的接触阴影：人站在地上，不能像贴纸浮着
-    const ps = Math.min(pr.w, pr.h) * 0.16;
-    const sg = ctx.createRadialGradient(px, py + ps * 0.5, 1, px, py + ps * 0.5, ps * 2.1);
-    sg.addColorStop(0, 'rgba(0,0,0,.5)');
-    sg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = sg;
-    ctx.beginPath();
-    ctx.ellipse(px, py + ps * 0.5, ps * 2.1, ps * 1.1, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // 玩家标记使用立绘自身投影，不再叠加夸张的椭圆地面阴影。
 
     // 不再把尘埃粒子贴在玩家周围；保持人物标记干净，空气层由柔和雾气承担。
 
