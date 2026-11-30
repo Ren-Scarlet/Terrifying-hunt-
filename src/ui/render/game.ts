@@ -762,7 +762,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
           : '目标已经开始逃跑，但你还没有沿着同一人的连续脚印追上。跟错脚印不会触发正式追逐音乐或杀戮值奖励。'}
       </div>
     </section>` : '';
-  const npcLabEnabled = new URLSearchParams(window.location.search).get('npcLab') === '1';
+  const npcLabEnabled = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('npcLab') === '1';
   const npcLabPeople = state.people.filter(p => p.role !== 'police');
   const npcLabCounts = npcLabPeople.reduce((counts, person) => {
     const id = survivorArchetypeOf(person);
