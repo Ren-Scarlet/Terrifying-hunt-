@@ -278,7 +278,7 @@ export function createGame(
     .filter((room) => room !== ENTRY_ROOM && room !== EXIT_ROOM && room !== state.playerRoom
       && room !== mainCircuit?.breakerRoom
       && ROOM_MAP[ENTRY_ROOM].neighbors.includes(room)
-      && !!mainCircuit?.affectedRooms.includes(room)
+      && !!mainCircuit?.affectedRooms.includes(room))
     .slice(0, 1);
   lockedHomes.forEach((room) => { state.roomLocks[room] = state.mission.turns; });
 
