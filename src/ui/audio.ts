@@ -115,7 +115,7 @@ const MUSIC_FILES: Record<MusicTrack, string> = {
   ghostfaceChase: '杀手追逐音乐/鬼面追逐bgm.ogg',
 };
 const MUSIC_VOLUME: Record<MusicTrack, number> = {
-  menu: 0.4, bgm: 0.22, nurseChase: 0.28, myersChase: 0.28, sadakoChase: 0.28, ghostfaceChase: 0.28,
+  menu: 0.4, bgm: 0.22, nurseChase: 0.32, myersChase: 0.32, sadakoChase: 0.42, ghostfaceChase: 0.32,
 };
 
 const BASE =
