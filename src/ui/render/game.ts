@@ -775,6 +775,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
       <p style="font-size:12px;line-height:1.6;color:#e0d0b8;margin:6px 0 10px">这里显示所有幸存者的真实状态，包含迷雾外与躲藏者。人格决定日常偏好；警戒/恐惧升高时，求生反应会覆盖日常计划。</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
         ${(['avoidant','alarmist','curious','steady'] as const).map(id => `<span style="padding:5px 8px;border:1px solid rgba(210,175,125,.35);border-radius:6px;font-size:12px">${SURVIVOR_ARCHETYPES[id].name}：<b>${npcLabCounts[id] ?? 0}</b></span>`).join('')}
+        <span style="padding:5px 8px;border:1px solid rgba(210,175,125,.35);border-radius:6px;font-size:12px">本局幸存者：<b>${npcLabPeople.length} 人</b></span>
         <span style="padding:5px 8px;border:1px solid rgba(210,175,125,.35);border-radius:6px;font-size:12px">阶段：<b>${({opening:'开场',middle:'中段',late:'后段'})[routinePhaseForTurn(state.turn)]}</b></span>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
