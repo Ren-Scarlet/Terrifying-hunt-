@@ -4359,3 +4359,30 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   object-fit: cover !important;
   object-position: center 24% !important;
 }
+
+
+/* 所有房间的人物头像统一尺寸；旧版按房间大小缩成 22/30/38/44px，造成同局头像忽大忽小。 */
+#app.immersive-game:not(.mobile-game-active) .floorplan .room.room-size-small .room-people .person-chip,
+#app.immersive-game:not(.mobile-game-active) .floorplan .room.room-size-medium .room-people .person-chip,
+#app.immersive-game:not(.mobile-game-active) .floorplan .room.room-size-large .room-people .person-chip,
+#app.immersive-game:not(.mobile-game-active) .floorplan .room.room-size-open .room-people .person-chip {
+  width: 48px !important;
+  min-width: 48px !important;
+  max-width: 48px !important;
+  height: 48px !important;
+  min-height: 48px !important;
+  max-height: 48px !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+#app.immersive-game:not(.mobile-game-active) .floorplan .room-people .person-chip .person-avatar-wrap,
+#app.immersive-game:not(.mobile-game-active) .floorplan .room-people .person-chip .person-avatar-wrap .person-avatar,
+#app.immersive-game:not(.mobile-game-active) .floorplan .room-people .person-chip > img {
+  flex: 0 0 42px !important;
+  width: 42px !important;
+  min-width: 42px !important;
+  max-width: 42px !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+}
