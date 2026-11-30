@@ -1,6 +1,6 @@
-# 正式站、原有 /preview/ 与独立 /mobile-preview/ 共用 Pages 部署。
-# 正式部署时：根目录和 /preview/ 来自 main；/mobile-preview/ 固定来自手机重构分支。
-# PR 只构建检查，不尝试部署 Pages，避免 Pages 拒绝 PR 环境。
+# 正式站、整合测试版与独立手机预览共用 Pages 部署。
+# 根目录始终来自 main；/preview/ 固定来自 test/integrated-preview；
+# /mobile-preview/ 固定来自手机重构分支。测试版不会覆盖正式站文件。
 
 name: Build and deploy GitHub Pages
 
@@ -27,6 +27,12 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'main' }}
           path: production
 
+      - name: Checkout integrated test preview source
+        uses: actions/checkout@v4
+        with:
+          ref: test/integrated-preview
+          path: preview-source
+
       - name: Checkout mobile preview source
         uses: actions/checkout@v4
         with:
@@ -50,6 +56,7 @@ jobs:
           cache: npm
           cache-dependency-path: |
             production/package-lock.json
+            preview-source/package-lock.json
             mobile-source/package-lock.json
 
       - name: Install and validate production source
@@ -58,8 +65,13 @@ jobs:
           npm run check --prefix production
           npm run build --prefix production
 
-      # 手机预览来自独立分支：它坏掉不应该拖住正式站发布，所以标记成「允许失败」，
-      # 下面组装时如果 mobile-source/dist 不存在就跳过 /mobile-preview/。
+      - name: Install and validate integrated test preview
+        run: |
+          npm ci --prefix preview-source
+          npm run check --prefix preview-source
+          npm run build --prefix preview-source
+
+      # 手机预览允许失败，不影响正式站和整合测试版。
       - name: Install and validate mobile preview source
         continue-on-error: true
         run: |
@@ -71,11 +83,11 @@ jobs:
         run: |
           mkdir -p dist/preview dist/mobile-preview
           cp -a production/dist/. dist/
-          cp -a production/dist/. dist/preview/
+          cp -a preview-source/dist/. dist/preview/
           if [ -d mobile-source/dist ]; then
             cp -a mobile-source/dist/. dist/mobile-preview/
           else
-            echo "::warning::手机预览分支构建失败，本次只发布正式站与 /preview/"
+            echo "::warning::手机预览分支构建失败，本次跳过 /mobile-preview/"
           fi
 
       - uses: actions/configure-pages@v5
