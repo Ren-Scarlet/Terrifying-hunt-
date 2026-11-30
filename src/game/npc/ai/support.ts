@@ -39,7 +39,7 @@ export function barricadeRoom(host: NpcHost, state: GameState, person: Person): 
 /** 幸存者会主动前往被破坏的电闸，修复后恢复对应区域供电。 */
 export function repairBreaker(host: NpcHost, state: GameState, person: Person): boolean {
   const circuit = state.powerCircuits
-    .filter((item) => item.broken)
+    .filter((item) => item.broken && !item.permanent)
     .sort((a, b) => roomDistance(person.room, a.breakerRoom) - roomDistance(person.room, b.breakerRoom))[0];
   if (!circuit) return false;
 

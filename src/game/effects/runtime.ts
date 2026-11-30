@@ -327,6 +327,63 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
         state.stalkMeter = clamp(state.stalkMeter + op.amount, 0, 100);
         log(state, `尾随值 ${state.stalkMeter}/100。`);
         break;
+      case 'frenzy': {
+        const before = state.frenzy;
+        state.frenzy = clamp(state.frenzy + op.amount, 0, 100);
+        if (op.amount > 0) state.frenzyStreak = Math.max(state.frenzyStreak, 0);
+        log(state, `杀戮欲望 ${before} → ${state.frenzy}/100。`);
+        break;
+      }
+      case 'breakBreaker': {
+        const circuit = state.powerCircuits.find((c) => c.breakerRoom === state.playerRoom && !c.broken);
+        if (circuit) {
+          circuit.broken = true;
+          circuit.enabled = false;
+          circuit.flickerTurns = 0;
+          circuit.permanent = true;
+          state.sabotage = state.sabotage ?? [];
+          if (!state.sabotage.includes('lights')) state.sabotage.push('lights');
+          log(state, `工匠：${circuit.name}控制箱被彻底拆毁，再也修不好了。`);
+        } else {
+          log(state, '工匠：当前房间没有可破坏的电闸。');
+        }
+        break;
+      }
+      case 'scoutCrows': {
+        const rooms = state.crows ?? [];
+        if (!rooms.length) {
+          log(state, '鬼鸦谍影：这片猎场没有停着乌鸦的房间。');
+          break;
+        }
+        rooms.forEach((room) => {
+          scoutRoom(state, room, 2);
+          const here = npcs(state).filter((p) => p.hp > 0 && p.room === room);
+          here.forEach((p) => { p.fear = clamp(p.fear + op.fearAmount, 0, 100); });
+          if (here.length) log(state, `鬼鸦谍影：${roomName(room)}的乌鸦惊起，${here.length} 人恐惧 +${op.fearAmount}。`);
+        });
+        log(state, `鬼鸦谍影：${rooms.length} 处乌鸦聚集的房间视野已显现。`);
+        break;
+      }
+      case 'teleportToPanicked': {
+        const candidates = npcs(state)
+          .filter((p) => p.hp > 0 && p.fear >= 60)
+          .filter((p) => !state.powerCircuits.some((c) =>
+            !c.broken && c.enabled !== false && (c.flickerTurns ?? 0) <= 0 && c.affectedRooms.includes(p.room),
+          ))
+          .sort((a, b) => b.fear - a.fear);
+        const target = candidates[0];
+        if (!target) {
+          log(state, '恐慌降临：没有恐惧到失控又处于黑暗中的幸存者。');
+          break;
+        }
+        if (target.room !== state.playerRoom) {
+          state.playerRoom = target.room;
+          markExplored(state, target.room);
+          onPlayerEnter(state);
+        }
+        log(state, `恐慌降临：你循着尖叫摸进${roomName(target.room)}，扑向${target.name}。`);
+        break;
+      }
       case 'ambush': {
         state.ambushTurn = state.turn;
         log(state, '你收住了呼吸——这一回合推门进去，不会有任何人察觉。');
@@ -390,6 +447,14 @@ export function executeOps(state: GameState, ops: Op[], runtime: EffectRuntime):
           case 'bleedNextHit':
             state.bleedNextHit = true;
             log(state, '辣手屠夫：下一次命中会留下持续流血的伤口与血迹。');
+            break;
+          case 'lightEye':
+            state.lightEyeReady = true;
+            log(state, '光明之眼：下一次进入有灯照的房间时，杀戮欲望不会被灯光削弱。');
+            break;
+          case 'skipDrawNextTurn':
+            state.skipDrawNextTurn = true;
+            log(state, '耐力持久：这一回合多出的行动点，要用下回合的补牌来还。');
             break;
           case 'noAttackTurn':
             state.attackBlockedTurn = state.turn;

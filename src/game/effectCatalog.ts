@@ -12,6 +12,7 @@ export const WHO_OPTIONS = [
   ['markedAny', '全场标记目标'], ['allAny', '全场所有人'], ['fleeing', '正在逃跑的人'],
   ['downedHere', '当前房间倒地的人'], ['downedAny', '全场倒地的人'], ['injuredAny', '全场受伤的人'],
   ['bloodSacrifice', '本局血祭品'], ['randomAny', '全场随机一人'], ['unawareNearby', '相邻房间未察觉者'],
+  ['bleedingAny', '全场流血的人'], ['trackedHere', '当前房间被追踪者'],
 ] as const;
 
 export const DEST_OPTIONS = [
@@ -29,6 +30,7 @@ export const FLAG_OPTIONS = [
   ['hexHuntress', '猎杀戾气'], ['hexNoed', '难逃一死'], ['scourgeShrine', '鬼魔神龛'],
   ['distressing', '恐惧释放'], ['revealAura', '恶灵低语选房'], ['revealNearestTrail', '猎鹿者脚印'],
   ['bitterMurmur', '苦涩低语'], ['bleedNextHit', '辣手屠夫流血'], ['noAttackTurn', '本回合禁攻'],
+  ['lightEye', '光明之眼'], ['skipDrawNextTurn', '下回合不补牌'], ['anyPanicked', '存在黑暗恐惧目标'],
 ] as const;
 
 export const STATUS_OPTIONS = [
@@ -78,6 +80,10 @@ export const EFFECT_OPS: Record<Op['op'], EffectOpMeta> = {
   rescue: { label: '救援', fields: [['who', 'who']] },
   bleed: { label: '流血', fields: [['who', 'who'], ['amount', 'num']] },
   stalk: { label: '尾随', fields: [['amount', 'num']] },
+  frenzy: { label: '杀戮欲望', fields: [['amount', 'num']] },
+  breakBreaker: { label: '永久拆除电闸', fields: [] },
+  scoutCrows: { label: '侦查乌鸦房间', fields: [['fearAmount', 'num']] },
+  teleportToPanicked: { label: '瞬移到恐惧目标', fields: [] },
   silenceAlarm: { label: '封锁报警', fields: [['turns', 'num']] },
   ambush: { label: '伏击（进门不惊动）', fields: [] },
   flag: { label: '开关', fields: [['key', 'flag'], ['value', 'num']] },

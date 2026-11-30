@@ -453,6 +453,8 @@ export interface PowerCircuit {
   enabled?: boolean;
   /** 环境事件造成的临时熄灯回合数，不等于电闸被破坏。 */
   flickerTurns?: number;
+  /** 工匠：被永久拆毁，幸存者无法修复。 */
+  permanent?: boolean;
 }
 
 export interface GameState {
@@ -634,6 +636,10 @@ export interface GameState {
   totemInteractions: RoomId[];
   /** 图腾提供的下回合额外行动点 */
   bonusEnergyNextTurn: number;
+  /** 耐力持久：下回合跳过补牌，用完即清。 */
+  skipDrawNextTurn: boolean;
+  /** 光明之眼：下次进入有照明房间时不削减杀戮欲望。 */
+  lightEyeReady: boolean;
   /** 已被破坏的障碍物房间 */
   clearedObstacles: RoomId[];
 

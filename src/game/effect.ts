@@ -94,6 +94,8 @@ export type Who =
   | 'downedHere'
   | 'downedAny'
   | 'injuredAny'
+  /** 全场正在流血的幸存者 */
+  | 'bleedingAny'
   | 'bloodSacrifice'
   | 'randomAny'
   /** 相邻房间里还没察觉到你的人（藏起来的除外） */
@@ -123,7 +125,13 @@ export type FlagKey =
   | 'myersLastBest'
   | 'bitterMurmur'
   | 'bleedNextHit'
-  | 'noAttackTurn';
+  | 'noAttackTurn'
+  /** 下次进入有照明的房间时不削减杀戮欲望 */
+  | 'lightEye'
+  /** 耐力持久：下回合跳过补牌 */
+  | 'skipDrawNextTurn'
+  /** 是否存在恐惧失控且处于黑暗中的幸存者（仅用于前置检查） */
+  | 'anyPanicked';
 
 export type SabotageKey = 'phone' | 'exit' | 'lights';
 
@@ -145,6 +153,11 @@ export type Cond =
   /** 场上有没有不在你房间里的目标 */
   | { c: 'targetAway' }
   | { c: 'energy'; gte: number }
+  | { c: 'energyLte'; lte: number }
+  /** 当前房间是否没有照明 */
+  | { c: 'unlit' }
+  /** 是否处于正式追逐状态 */
+  | { c: 'chasing' }
   | { c: 'wanted'; gte?: number; lte?: number }
   | { c: 'alarm'; gte?: number; lte?: number }
   | { c: 'stalk'; gte: number }
@@ -224,6 +237,14 @@ export type Op =
   | { op: 'bleed'; who: Who; amount: number }
   /** 尾随值增减（迈尔斯专用，其它杀手没有这条槽） */
   | { op: 'stalk'; amount: number }
+  /** 杀戮欲望增减（血气追踪等卡） */
+  | { op: 'frenzy'; amount: number }
+  /** 永久破坏当前房间的电闸：幸存者无法再修复它 */
+  | { op: 'breakBreaker' }
+  /** 侦查本局停着乌鸦的房间；若里面有人则恐惧上升 */
+  | { op: 'scoutCrows'; fearAmount: number }
+  /** 瞬移到一名恐惧达标且处于黑暗中的幸存者房间 */
+  | { op: 'teleportToPanicked' }
   /** 让全场在 N 回合内无法报警 */
   | { op: 'silenceAlarm'; turns: number }
   /**

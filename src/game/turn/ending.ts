@@ -122,7 +122,12 @@ export function endTurn(host: NpcHost, state: GameState): void {
   state.people.forEach((p) => {
     p.movesThisTurn = 0;
   });
-  host.drawForPlayer(state, 1);
+  if (state.skipDrawNextTurn) {
+    state.skipDrawNextTurn = false;
+    host.log(state, '耐力持久的代价：这一回合没有补牌。');
+  } else {
+    host.drawForPlayer(state, 1);
+  }
   if (state.hand.length > HAND_LIMIT) {
     host.log(state, `当前手牌 ${state.hand.length} 张，超过上限 ${HAND_LIMIT}，请先选择弃牌。`);
   }

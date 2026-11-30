@@ -97,6 +97,14 @@ const CUSTOM_CARDS_WITHOUT_ART = new Set([
   'blood_scent',
   'blood_echo',
   'fear_feast',
+  // 作者原创的商店卡：暂无图鉴图标，等补图后从这份清单移除。
+  'dark_eyes',
+  'relentless',
+  'blood_track',
+  'light_eye',
+  'artisan',
+  'endurance',
+  'panic_blink',
 ]);
 
 export function cardImage(defId: string): string | undefined {

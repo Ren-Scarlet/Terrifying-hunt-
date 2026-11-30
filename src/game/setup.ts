@@ -218,6 +218,8 @@ export function createGame(
     brokenPhones: [],
     totemInteractions: [],
     bonusEnergyNextTurn: 0,
+    skipDrawNextTurn: false,
+    lightEyeReady: false,
     clearedObstacles: [],
     escaped: 0,
     barricades: [],

@@ -54,6 +54,8 @@ export function selectPeople(host: NpcHost, state: GameState, who: Who): Person[
       return npcs(state).filter((p) => p.hp <= 0);
     case 'injuredAny':
       return npcs(state).filter((p) => p.hp > 0 && p.hp <= SURVIVOR_INJURED_HP);
+    case 'bleedingAny':
+      return npcs(state).filter((p) => p.hp > 0 && (p.bleed ?? 0) > 0);
     case 'unawareNearby': {
       const near = ROOM_MAP[state.playerRoom].neighbors;
       return standing(state).filter((p) => !p.hidden && p.alert < 35 && near.includes(p.room));
@@ -78,6 +80,16 @@ export function checkCond(host: NpcHost, state: GameState, cond: Cond): boolean 
         .length >= cond.gte;
     case 'energy':
       return state.energy >= cond.gte;
+    case 'energyLte':
+      return state.energy <= cond.lte;
+    case 'unlit': {
+      const circuit = state.powerCircuits.some((c) =>
+        !c.broken && c.enabled !== false && (c.flickerTurns ?? 0) <= 0 && c.affectedRooms.includes(state.playerRoom),
+      );
+      return !circuit;
+    }
+    case 'chasing':
+      return !!state.chaseTargetId;
     case 'wanted':
       if (cond.gte !== undefined && state.wanted < cond.gte) return false;
       if (cond.lte !== undefined && state.wanted > cond.lte) return false;
@@ -108,6 +120,11 @@ export function checkCond(host: NpcHost, state: GameState, cond: Cond): boolean 
       if (cond.key === 'poltergeist') return state.poltergeist;
       if (cond.key === 'noAlarm') return state.noAlarmTurn;
       if (cond.key === 'exitBlocked') return state.exitBlockedTurns > 0;
+      if (cond.key === 'anyPanicked') {
+        return standing(state).some((p) => p.fear >= 60 && !state.powerCircuits.some((c) =>
+          !c.broken && c.enabled !== false && (c.flickerTurns ?? 0) <= 0 && c.affectedRooms.includes(p.room),
+        ));
+      }
       return false;
     case 'room':
       return state.playerRoom === cond.is;

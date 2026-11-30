@@ -757,11 +757,17 @@ function afterPlayerAction(state: GameState): void {
     }
   }
   // 灯光持续压制嗜血：每次玩家行动结算时，在有电照明的房间损失 8 点。
+  // 光明之眼会挡掉一次这样的削弱，随后失效。
   if (isRoomLit(state, state.playerRoom) && state.frenzy > 0) {
-    const beforeLightDrain = state.frenzy;
-    state.frenzy = Math.max(0, state.frenzy - 8);
-    if ((beforeLightDrain >= 50 && state.frenzy < 50) || (beforeLightDrain >= 25 && state.frenzy < 25)) {
-      log(state, `强光压制了你的猎杀欲望（${beforeLightDrain} → ${state.frenzy}）。`);
+    if (state.lightEyeReady) {
+      state.lightEyeReady = false;
+      log(state, '光明之眼：灯光这一次没能压住你的杀戮欲望。');
+    } else {
+      const beforeLightDrain = state.frenzy;
+      state.frenzy = Math.max(0, state.frenzy - 8);
+      if ((beforeLightDrain >= 50 && state.frenzy < 50) || (beforeLightDrain >= 25 && state.frenzy < 25)) {
+        log(state, `强光压制了你的猎杀欲望（${beforeLightDrain} → ${state.frenzy}）。`);
+      }
     }
   }
   // 玩家的一次行动结束：痕迹的寿命按行动数走；一阶段会让线索更持久。

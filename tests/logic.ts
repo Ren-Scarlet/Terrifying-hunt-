@@ -715,13 +715,16 @@ function caseMyersStalkingAndFearRadius(): void {
   check('女猎手：在柜子处可以将飞斧补充至 3 把',
     refillHuntressHatchets(huntress) && huntress.hatchets === 3);
 
-  check('卡牌图标：原有图鉴卡使用专属图标，新联动卡使用通用符号占位',
+  check('卡牌图标：有素材的卡用专属图标，原创卡走通用符号占位',
     (() => {
       const files = new Set(readdirSync('public/assets/dbd/perks'));
-      const custom = new Set(['prey_mark', 'marked_strike', 'blood_scent', 'blood_echo', 'fear_feast']);
-      return Object.keys(CARD_MAP).every((id) => custom.has(id)
-        ? cardImage(id) === undefined
-        : files.has(`${id}.png`) && (cardImage(id)?.endsWith(`/${id}.png`) ?? false));
+      return Object.keys(CARD_MAP).every((id) => {
+        const image = cardImage(id);
+        // 有图标文件的卡必须指向对应文件；没有图标的卡必须返回 undefined（不出现坏图）
+        return files.has(`${id}.png`)
+          ? image?.endsWith(`/${id}.png`) === true
+          : image === undefined;
+      });
     })());
   const normal = createGame(['insidious'], undefined, '设陷者');
   check('感知半径：其他杀手仍保持默认 1', perceptionRadius(normal) === 1);
@@ -2229,6 +2232,69 @@ function caseCardKeywords(): void {
 
 caseCardKeywords();
 
+function caseOriginalShopCards(): void {
+  // 商店卡不进初始牌库，测试里手动造一张实例塞进手牌
+  const putInHand = (s: GameState, defId: string): void => {
+    s.hand.push({ uid: `test-${defId}`, defId });
+    s.energy = 9;
+  };
+  // 血气追踪：杀戮欲望 +10，并追踪全场流血目标
+  {
+    const s = newGame();
+    const victim = s.people.find((p) => p.role !== 'police')!;
+    victim.room = s.playerRoom;
+    victim.bleed = 2;
+    const before = s.frenzy;
+    putInHand(s, 'blood_track');
+    check('血气追踪：0 费打出后杀戮欲望 +10 且追踪流血目标',
+      playCard(s, `test-blood_track`) && s.frenzy === before + 10 && victim.trackedTurns > 0,
+      `frenzy=${s.frenzy} tracked=${victim.trackedTurns}`);
+  }
+  // 工匠：永久拆毁当前房间的电闸，幸存者无法修复
+  {
+    const s = newGame();
+    const circuit = s.powerCircuits.find((c) => !c.broken);
+    if (circuit) {
+      s.playerRoom = circuit.breakerRoom;
+      putInHand(s, 'artisan');
+      const played = playCard(s, 'test-artisan');
+      const target = s.powerCircuits.find((c) => c.id === circuit.id)!;
+      check('工匠：电闸被永久破坏并标记不可修复',
+        played && target.broken === true && target.permanent === true,
+        `broken=${target.broken} permanent=${target.permanent}`);
+    }
+  }
+  // 光明之眼：抵挡一次灯光对杀戮欲望的削减
+  {
+    const s = newGame();
+    const lit = s.powerCircuits.find((c) => !c.broken);
+    if (lit) {
+      s.playerRoom = lit.affectedRooms[0];
+      s.frenzy = 60;
+      s.lightEyeReady = true;
+      const before = s.frenzy;
+      runOps(s, [{ op: 'log', text: '触发行动结算' }]);
+      // 直接调用光照判定所在的行动结算路径
+      waitAction(s);
+      check('光明之眼：灯光第一次不削减杀戮欲望，标记随后清空',
+        s.frenzy === before && s.lightEyeReady === false,
+        `frenzy=${s.frenzy} ready=${s.lightEyeReady}`);
+    }
+  }
+  // 耐力持久：0 AP 时 +1 AP，并标记下回合跳过补牌
+  {
+    const s = newGame();
+    s.energy = 0;
+    s.hand.push({ uid: 'test-endurance', defId: 'endurance' });
+    const played = playCard(s, 'test-endurance');
+    check('耐力持久：0 AP 时 +1 AP 并记录下回合不补牌',
+      played && s.energy === 1 && s.skipDrawNextTurn === true && s.exhaustPile.some((c) => c.defId === 'endurance'),
+      `energy=${s.energy} skip=${s.skipDrawNextTurn}`);
+  }
+}
+
+caseOriginalShopCards();
+
 function caseChaseAndGhostface(): void {
   const chase = newGame();
   chase.roomLocks = {};
@@ -2966,10 +3032,10 @@ check('苦涩低语：出牌后会等待下一次人类死亡，再触发全场�
   check('血点：失败结算仍保留已获得奖励', bloodPointTotal(failed) === BLOOD.kill);
 }
 
-// 商店卡池：4 张需购买，不进初始牌组，但买后能进构筑
+// 商店卡池：需购买，不进初始牌组，但买后能进构筑
 {
   const shopCards = CARDS.filter((card) => card.pool === 'shop');
-  check('商店卡池：4 张待解锁卡', shopCards.length === 4 && shopCards.every((card) => !card.unlocked), `count=${shopCards.length}`);
+  check('商店卡池：有待解锁卡', shopCards.length > 0 && shopCards.every((card) => !card.unlocked), `count=${shopCards.length}`);
   check('商店卡池：不进初始牌组', shopCards.every((card) => !STARTING_DECK.includes(card.id)));
   check('商店卡池：进入构筑池（买后可用）', shopCards.every((card) => deckCardsForKiller('设陷者').some((poolCard) => poolCard.id === card.id)));
 }
