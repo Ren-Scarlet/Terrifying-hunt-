@@ -27,7 +27,7 @@ export function killPerson(host: NpcHost, state: GameState, person: Person, caus
   if (person.role !== 'police' && person.bleed <= 0 && !/流血/.test(person.activity)) {
     const gain = cause === 'execution' ? 30 : 20;
     state.frenzy = clamp(state.frenzy + gain, 0, 100);
-    host.log(state, `嗜血 +${gain}：${execution ? '处决猎物' : '击杀猎物'}（${state.frenzy}/100）。`);
+    host.log(state, `嗜血 +${gain}：${cause === 'execution' ? '处决猎物' : '击杀猎物'}（${state.frenzy}/100）。`);
   }
   const directWitnesses = person.role === 'police'
     ? 0
