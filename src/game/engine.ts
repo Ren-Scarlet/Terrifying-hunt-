@@ -12,13 +12,13 @@ import {
   trapDamageOf,
   trapHoldTurns,
 } from './modifiers';
-import { ESCAPE_ROOMS, BASE_AP, SABOTAGE_COST, POSSESS_TURNS, SURVIVOR_MAX_HP, SURVIVOR_INJURED_HP, REACT_MOVE_CAP, BLEEDOUT_TURNS, ALARM_MAX, HAND_LIMIT, FRENZY_THRESHOLD, FRENZY_AP_BONUS, FRENZY_TIER1_THRESHOLD, WATCH_GAIN, SEARCH_COST, LOOK_COST, ATTACK_COST, PANIC_HOPS_ON_HIT, QTE_EXECUTION_THRESHOLD, QTE_PERFECT_BONUS } from './constants';
+import { ESCAPE_ROOMS, BASE_AP, SABOTAGE_COST, POSSESS_TURNS, SURVIVOR_MAX_HP, SURVIVOR_INJURED_HP, REACT_MOVE_CAP, BLEEDOUT_TURNS, ALARM_MAX, HAND_LIMIT, FRENZY_THRESHOLD, FRENZY_AP_BONUS, FRENZY_TIER1_THRESHOLD, FRENZY_TIER3_THRESHOLD, WATCH_GAIN, SEARCH_COST, LOOK_COST, ATTACK_COST, PANIC_HOPS_ON_HIT, QTE_EXECUTION_THRESHOLD, QTE_PERFECT_BONUS } from './constants';
 import { drawCards } from './deck';
 import { executeOps } from './effects/runtime';
 import { createGame } from './setup';
 export { drawCards } from './deck';
 export { createGame } from './setup';
-export { BASE_AP, SABOTAGE_COST, POSSESS_TURNS, SURVIVOR_MAX_HP, SURVIVOR_INJURED_HP, BLEEDOUT_TURNS, ALARM_MAX, HAND_LIMIT, FRENZY_THRESHOLD, FRENZY_AP_BONUS, FRENZY_TIER1_THRESHOLD, FRENZY_QTE_THRESHOLD, SEARCH_COST, LOOK_COST, ATTACK_COST, PANIC_HOPS_ON_HIT, QTE_EXECUTION_THRESHOLD, QTE_PERFECT_BONUS } from './constants';
+export { BASE_AP, SABOTAGE_COST, POSSESS_TURNS, SURVIVOR_MAX_HP, SURVIVOR_INJURED_HP, BLEEDOUT_TURNS, ALARM_MAX, HAND_LIMIT, FRENZY_THRESHOLD, FRENZY_AP_BONUS, FRENZY_TIER1_THRESHOLD, FRENZY_QTE_THRESHOLD, FRENZY_TIER3_THRESHOLD, SEARCH_COST, LOOK_COST, ATTACK_COST, PANIC_HOPS_ON_HIT, QTE_EXECUTION_THRESHOLD, QTE_PERFECT_BONUS } from './constants';
 import { ACTIVITIES, createPeople } from './npc/factory';
 import { HEALTH_LABEL } from './npc/catalog';
 export { HEALTH_LABEL } from './npc/catalog';
@@ -765,9 +765,7 @@ function afterPlayerAction(state: GameState): void {
     } else {
       const beforeLightDrain = state.frenzy;
       state.frenzy = Math.max(0, state.frenzy - 8);
-      if ((beforeLightDrain >= 50 && state.frenzy < 50) || (beforeLightDrain >= 25 && state.frenzy < 25)) {
-        log(state, `强光压制了你的猎杀欲望（${beforeLightDrain} → ${state.frenzy}）。`);
-      }
+      log(state, `照明压制你的杀戮欲望（${beforeLightDrain} → ${state.frenzy}，-8）。`);
     }
   }
   // 玩家的一次行动结束：痕迹的寿命按行动数走；一阶段会让线索更持久。
@@ -1101,28 +1099,27 @@ function updateFrenzy(state: GameState, from: RoomId, to: RoomId, movementCost =
     state.frenzyStreak += 1;
     state.frenzy = clamp(state.frenzy + FRENZY_GAIN, 0, FRENZY_MAX);
     awardBlood(state, 'hunt', '成功追踪', BLOOD.track, { key: 'track', limit: 3 });
-    // 刚跨过阈值：立刻补 2 点行动点，之后每回合也多 2 点。
-    // 绝不替玩家走第二步——走哪、走几格都由他自己点，不再像瞬移。
+    // 刚跨过一阶段：立刻补 1 点行动点，之后每回合也多 1 点。
+    // 绝不替玩家走第二步——走哪、走几格都由他自己点。
     if (before < FRENZY_THRESHOLD && state.frenzy >= FRENZY_THRESHOLD) {
       state.energy += FRENZY_AP_BONUS;
       log(state, `杀戮沸腾：多出 ${FRENZY_AP_BONUS} 点行动点，之后每回合也 +${FRENZY_AP_BONUS}。路你自己选。`);
     }
-    // 追踪移动不应与普通探索争夺同一份 AP：踩中当前追逐目标的正确方向脚印，
-    // 返还这一步实际消耗的移动费用。返还仅限正确的 from -> to 边，走错路不会获益。
-    if (movementCost > 0) {
-      const energyCap = state.maxEnergy + (state.frenzy >= FRENZY_THRESHOLD ? FRENZY_AP_BONUS : 0);
+    // 三阶段才获得追踪返还：仅返还沿当前目标正确 from -> to 脚印移动的实际 AP。
+    if (state.frenzy >= FRENZY_TIER3_THRESHOLD && movementCost > 0) {
+      const energyCap = state.maxEnergy + (state.frenzy >= FRENZY_TIER1_THRESHOLD ? FRENZY_AP_BONUS : 0);
       const beforeRefund = state.energy;
       state.energy = Math.min(energyCap, state.energy + movementCost);
       const refunded = state.energy - beforeRefund;
       if (refunded > 0) {
-        log(state, `【追踪势头】你踩准了目标的脚印，快速追进（返还 ${refunded} 点行动点）。`);
+        log(state, `【追踪势头】嗜血 III：踩准目标脚印，返还 ${refunded} 点行动点。`);
       }
     }
   } else {
+    // 跟错脚印只会中断连续追踪，不再惩罚杀戮欲望；没有目标时普通移动也不扣值。
     state.frenzyStreak = 0;
-    state.frenzy = Math.max(0, state.frenzy - FRENZY_LOSS);
-    // 走错路线会中断嗜血连击，但只要目标仍在视野中，追逐关系与音乐就不会突然消失。
-    // 目标离开视野且没有残留脚印时，统一由 afterPlayerAction 结束追逐。
+    if (targetId) log(state, '【追踪中断】这不是当前目标的脚印；杀戮欲望不受惩罚。');
+    // 只要目标仍在视野中，追逐关系与音乐不会突然消失；真正结束由 afterPlayerAction 判定。
   }
 }
 
