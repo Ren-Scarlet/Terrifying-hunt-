@@ -1201,7 +1201,6 @@ function createGameActions(): ActionTable {
       const ghosts = captureAttackGhosts();
       const victimIsSurvivor = game.people.some((person) => person.id === personId && person.role !== 'police');
       const hpBefore = snapshotSurvivorHp(game);
-      const killsBefore = game.kills;
       const hit = attack(game, personId);
       feedbackIfHealthDropped(hpBefore, game);
       if (hit) {
@@ -1211,7 +1210,6 @@ function createGameActions(): ActionTable {
         if (victimIsSurvivor) playSurvivorHit(SURVIVOR_MAP[personId]?.gender ?? 'male');
       }
       playKillerAttackSound(game);
-      if (game.kills > killsBefore) playSurvivorDeath(SURVIVOR_MAP[personId]?.gender ?? 'male');
       lastLogHead = game.log[0] ?? '';
       afterAction();
     },
@@ -1328,7 +1326,6 @@ function createGameActions(): ActionTable {
           const ghosts = captureAttackGhosts();
           const victimIsSurvivor = current.people.some((person) => person.id === personId && person.role !== 'police');
           const hpBefore = snapshotSurvivorHp(current);
-          const killsBefore = current.kills;
           const thrown = throwHuntressHatchet(current, personId, success);
           feedbackIfHealthDropped(hpBefore, current);
           if (thrown && success) {
@@ -1383,7 +1380,6 @@ function createGameActions(): ActionTable {
       const ghosts = captureAttackGhosts();
       const survivorIdsBefore = new Set(game.people.filter((person) => person.role !== 'police').map((person) => person.id));
       const hpBefore = snapshotSurvivorHp(game);
-      const kills = game.kills;
       const hit = attack(game);
       feedbackIfHealthDropped(hpBefore, game);
       if (hit) {
@@ -1535,7 +1531,6 @@ function createGameActions(): ActionTable {
     play: ({ target }) => {
       const game = currentGame();
       const ghosts = captureAttackGhosts();
-      const killsBefore = game.kills;
       const survivorIdsBefore = new Set(game.people.filter((person) => person.role !== 'police').map((person) => person.id));
       const oldLogs = new Set(game.log);
       const hpBefore = snapshotSurvivorHp(game);
