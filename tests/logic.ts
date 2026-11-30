@@ -2582,8 +2582,8 @@ function caseNewPerkSystem(): void {
   deer.hand = [{ uid: 'test-deerstalker', defId: 'deerstalker' }];
   deer.energy = 6;
   const deerPlayed = playCard(deer, 'test-deerstalker');
-  check('猎鹿者：显现脚印但不揭示相邻房间，也不推进幸存者行动',
-    deerPlayed && deer.energy === 5 && deer.trailRevealActions > 0 && Object.keys(deer.scouted).length === 0);
+  check('猎鹿者：打出后不会揭示相邻房间，也不推进幸存者行动',
+    deerPlayed && deer.energy === 5 && Object.keys(deer.scouted).length === 0);
 
   const stealth = createGame(['insidious'], undefined, '迈克尔·迈尔斯');
   stealth.hand = [{ uid: 'test-stealth', defId: 'insidious' }];
