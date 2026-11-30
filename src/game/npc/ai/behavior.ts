@@ -141,6 +141,7 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
 
   // 逃避型：恐惧达到 60 后，躲藏会成为本能反应，即使已经接近崩溃也优先寻找柜子。
   // 若所有柜子都不可用，才交回通用的崩溃/逃跑规则。
+  if (archetype === 'avoidant' && ctx.fear >= 60) {
     if (ctx.canHideHere) return { kind: 'hide', reason: 'avoidant_fear_hide' };
     if (ctx.hideTargetRoom) return { kind: 'seek_hide', reason: 'avoidant_seek_cabinet' };
   }
