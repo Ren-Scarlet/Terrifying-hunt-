@@ -880,7 +880,7 @@ function triggerHitFeedback(): void {
   hitFeedbackTimer = window.setTimeout(() => {
     document.body.classList.remove('hit-feedback-active');
     hitFeedbackTimer = 0;
-  }, 280);
+  }, 460);
 }
 
 function feedbackIfHealthDropped(before: Map<string, number>, state: GameState): void {
