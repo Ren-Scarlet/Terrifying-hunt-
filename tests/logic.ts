@@ -1487,6 +1487,7 @@ function caseFrenzyMobility(): void {
     const b = ROOM_MAP[a].neighbors.find((r) => !OBSTACLE_ROOMS.includes(r));
     if (!b) continue;
     s.trails = [];
+    s.powerCircuits.forEach((circuit) => { circuit.broken = true; });
     s.frenzy = FRENZY_TIER1_THRESHOLD;
     s.energy = 9;
     movePlayer(s, b);
