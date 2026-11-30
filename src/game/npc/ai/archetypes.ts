@@ -46,21 +46,21 @@ const ARCHETYPE_WEIGHTED_POOL: SurvivorArchetypeId[] = [
   'steady', 'steady', 'steady',
 ];
 
-const assigned = new WeakMap<Person, SurvivorArchetypeId>();
+type ArchetypedPerson = Person & { archetypeId?: SurvivorArchetypeId };
 
 export function createSurvivorArchetypeRoster(count: number): SurvivorArchetypeId[] {
   if (count <= 0) return [];
   const pool: SurvivorArchetypeId[] = [];
-  while (pool.length < count) pool.push(...ARCHETYPE_WEIGHTED_POOL);
-  return shuffle(pool.slice(0, count));
+  while (pool.length < count) pool.push(...shuffle(ARCHETYPE_WEIGHTED_POOL));
+  return pool.slice(0, count);
 }
 
 export function assignSurvivorArchetype(person: Person, archetypeId: SurvivorArchetypeId): void {
-  assigned.set(person, archetypeId);
+  (person as ArchetypedPerson).archetypeId = archetypeId;
 }
 
 export function survivorArchetypeOf(person: Person): SurvivorArchetypeId {
-  return assigned.get(person) ?? 'steady';
+  return (person as ArchetypedPerson).archetypeId ?? 'steady';
 }
 
 export function nearestRoom(from: RoomId, rooms: readonly RoomId[], distance: (a: RoomId, b: RoomId) => number): RoomId | null {
