@@ -1410,12 +1410,17 @@ function createGameActions(): ActionTable {
           circuit.enabled ? 'info' : 'warn',
         );
         playSfx('breaker');
+        lastLogHead = game.log[0] ?? lastLogHead;
       }
       afterAction();
     },
 
     'break-phone': () => {
-      if (breakPhone(currentGame())) playSfx('smash');
+      const game = currentGame();
+      if (breakPhone(game)) {
+        playSfx('smash');
+        lastLogHead = game.log[0] ?? lastLogHead;
+      }
       afterAction();
     },
 
@@ -1430,12 +1435,18 @@ function createGameActions(): ActionTable {
         } else {
           playSfx('smash');
         }
+        // 直接播放了这次破坏的专属音效，避免日志解析器再叠加第二种声音。
+        lastLogHead = game.log[0] ?? lastLogHead;
       }
       afterAction();
     },
 
     'destroy-item-box': ({ target }) => {
-      if (destroyItemBox(currentGame(), target.dataset.boxId)) playSfx('smash');
+      const game = currentGame();
+      if (destroyItemBox(game, target.dataset.boxId)) {
+        playSfx('smash');
+        lastLogHead = game.log[0] ?? lastLogHead;
+      }
       afterAction();
     },
 
@@ -1448,7 +1459,11 @@ function createGameActions(): ActionTable {
     'break-door': ({ target }) => {
       const room = target.dataset.room as RoomId | undefined;
       if (!room) return;
-      if (breakDoor(currentGame(), room)) playSfx('smash');
+      const game = currentGame();
+      if (breakDoor(game, room)) {
+        playSfx('smash');
+        lastLogHead = game.log[0] ?? lastLogHead;
+      }
       afterAction();
     },
 
@@ -1524,7 +1539,10 @@ function createGameActions(): ActionTable {
     'break-barricade': ({ target }) => {
       const game = currentGame();
       const room = target.dataset.room as RoomId | undefined;
-      if (room && breakBarricade(game, room)) playSfx('barricadeSmash');
+      if (room && breakBarricade(game, room)) {
+        playSfx('barricadeSmash');
+        lastLogHead = game.log[0] ?? lastLogHead;
+      }
       afterAction();
     },
 
