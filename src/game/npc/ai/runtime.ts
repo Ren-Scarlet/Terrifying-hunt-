@@ -49,15 +49,21 @@ function buildContext(state: GameState, person: Person): DecisionContext {
       })[0]
     : undefined;
   const availableCabinets = cabinetRoomsFor(state).filter((room) =>
-    !state.corpseMarkers.some((body) => body.room === room && body.hidden),
+    !state.corpseMarkers.some((body) => body.room === room && body.hidden)
+    && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
   );
   const hideTargetRoom = nearestRoom(person.room, availableCabinets, roomDistance);
-  const phoneTargetRoom = nearestRoom(person.room, state.phones.filter((room) => phoneWorks(state, room)), roomDistance);
+  const workingPhoneRooms = state.phones.filter((room) =>
+    phoneWorks(state, room)
+    && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
+  );
+  const phoneTargetRoom = nearestRoom(person.room, workingPhoneRooms, roomDistance);
   const noiseRoom = state.noiseRoom;
   const investigateRoom = noiseRoom
     && noiseRoom !== person.room
     && noiseRoom !== state.playerRoom
     && roomDistance(person.room, noiseRoom) <= 2
+    && nextStepToward(state, person.room, noiseRoom, [state.playerRoom]) !== null
       ? noiseRoom
       : null;
 
