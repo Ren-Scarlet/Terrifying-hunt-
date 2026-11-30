@@ -1,6 +1,7 @@
 import { CARD_MAP } from '../../game/cards';
 import { ALERT_LABEL, FEAR_LABEL, alertBand, fearBand } from '../../game/npc/ai/model';
 import { SURVIVOR_ARCHETYPES, survivorArchetypeOf } from '../../game/npc/ai/archetypes';
+import { dailyRoutineFor, routinePhaseForTurn } from '../../game/npc/ai/routines';
 import { characterImage, POWER_RARITY_BG, uiIcon } from '../../game/assetMap';
 import {
   ALARM_MAX,
@@ -617,7 +618,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
             : !state.lookingAround && !state.huntressAiming && adjacent && !barricaded
               ? `<button type="button" class="room-hit ${reachable ? '' : 'blocked'}" data-action="move" data-room="${room.id}" aria-label="${escape(moveHint)}" title="${escape(moveHint)}"></button>`
               : ''}
-        ${isRoomVisible(state, room.id) && (state.crowTriggered ?? []).includes(room.id) && state.crowAlerts?.[room.id] !== undefined && state.trailClock - state.crowAlerts[room.id]! <= 4
+        ${(state.crowTriggered ?? []).includes(room.id) && state.crowAlerts?.[room.id] !== undefined && state.trailClock - state.crowAlerts[room.id]! <= 4
           ? `<span class="global-ping crow" title="乌鸦被惊起：${escape(room.name)}有人行动">${icon('crow', 'crow-icon tiny')}</span>`
           : ''}
         ${state.escapeRooms.includes(room.id)
@@ -719,22 +720,42 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     .join('');
 
   const npcLabEnabled = new URLSearchParams(window.location.search).get('npcLab') === '1';
+  const npcLabPeople = state.people.filter(p => p.role !== 'police');
+  const npcLabCounts = npcLabPeople.reduce((counts, person) => {
+    const id = survivorArchetypeOf(person);
+    counts[id] = (counts[id] ?? 0) + 1;
+    return counts;
+  }, {} as Record<string, number>);
   const npcLabPanel = npcLabEnabled ? `
-    <section class="panel intel-subpanel" style="margin-top:12px;border:1px solid rgba(190,150,90,.55);background:rgba(18,15,14,.96);padding:14px">
+    <section class="panel intel-subpanel" style="margin:0 0 12px;border:1px solid rgba(220,170,95,.75);background:rgba(18,15,14,.98);padding:14px">
       <div class="panel-heading"><h2>NPC 实况实验室</h2><span>开发测试 · 全员数据</span></div>
-      <p style="font-size:12px;line-height:1.6;color:#c9b99f;margin:6px 0 10px">此面板会显示所有幸存者的真实状态，包括当前视野外与躲藏中的角色。普通游戏不会显示这些全知信息。用「等待」或「结束回合」观察 NPC 的实际决策。</p>
+      <p style="font-size:12px;line-height:1.6;color:#e0d0b8;margin:6px 0 10px">这里显示所有幸存者的真实状态，包含迷雾外与躲藏者。人格决定日常偏好；警戒/恐惧升高时，求生反应会覆盖日常计划。</p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+        ${(['avoidant','alarmist','curious','steady'] as const).map(id => `<span style="padding:5px 8px;border:1px solid rgba(210,175,125,.35);border-radius:6px;font-size:12px">${SURVIVOR_ARCHETYPES[id].name}：<b>${npcLabCounts[id] ?? 0}</b></span>`).join('')}
+        <span style="padding:5px 8px;border:1px solid rgba(210,175,125,.35);border-radius:6px;font-size:12px">阶段：<b>${({opening:'开场',middle:'中段',late:'后段'})[routinePhaseForTurn(state.turn)]}</b></span>
+      </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <button type="button" class="btn" data-action="wait" ${state.energy < 1 ? 'disabled' : ''}>推进 NPC 行动 · 1 AP</button>
-        <button type="button" class="btn primary" data-action="end-turn">结束回合 · 全员行动</button>
+        <button type="button" class="btn" data-action="wait" ${state.energy < 1 ? 'disabled' : ''}>等待 · 推进一次 NPC 行动（1 AP）</button>
+        <button type="button" class="btn primary" data-action="end-turn">结束回合 · 完整回合推进</button>
       </div>
       <div style="display:grid;gap:8px">
-        ${state.people.filter(p => p.role !== 'police').map(p => {
-          const archetype = SURVIVOR_ARCHETYPES[survivorArchetypeOf(p)];
+        ${npcLabPeople.map(p => {
+          const archetypeId = survivorArchetypeOf(p);
+          const archetype = SURVIVOR_ARCHETYPES[archetypeId];
+          const routine = dailyRoutineFor(archetypeId, state.turn);
           const stateLabel = p.hp <= 0 ? '倒地' : p.hidden ? '躲藏中' : p.escapeProgress > 0 ? '正在逃生' : '行动中';
-          return `<article style="padding:9px 10px;border:1px solid rgba(180,155,120,.22);border-radius:8px;background:rgba(255,255,255,.025)">
-            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${escape(p.name)} · ${archetype.name}</b><small style="color:#d4b47d">${stateLabel}</small></div>
-            <div style="font-size:11px;color:#b9aa96;margin:4px 0">${escape(archetype.description)}</div>
-            <div style="font-size:12px;line-height:1.65">真实位置：${escape(roomName(p.room))}　生命：${p.hp}/4<br>警戒：${p.alert}/100　恐惧：${p.fear}/100　${p.armed ? '持有武器' : '未持武器'}<br>当前行为：<b>${escape(p.activity || '暂无')}</b>${p.lastFleeRoom ? `<br>上次逃离房间：${escape(roomName(p.lastFleeRoom))}` : ''}</div>
+          const explanation = p.hp <= 0 ? '倒地状态：等待救援或流血结算。'
+            : p.hidden ? '躲藏状态：暂时留在柜中，警戒会逐渐下降。'
+            : p.alert >= 75 ? '高度警戒：求生反应优先，可能逃跑、躲藏、封门或报警；日常计划暂停。'
+            : p.alert >= 40 ? '警戒状态：会优先处理危险、观察环境或寻找求救手段。'
+            : p.alert >= 12 ? '怀疑状态：可能停下日常活动，观察或调查异常。'
+            : `日常状态：${routine.activity}。偏好地点：${routine.preferredRooms.map(roomName).join('、')}。`;
+          return `<article style="padding:10px;border:1px solid rgba(180,155,120,.28);border-radius:8px;background:rgba(255,255,255,.035)">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${escape(p.name)} · ${archetype.name}</b><small style="color:#e4bf7d">${stateLabel}</small></div>
+            <div style="font-size:11px;color:#c4b49f;margin:4px 0">${escape(archetype.description)}</div>
+            <div style="font-size:12px;line-height:1.65">真实位置：${escape(roomName(p.room))}　生命：${p.hp}/4<br>警戒：${p.alert}/100　恐惧：${p.fear}/100　${p.armed ? '持有武器' : '未持武器'}<br>当前行为：<b>${escape(p.activity || '暂无')}</b></div>
+            <div style="font-size:11px;line-height:1.55;color:#e5cfa8;margin-top:5px"><b>行为解释：</b>${escape(explanation)}</div>
+            ${p.lastFleeRoom ? `<div style="font-size:11px;color:#b9aa96;margin-top:3px">上次逃离房间：${escape(roomName(p.lastFleeRoom))}</div>` : ''}
           </article>`;
         }).join('')}
       </div>
@@ -1116,11 +1137,11 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
       </div>
       <aside class="hunt-sidebar hunt-sidebar-left">
         <div class='intel-grid'>
+        ${npcLabPanel}
         <section class='panel survivor-roster-panel intel-subpanel'>
           <div class='panel-heading'><h2>幸存者列表</h2><span>存活 ${livingSurvivors.length} / ${state.survivorTotal} · 死亡 ${state.corpseMarkers.length}${unknownCount ? ` · 未确认 ${unknownCount}` : ''}</span></div>
           <div class='roster survivor-roster' role='list'>${roster || '<div class="empty-roster">尚未确认任何幸存者</div>'}</div>
         </section>
-        ${npcLabPanel}
         <section class='panel person-dossier-panel intel-subpanel'>
           <div class="panel-heading"><h2>人物详情</h2><span>点击地图人物或悬停卡牌</span></div>
           <div id="cardDetail" class="detail-wrap">${defaultDetailHtml()}</div>
