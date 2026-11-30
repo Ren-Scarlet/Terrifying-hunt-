@@ -271,12 +271,13 @@ export function createGame(
   };
   // 少数幸存者开局会躲在上锁房间；断开对应区域电力可令电子门锁失效。
   const lockedHomes = shuffle([...new Set(state.people.map((person) => person.room))])
-    .filter((room) => ROOM_MAP[room].neighbors.length >= 2 && state.powerCircuits.some((circuit) => circuit.affectedRooms.includes(room) && !circuit.broken))
+    .filter((room) => room !== ENTRY_ROOM && room !== EXIT_ROOM && room !== state.playerRoom && ROOM_MAP[room].neighbors.length >= 2 && state.powerCircuits.some((circuit) => circuit.affectedRooms.includes(room) && !circuit.broken))
     .slice(0, 2);
   lockedHomes.forEach((room) => { state.roomLocks[room] = state.mission.turns; });
 
   // 场地固定设施只有电闸；照明由独立电闸控制，不再依赖发电机。
   const breakerRooms = state.powerCircuits.map((circuit) => circuit.breakerRoom);
+  log(state, `电闸位置：${state.powerCircuits.map((circuit) => `${ROOM_MAP[circuit.breakerRoom].name}（${circuit.name}，影响 ${circuit.affectedRooms.map((room) => ROOM_MAP[room].name).join('、')}）`).join('；')}。地图上的电闸图标会持续高亮。`);
 
 
   // 道具箱：每局 2 个，幸存者可翻出修理箱 / 手电筒 / 医疗箱，杀手可以砸毁。
