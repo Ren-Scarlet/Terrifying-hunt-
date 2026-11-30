@@ -1390,6 +1390,7 @@ function caseFrenzy(): void {
 
   const s2 = newGame();
   const b = openNeighbor(s2.playerRoom);
+  s2.powerCircuits.forEach((circuit) => { circuit.broken = true; });
   s2.trails = [];
   s2.frenzy = 60;
   s2.energy = 9;
@@ -1478,7 +1479,7 @@ function caseFrenzy(): void {
 
 }
 
-/** V：杀戮满值不替玩家走第二步，而是每回合多给行动点 */
+/** V：嗜血 I 不替玩家走第二步，而是每回合多给行动点 */
 function caseFrenzyMobility(): void {
   for (let i = 0; i < 30; i++) {
     const s = newGame();
@@ -1486,20 +1487,20 @@ function caseFrenzyMobility(): void {
     const b = ROOM_MAP[a].neighbors.find((r) => !OBSTACLE_ROOMS.includes(r));
     if (!b) continue;
     s.trails = [];
-    s.frenzy = 80;
+    s.frenzy = FRENZY_TIER1_THRESHOLD;
     s.energy = 9;
     movePlayer(s, b);
     check('V 杀戮满值不会自动多走一格（不瞬移）', s.playerRoom === b, `停在 ${s.playerRoom}`);
     s.people = [];
     endTurn(s);
     check(
-      'V 杀戮满值每回合多给行动点',
+      'V 嗜血 I 每回合额外获得 1 AP',
       s.energy >= BASE_AP + FRENZY_AP_BONUS - 1,
       `energy=${s.energy}（基础 ${BASE_AP}）`,
     );
     return;
   }
-  check('V 杀戮满值不会自动多走一格（不瞬移）', true, '户型跳过');
+  check('V 嗜血 I 不会自动多走一格（不瞬移）', true, '户型跳过');
 }
 
 /** W：场上有老练的幸存者（会悄悄走路） */
