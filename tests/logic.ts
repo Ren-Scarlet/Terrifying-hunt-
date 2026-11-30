@@ -1356,27 +1356,29 @@ function caseFrenzy(): void {
   movePlayer(s, next);
   check('U 严格踩着脚印走会攒杀戮', s.frenzy > before, `${before} → ${s.frenzy}`);
 
-  const s3 = newGame();
-  const tracked = player(s3);
-  const trackedRoom = openNeighbor(s3.playerRoom);
-  tracked.room = trackedRoom;
-  tracked.hp = 4;
-  tracked.alert = 0;
-  tracked.fear = 0;
-  tracked.hidden = false;
-  s3.chaseCandidateId = tracked.id;
-  s3.trails = [{ room: s3.playerRoom, to: trackedRoom, turn: s3.turn, clock: s3.trailClock, blood: false, personId: tracked.id }];
-  s3.energy = 1;
-  movePlayer(s3, trackedRoom);
-  check('U 正确追踪脚印返还本次移动的行动点', s3.energy === 1,
-    `追踪后 energy=${s3.energy}（期望 1）`);
+  withRandomSource(() => 0.99, () => {
+    const s3 = newGame();
+    const tracked = player(s3);
+    const trackedRoom = openNeighbor(s3.playerRoom);
+    tracked.room = trackedRoom;
+    tracked.hp = 4;
+    tracked.alert = 0;
+    tracked.fear = 0;
+    tracked.hidden = false;
+    s3.chaseCandidateId = tracked.id;
+    s3.trails = [{ room: s3.playerRoom, to: trackedRoom, turn: s3.turn, clock: s3.trailClock, blood: false, personId: tracked.id }];
+    s3.energy = 1;
+    movePlayer(s3, trackedRoom);
+    check('U 正确追踪脚印返还本次移动的行动点', s3.energy === 1,
+      `追踪后 energy=${s3.energy}（期望 1）`);
 
-  const s4 = newGame();
-  const wrongRoom = openNeighbor(s4.playerRoom);
-  s4.energy = 1;
-  movePlayer(s4, wrongRoom);
-  check('U 走错路线不会返还行动点', s4.energy === 0,
-    `走错后 energy=${s4.energy}（期望 0）`);
+    const s4 = newGame();
+    const wrongRoom = openNeighbor(s4.playerRoom);
+    s4.energy = 1;
+    movePlayer(s4, wrongRoom);
+    check('U 走错路线不会返还行动点', s4.energy === 0,
+      `走错后 energy=${s4.energy}（期望 0）`);
+  });
 
   const s2 = newGame();
   const b = openNeighbor(s2.playerRoom);
