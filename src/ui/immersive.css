@@ -4472,3 +4472,20 @@ body.hit-feedback-active #app .map-viewport { animation: hit-screen-shake 220ms 
   color: #ffe0a3 !important;
   text-shadow: 0 0 7px rgba(255, 158, 45, .9), 0 1px 3px #000 !important;
 }
+
+
+/* 贞子专属挥刀素材：命中或被闪避时，只要确实消耗了攻击行动就播放。 */
+#app.immersive-game .player-marker { overflow: visible; }
+#app.immersive-game .player-marker .sadako-attack-effect {
+  position: absolute; z-index: 30; left: 50%; top: 50%; width: 176px; height: 176px;
+  max-width: none; object-fit: contain; pointer-events: none; transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0 12px rgba(190, 218, 255, .62));
+  animation: sadakoAttackBurst .56s cubic-bezier(.16,.72,.24,1) both;
+}
+@keyframes sadakoAttackBurst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.28) rotate(-18deg); }
+  24% { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(4deg); }
+  62% { opacity: .92; transform: translate(-50%, -50%) scale(1) rotate(0); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.22) rotate(8deg); }
+}
+@media (prefers-reduced-motion: reduce) { #app.immersive-game .player-marker .sadako-attack-effect { animation-duration: .01ms; } }
