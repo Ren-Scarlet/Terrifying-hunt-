@@ -31,10 +31,13 @@ export const ALARM_MAX = 100;
 /** 手牌上限；超过时必须由玩家选择弃牌。 */
 export const HAND_LIMIT = 6;
 
-/** 杀戮值激活阈值：满值后每回合多 2 行动点，由玩家自己决定怎么走 */
+/** 嗜血三阶段：25 / 50 / 75。 */
+export const FRENZY_TIER1_THRESHOLD = 25;
+/** 二阶段：每个新回合额外获得 1 AP。 */
 export const FRENZY_THRESHOLD = 50;
-/** 满值给的额外行动点：不替玩家走第二步，只把「能多走」交到他手里 */
-export const FRENZY_AP_BONUS = 2;
+export const FRENZY_AP_BONUS = 1;
+/** 三阶段：解锁 QTE 处决。 */
+export const FRENZY_QTE_THRESHOLD = 75;
 
 /** 鬼面「夜幕」每回合累积的监视值 */
 export const WATCH_GAIN = 34;

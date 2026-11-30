@@ -7,6 +7,7 @@ import { perceptionRadius } from '../src/game/world/perception';
 import { LAYOUT_TEMPLATES } from '../src/game/layoutTemplates';
 import { resolveExecutionText } from '../src/game/execution/resolve';
 import { ACTIVE_KILLERS, KILLERS, STARTER_KILLERS } from '../src/game/data/killers';
+import { survivorArchetypeOf } from '../src/game/npc/ai/archetypes';
 import {
   BASE_AP,
   BLEEDOUT_TURNS,
@@ -130,7 +131,8 @@ check('开局会随机生成少量上锁住屋，且断电可解除电子门锁'
   circuit.enabled = false;
   return !isLocked(locked, room);
 })());
-check('初始幸存者人数为 10，UI 可按 1/10 形式显示', newGame().survivorTotal === 10);
+const openingPopulation = newGame().survivorTotal;
+check('初始幸存者人数每局随机为 5–7 人，UI 使用本局实际总数', openingPopulation >= 5 && openingPopulation <= 7, `count=${openingPopulation}`);
 
 const boardRules = newGame();
 const boardPerson = player(boardRules);
@@ -175,6 +177,10 @@ function newGame(): GameState {
   state.roomLocks = {};
   return state;
 }
+
+const legacyPerson = newGame().people.find((person) => person.role !== 'police')!;
+legacyPerson.archetypeId = 'counterattack' as typeof legacyPerson.archetypeId;
+check('旧版未知人格 ID 不会重新显示为第五种人格', survivorArchetypeOf(legacyPerson) === 'steady');
 
 function caseIndependentBreakerNetwork(): void {
   const s = newGame();
@@ -638,9 +644,9 @@ function caseMyersStalkingAndFearRadius(): void {
   euphoriaCard.hand = [{ uid: 'test-trapper-euphoria', defId: 'trapper_euphoria' }];
   euphoriaCard.energy = 0;
   const euphoriaPlayed = playCard(euphoriaCard, 'test-trapper-euphoria');
-  check('欣喜若狂：抱起幸存者后免费获得 1 AP 并标记最近特殊处决地点',
+  check('欣喜若狂：抱起幸存者后免费获得 1 AP 并标记最近特殊处决地点，但不揭示房间',
     euphoriaPlayed && euphoriaCard.energy === 1 && !!euphoriaCard.executionSiteHint &&
-    (euphoriaCard.scouted[euphoriaCard.executionSiteHint] ?? 0) >= 1);
+    (euphoriaCard.scouted[euphoriaCard.executionSiteHint] ?? 0) === 0);
 
   // 抓取判定依赖随机原型（有的幸存者会改伤害/状态），整段固定随机源，避免偶发失败。
   const nurseAttack = createGame(STARTING_DECK, undefined, '护士');
@@ -666,9 +672,33 @@ function caseMyersStalkingAndFearRadius(): void {
   hatchetTarget.fear = 80;
   check('女猎手：开局携带 3 把飞斧并可进入瞄准状态',
     huntress.hatchets === 3 && usePower(huntress, 'huntress_axe') && huntress.huntressAiming);
-  check('女猎手：投掷飞斧消耗 1 把、造成伤害，并迫使幸存者逃离',
-    throwHuntressHatchet(huntress, hatchetTarget.id) && huntress.hatchets === 2 && hatchetTarget.hp === 3 &&
+  check('女猎手：飞斧 QTE 成功后命中、消耗资源并迫使幸存者逃离',
+    throwHuntressHatchet(huntress, hatchetTarget.id, true) && huntress.hatchets === 2 && hatchetTarget.hp === 3 &&
     huntress.huntCounters.hatchetHits === 1 && hatchetTarget.fear === 80 && hatchetTarget.room !== huntress.playerRoom);
+
+  const sideHuntress = createGame(STARTING_DECK, undefined, '女猎手');
+  const sideTarget = player(sideHuntress);
+  const sideRoom = ROOM_MAP[sideHuntress.playerRoom].neighbors[0];
+  sideTarget.room = sideRoom;
+  sideTarget.hidden = false;
+  sideHuntress.scouted[sideRoom] = 2;
+  sideHuntress.playerFacing = { x: 0, y: 0 };
+  sideHuntress.energy = 4;
+  sideHuntress.huntressAiming = true;
+  check('女猎手：已查看的侧向相邻房间也能选为飞斧目标',
+    throwHuntressHatchet(sideHuntress, sideTarget.id, true) && sideTarget.hp === 3 && sideHuntress.hatchets === 2,
+    `targetRoom=${sideTarget.room}`);
+
+  const missedHatchet = createGame(STARTING_DECK, undefined, '女猎手');
+  const missedTarget = player(missedHatchet);
+  missedTarget.room = missedHatchet.playerRoom;
+  missedHatchet.energy = 4;
+  missedHatchet.huntressAiming = true;
+  const missedBeforeHp = missedTarget.hp;
+  check('女猎手：飞斧 QTE 失败会消耗斧头与行动点，但不会造成伤害或计入命中',
+    throwHuntressHatchet(missedHatchet, missedTarget.id, false) && missedHatchet.hatchets === 2 &&
+    missedHatchet.energy === 3 && missedTarget.hp === missedBeforeHp && missedHatchet.huntCounters.hatchetHits === 0 &&
+    missedHatchet.log.some((line) => line.includes('QTE 失败')));
 
   const highFearHuntress = createGame(STARTING_DECK, undefined, '女猎手');
   const highFearTarget = player(highFearHuntress);
@@ -795,8 +825,8 @@ function caseUnaware(): void {
   v.room = next;
   v.alert = 0;
   movePlayer(s, next);
-  check('E 低警觉者被推门后不会立刻逃跑',
-    v.room === next && v.alert < 75,
+  check('E 明亮房间闯入会大幅提高幸存者警戒',
+    v.alert >= 75,
     `房间=${v.room}，警觉=${v.alert}`);
 
   const dark = newGame();
@@ -818,8 +848,8 @@ function caseUnaware(): void {
   suspiciousTarget.room = suspiciousRoom;
   suspiciousTarget.alert = 30;
   movePlayer(prePanic, suspiciousRoom);
-  check('E 进门前低于恐慌的幸存者不会被瞬时警觉推成逃跑',
-    suspiciousTarget.room === suspiciousRoom,
+  check('E 明亮房间入侵会将低警戒者推入高警戒档',
+    suspiciousTarget.alert >= 75,
     `警觉=${suspiciousTarget.alert}`);
 
   const darkPanic = newGame();
@@ -1201,9 +1231,9 @@ function caseWitnessFearAndUnifiedSabotage(): void {
   attackState.people.filter((p) => p.id !== victim.id && p.id !== witness.id && p.role !== 'police').forEach((p) => { p.room = 'attic'; p.hidden = true; });
   attackState.energy = 4; attackState.attackReady = true;
   const attacked = attack(attackState, victim.id);
-  check('目击袭击：同屋目击者不仅增加恐惧警戒，还会立刻改变行动',
-    attacked && witness.fear >= 22 && witness.alert >= 55,
-    `fear=${witness.fear} alert=${witness.alert}`);
+  check('目击袭击：同屋目击者增加恐惧警戒并立即逃离袭击现场',
+    attacked && witness.fear >= 22 && witness.alert >= 55 && witness.room !== attackState.playerRoom,
+    `fear=${witness.fear} alert=${witness.alert} room=${witness.room} player=${attackState.playerRoom}`);
 
   const murder = newGame();
   const murderVictim = murder.people.find((p) => p.role !== 'police' && p.hp > 0)!;
@@ -1341,8 +1371,65 @@ function caseFrenzy(): void {
   v.room = s.playerRoom;
   v.hp = 4;
   v.hidden = false;
+  s.powerCircuits.forEach((circuit) => { circuit.broken = true; });
   attack(s);
-  check('U 砍中人杀戮清零', s.frenzy === 0, String(s.frenzy));
+  check('U 普通受伤不再清空嗜血值', s.frenzy === 80, String(s.frenzy));
+
+  const attackChase = createGame(STARTING_DECK, undefined, '设陷者');
+  const attackVictim = player(attackChase);
+  attackVictim.room = attackChase.playerRoom;
+  attackVictim.hp = 4;
+  attackVictim.alert = 0;
+  attackVictim.fear = 0;
+  attackVictim.hidden = false;
+  attackChase.people.filter((person) => person.id !== attackVictim.id && person.role !== 'police')
+    .forEach((person) => { person.room = 'attic'; person.hidden = true; });
+  attackChase.energy = 4;
+  withRandomSource(() => 0.99, () => attack(attackChase, attackVictim.id));
+  check('追逐规则：对幸存者发动攻击立即进入正式追逐并切换追逐音乐状态',
+    attackChase.chaseTargetId === attackVictim.id && attackChase.chaseCandidateId === null,
+    `target=${attackChase.chaseTargetId} candidate=${attackChase.chaseCandidateId}`);
+
+  const candidateFlight = createGame(STARTING_DECK, undefined, '设陷者');
+  const runner = player(candidateFlight);
+  runner.room = 'attic';
+  runner.hp = 4;
+  runner.alert = 53;
+  runner.fear = 20;
+  runner.hidden = false;
+  candidateFlight.playerRoom = ROOM_MAP.attic.neighbors[0];
+  candidateFlight.chaseCandidateId = runner.id;
+  candidateFlight.chaseTargetId = null;
+  candidateFlight.roomLocks = {};
+  candidateFlight.barricades = [];
+  candidateFlight.powerCircuits.forEach((circuit) => { circuit.enabled = false; });
+  candidateFlight.people.filter((person) => person.id !== runner.id && person.role !== 'police')
+    .forEach((person) => { person.room = 'bedroom'; person.hidden = true; });
+  const runnerRoomBefore = runner.room;
+  endTurn(candidateFlight);
+  check('追逐候选：幸存者仍会持续逃跑，但未跟随脚印前不播放追逐音乐',
+    runner.room !== runnerRoomBefore && candidateFlight.chaseTargetId === null
+      && candidateFlight.chaseCandidateId === runner.id,
+    `room=${runnerRoomBefore}->${runner.room} chase=${candidateFlight.chaseTargetId}`);
+
+  const heldAtExit = createGame(STARTING_DECK, undefined, '设陷者');
+  const heldRunner = player(heldAtExit);
+  heldAtExit.escapeRooms = ['street_exit_west', 'street_exit_east'];
+  heldAtExit.playerRoom = 'kitchen';
+  heldRunner.room = heldAtExit.escapeRooms[0];
+  heldRunner.alert = 100;
+  heldRunner.fear = 20;
+  heldRunner.hidden = false;
+  heldRunner.escapeProgress = 0;
+  heldRunner.blockedTurns = 1;
+  heldAtExit.people.filter((person) => person.id !== heldRunner.id && person.role !== 'police')
+    .forEach((person) => { person.room = 'attic'; person.hidden = true; person.alert = 0; });
+  endTurn(heldAtExit);
+  check('牢牢紧握：本次行动被定身的幸存者不能直接从出口逃走',
+    heldAtExit.people.some((person) => person.id === heldRunner.id)
+      && heldAtExit.escaped === 0 && heldRunner.escapeProgress === 0 && heldRunner.blockedThisTurn === true,
+    `alive=${heldAtExit.people.some((person) => person.id === heldRunner.id)} escaped=${heldAtExit.escaped} progress=${heldRunner.escapeProgress} blocked=${heldRunner.blockedThisTurn}`);
+
 }
 
 /** V：杀戮满值不替玩家走第二步，而是每回合多给行动点 */
@@ -1599,6 +1686,18 @@ function caseContractsPowerAndCarry(): void {
   waiting.energy = 2;
   const waitClock = waiting.trailClock;
   check('AB 等待行动消耗 1 AP 并让幸存者行动一次', waitAction(waiting) && waiting.energy === 1 && waiting.trailClock > waitClock && waiting.log.some((line) => line.includes('幸存者趁这个空档行动')));
+  const waitReaction = newGame();
+  waitReaction.energy = 2;
+  waitReaction.roomLocks = {};
+  const waitingSurvivor = waitReaction.people.find((person) => person.role !== 'police')!;
+  waitReaction.people.filter((person) => person.id !== waitingSurvivor.id).forEach((person) => { person.hidden = true; });
+  waitingSurvivor.room = waitReaction.playerRoom;
+  waitingSurvivor.alert = 0;
+  waitingSurvivor.fear = 0;
+  const waitingRoom = waitingSurvivor.room;
+  const waitMoved = waitAction(waitReaction);
+  check('AB 等待：同屋低警戒幸存者也会按新 AI 作出反应，不再原地跳过行动',
+    waitMoved && waitingSurvivor.room !== waitingRoom, `room=${waitingSurvivor.room} start=${waitingRoom}`);
   const watch = newGame();
   const watched = watch.people.find((p) => p.role !== 'police')!;
   const watchedRoom = openNeighbor(watch.playerRoom);
@@ -1747,6 +1846,9 @@ function caseExecutionTexts(): void {
   check('处决文本：site 只使用处决点或房间 id',
     entries.every((entry) => !entry.site || methodIds.has(entry.site) || roomIds.has(entry.site)),
     entries.filter((entry) => entry.site && !methodIds.has(entry.site) && !roomIds.has(entry.site)).map((entry) => `${entry.id}:${entry.site}`).join(','));
+  check('处决文本：17 个地点均有独立的专属描述，不依赖通用兜底',
+    EXECUTION_METHODS.every((method) => entries.some((entry) => entry.kind === 'special' && entry.site === method.id && !!entry.description)),
+    EXECUTION_METHODS.filter((method) => !entries.some((entry) => entry.kind === 'special' && entry.site === method.id && !!entry.description)).map((method) => method.id).join(','));
   const killerNames = new Set(KILLERS.map((killer) => killer.owner));
   check('处决文本：killer 只使用已开放杀手名',
     entries.every((entry) => !entry.killer || killerNames.has(entry.killer)),
@@ -1778,12 +1880,13 @@ function caseQteExecution(): void {
   const lockedTarget = locked.people.find((person) => person.role !== 'police')!;
   lockedTarget.room = locked.playerRoom;
   lockedTarget.hp = 0;
-  check('QTE 处决：血点不足时不可用',
-    qteExecutionBlockReason(locked, lockedTarget.id).includes('血点') &&
+  check('QTE 处决：未达到嗜血三阶段时不可用',
+    qteExecutionBlockReason(locked, lockedTarget.id).includes('第三阶段') &&
     !executeQtePerson(locked, lockedTarget.id, true));
 
   const perfect = newGame();
-  awardBlood(perfect, 'contract', '测试血点', 2000, { key: 'test:qte-unlock' });
+  perfect.powerCircuits.forEach((circuit) => { circuit.broken = true; });
+  perfect.frenzy = 75;
   const perfectTarget = perfect.people.find((person) => person.role !== 'police')!;
   perfectTarget.room = perfect.playerRoom;
   perfectTarget.hp = 0;
@@ -1792,12 +1895,13 @@ function caseQteExecution(): void {
   check('QTE 处决：达到门槛后可完美处决并获得额外血点',
     perfectOk && !perfect.people.some((person) => person.id === perfectTarget.id) &&
     perfect.executionScene?.kind === 'qte' &&
-    perfect.executionScene?.title === '完美处决' &&
+    perfect.executionScene?.title === '完美处决' && perfect.frenzy === 100 &&
     perfect.bloodPointLines.some((line) => line.label.includes('完美 QTE') && line.value === 300),
     `scene=${perfect.executionScene?.kind} title=${perfect.executionScene?.title}`);
 
   const miss = newGame();
-  awardBlood(miss, 'contract', '测试血点', 2000, { key: 'test:qte-unlock' });
+  miss.powerCircuits.forEach((circuit) => { circuit.broken = true; });
+  miss.frenzy = 75;
   const missTarget = miss.people.find((person) => person.role !== 'police')!;
   missTarget.room = miss.playerRoom;
   missTarget.hp = 0;
@@ -1805,7 +1909,7 @@ function caseQteExecution(): void {
   const missOk = executeQtePerson(miss, missTarget.id, false);
   check('QTE 处决：失误仍完成处决，但没有额外奖励',
     missOk && !miss.people.some((person) => person.id === missTarget.id) &&
-    miss.executionScene?.title === '仓促处决' &&
+    miss.executionScene?.title === '仓促处决' && miss.frenzy === 100 &&
     !miss.bloodPointLines.some((line) => line.label.includes('完美 QTE')),
     `title=${miss.executionScene?.title}`);
 }
@@ -1918,6 +2022,27 @@ function caseNpcChapterOne(): void {
   check('闪避：高警戒目标会躲开攻击并显示提示',
     target.hp === beforeHp && dodge.energy === 3 && dodge.log.some((line) => line.includes('攻击被躲开了')),
     `hp=${target.hp} energy=${dodge.energy}`);
+
+  const flashImmune = createGame(STARTING_DECK, undefined, '迈克尔·迈尔斯');
+  const immuneTarget = flashImmune.people.find((person) => person.role !== 'police')!;
+  const immuneFlasher = flashImmune.people.find((person) => person.id !== immuneTarget.id && person.role !== 'police')!;
+  immuneTarget.room = flashImmune.playerRoom;
+  immuneTarget.hp = 4;
+  immuneTarget.alert = 0;
+  immuneTarget.hidden = false;
+  immuneFlasher.room = ROOM_MAP[flashImmune.playerRoom].neighbors[0];
+  immuneFlasher.hp = 4;
+  immuneFlasher.alert = 50;
+  immuneFlasher.item = 'flashlight';
+  immuneFlasher.itemUses = 1;
+  flashImmune.people.filter((person) => person.id !== immuneTarget.id && person.id !== immuneFlasher.id && person.role !== 'police')
+    .forEach((person) => { person.room = 'attic'; person.hidden = true; });
+  flashImmune.possessed = true;
+  flashImmune.energy = 4;
+  const immuneHit = withRandomSource(() => 0, () => attack(flashImmune, immuneTarget.id));
+  check('迈尔斯：恶魔附身免疫手电筒打断，攻击仍然命中',
+    immuneHit && (immuneTarget.hp < 4 || !flashImmune.people.some((person) => person.id === immuneTarget.id)) && flashImmune.stunTurns === 0 && immuneFlasher.itemUses === 0,
+    `hit=${immuneHit} hp=${immuneTarget.hp} alive=${flashImmune.people.some((person) => person.id === immuneTarget.id)} stun=${flashImmune.stunTurns} uses=${immuneFlasher.itemUses}`);
 
   const corpse = newGame();
   const victim = corpse.people.find((person) => person.role !== 'police')!;
@@ -2146,6 +2271,12 @@ function caseChaseAndGhostface(): void {
     check('鬼面：夜幕不会锁定视野外相邻房间的人', beginGhostfaceNightfall(ghostFail) === null);
     failTarget.room = ghostFail.playerRoom;
   }
+  failTarget.hidden = true;
+  failTarget.trackedTurns = 2;
+  check('鬼面：隔墙追踪到的藏匿目标不能被夜幕直接标记', beginGhostfaceNightfall(ghostFail) === null);
+  failTarget.hidden = false;
+  failTarget.trackedTurns = 0;
+  failTarget.room = ghostFail.playerRoom;
   beginGhostfaceNightfall(ghostFail);
   resolveGhostfaceNightfall(ghostFail, failTarget.id, false);
   check('鬼面：QTE 失败解除夜幕、锁定本回合并提高目标警觉',
@@ -2234,17 +2365,20 @@ function caseNpcLocksAndPersistentTrails(): void {
     walker.fear = 0;
     walker.movesThisTurn = 0;
     tracks.trails = [];
+    tracks.chaseTargetId = walker.id;
     tracks.energy = 9;
     movePlayer(tracks, next);
     const freshTrail = visibleTrails(tracks).find((trail) => trail.to === walker.room);
     check('AB 潜行 NPC 移动仍会留下脚印', !!freshTrail, `room=${walker.room} trails=${visibleTrails(tracks).length}`);
     tracks.trailClock += 2;
-    check('AB 脚印在 3 次玩家行动内仍可追踪', visibleTrails(tracks).some((trail) => trail.to === walker.room));
-    tracks.trailClock += 2;
-    check('AB 脚印超过 3 次行动后消失', !visibleTrails(tracks).some((trail) => trail.to === walker.room));
+    check('AB 脚印在第 3 次行动时仍可追踪', visibleTrails(tracks).some((trail) => trail.to === walker.room));
+    tracks.trailClock += 1;
+    check('AB 脚印在第 4 次行动时仍可追踪', visibleTrails(tracks).some((trail) => trail.to === walker.room));
+    tracks.trailClock += 1;
+    check('AB 脚印在第 5 次行动时消失', !visibleTrails(tracks).some((trail) => trail.to === walker.room));
   } else {
     check('AB 潜行 NPC 移动仍会留下脚印', true, '地图无可测试的两跳路线，跳过');
-    check('AB 脚印在 5 次玩家行动内仍可追踪', true, '地图无可测试的两跳路线，跳过');
+    check('AB 脚印在 4 次玩家行动内仍可追踪', true, '地图无可测试的两跳路线，跳过');
   }
 }
 caseNpcLocksAndPersistentTrails();
@@ -2403,12 +2537,14 @@ function caseNewPerkSystem(): void {
     `alarm=${noed.alarm} hp=${noedTarget.hp} totems=${noed.totems.length}`);
 
   noed.alarm = 100;
-  noedTarget.hp = 4;
+  // 肉鸽「皮糙肉厚」等效果可能让目标生命超过基础 4 点；难逃一死仍必须一击击倒。
+  noedTarget.hp = 6;
+  noedTarget.alert = 90;
   noed.energy = 6;
   noed.attackReady = true;
   noedTarget.room = noed.playerRoom;
   const noedAttack = attack(noed, noedTarget.id);
-  check('难逃一死：警报拉满且图腾仍在时，攻击命中直接倒地',
+  check('难逃一死：警报拉满且图腾仍在时，即使目标生命提高也会一击倒地',
     noed.totems.length > 0 && noedAttack && noed.people.some((person) => person.id === noedTarget.id && person.hp === 0),
     `alarm=${noed.alarm} attacked=${noedAttack} totems=${noed.totems.length} hp=${noedTarget.hp}`);
 
@@ -2474,8 +2610,8 @@ function caseNewPerkSystem(): void {
   deer.hand = [{ uid: 'test-deerstalker', defId: 'deerstalker' }];
   deer.energy = 6;
   const deerPlayed = playCard(deer, 'test-deerstalker');
-  check('猎鹿者：侦查脚印与相邻房间，且不推进幸存者行动',
-    deerPlayed && deer.energy === 5 && Object.keys(deer.scouted).length > 0);
+  check('猎鹿者：打出后不会揭示相邻房间，也不推进幸存者行动',
+    deerPlayed && deer.energy === 5 && Object.keys(deer.scouted).length === 0);
 
   const stealth = createGame(['insidious'], undefined, '迈克尔·迈尔斯');
   stealth.hand = [{ uid: 'test-stealth', defId: 'insidious' }];
@@ -2570,11 +2706,15 @@ const looked = lookAtRoom(lookTest, selectedLookRoom);
 check(
   '查看：玩家点选后仅显示所选相邻房间并消耗 1 AP',
   looked && !lookTest.lookingAround && lookTest.energy === lookBefore - LOOK_COST &&
-    lookTest.scouted[selectedLookRoom] === 1 &&
+    lookTest.scouted[selectedLookRoom] === 2 &&
     lookNeighbors.filter((room) => room !== selectedLookRoom).every((room) => !lookTest.scouted[room]),
   `selected=${selectedLookRoom} AP ${lookBefore}→${lookTest.energy}`,
 );
 check('查看：不会把两格外房间一并点亮', !isRoomVisible(lookTest, lookFarRoom), `远处房间=${lookFarRoom}`);
+endTurn(lookTest);
+check('查看：结束当前回合后，已查看房间仍在下一回合保持可见',
+  lookTest.scouted[selectedLookRoom] === 1 && isRoomVisible(lookTest, selectedLookRoom),
+  `remaining=${lookTest.scouted[selectedLookRoom] ?? 0}`);
 const cancelLook = newGame();
 const cancelAp = cancelLook.energy;
 lookAround(cancelLook);
@@ -2775,11 +2915,19 @@ check('苦涩低语：出牌后会等待下一次人类死亡，再触发全场�
 {
   const broken = newGame();
   const victim = broken.people.find((p) => p.role !== 'police')!;
+  broken.people = [victim];
+  victim.room = broken.playerRoom;
   victim.fear = 100;
   victim.alert = 90;
   victim.activity = '';
+  victim.startleTurns = 0;
+  victim.hidden = false;
+  victim.blockedTurns = 0;
+  broken.phones = [];
+  broken.escapeRooms = [];
+  broken.totems = [];
   withRandomSource(() => 0.9, () => endTurn(broken));
-  check('恐惧崩溃：失去目的，只会僵住、乱跑或喊叫', /瘫软|乱跑|缩在墙角|喊|跑|电话/.test(victim.activity), `activity=${victim.activity}`);
+  check('恐惧崩溃：失去目的，只会僵住、乱跑或喊叫', /瘫软|乱跑|缩在墙角|喊|跑|电话|柜子/.test(victim.activity), `activity=${victim.activity}`);
 }
 // 独处不再凭空累积恐惧：恐惧只由黑暗、尸体、攻击等事件驱动。
 {
@@ -3157,10 +3305,13 @@ function caseHexPhonesAndAlarm(): void {
   cornered.room = face.playerRoom;
   cornered.alert = 0;
   cornered.hp = 4;
+  cornered.startleTurns = 1;
+  face.roomLocks = {};
+  face.barricades = [];
   endTurn(face);
-  check('同房间：幸存者会立刻警觉并逃跑',
-    cornered.alert >= 55,
-    `alert=${cornered.alert}`);
+  check('同房间：刚受惊的幸存者也会立刻警觉并逃离，不会愣在原地',
+    cornered.alert >= 55 && cornered.room !== face.playerRoom,
+    `alert=${cornered.alert} room=${cornered.room} player=${face.playerRoom}`);
 }
 
 caseRogueMode();

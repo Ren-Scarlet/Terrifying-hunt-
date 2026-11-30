@@ -108,7 +108,7 @@ export function endTurn(host: NpcHost, state: GameState): void {
   state.turn += 1;
   host.applyDawnPressure(state, dawnBefore);
   host.triggerEnvironmentalEvent(state);
-  // 杀戮满值 = 移动力提升：每回合多 2 点行动点，但绝不替玩家走第二步
+  // 嗜血二阶段：每回合额外获得 1 AP，但绝不替玩家走第二步
   const frenzyBonus = state.frenzy >= FRENZY_THRESHOLD ? FRENZY_AP_BONUS : 0;
   state.energy = Math.max(
     1,
@@ -126,5 +126,5 @@ export function endTurn(host: NpcHost, state: GameState): void {
   if (state.hand.length > HAND_LIMIT) {
     host.log(state, `当前手牌 ${state.hand.length} 张，超过上限 ${HAND_LIMIT}，请先选择弃牌。`);
   }
-  host.log(state, `新回合开始，行动点恢复${frenzyBonus ? `（杀戮 +${frenzyBonus}）` : ''}。`);
+  host.log(state, `新回合开始，行动点恢复${frenzyBonus ? `（嗜血 +${frenzyBonus}）` : ''}。`);
 }

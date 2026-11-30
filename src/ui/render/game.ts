@@ -1,5 +1,8 @@
 import { CARD_MAP } from '../../game/cards';
 import { ALERT_LABEL, FEAR_LABEL, alertBand, fearBand } from '../../game/npc/ai/model';
+import { SURVIVOR_ARCHETYPES, survivorArchetypeOf } from '../../game/npc/ai/archetypes';
+import { dailyRoutineFor, routinePhaseForTurn } from '../../game/npc/ai/routines';
+import { chaseRouteHint } from '../../game/npc/ai/actions';
 import { characterImage, POWER_RARITY_BG, uiIcon } from '../../game/assetMap';
 import {
   ALARM_MAX,
@@ -11,6 +14,8 @@ import {
   HAND_LIMIT,
   FRENZY_MAX,
   FRENZY_THRESHOLD,
+  FRENZY_TIER1_THRESHOLD,
+  FRENZY_QTE_THRESHOLD,
   HEALTH_LABEL,
   LOOK_COST,
   SEARCH_COST,
@@ -35,6 +40,7 @@ import {
   powerCooldown,
   visibleDisturbances,
   visibleTrails,
+  trailActionWindow,
   wipeBlockReason,
   WIPE_COST,
   SABOTAGE_COST,
@@ -220,12 +226,13 @@ function doorMarkersHtml(state: GameState): string {
 
 /** 把最近发生的关键行动投射到地图上；完整记录仍保留在情报抽屉。 */
 function mapEventFeedHtml(state: GameState): string {
-  const important = /录像带|取走了里面的录像带|塞回了.*电视|手电筒|白光正打在你脸上|翻出了|修理箱|医疗箱|恐惧|尸体|柜子|没能再起来|停止了呼吸|处决了|特殊处决|砸毁了|砸烂了|立即断电|电话线被剪断|封锁了|放下木板|踩中捕兽夹|报警成功|成功逃离|通过出口|已抵达逃生点|地图出现两个逃生点|逃生点开启|被同伴救起|【环境事件】|雷雨|电话突然响起|玻璃碎裂声|灯光突然闪烁|主目标|契约达成|猎杀失败|最终危机/;
+  const important = /攻击被躲开|这一刀落空|毫发无伤|你挥刀砍向|受到 \\d+ 点伤害|被打倒在地|受伤了（|刀还没收回来|这间屋子里没有站立目标|不在这间屋子|躲起来了|目标已经倒地|需要 \\d+ 点行动点|录像带|取走了里面的录像带|塞回了.*电视|手电筒|白光正打在你脸上|翻出了|修理箱|医疗箱|恐惧|尸体|柜子|没能再起来|停止了呼吸|处决了|特殊处决|砸毁了|砸烂了|立即断电|电话线被剪断|封锁了|放下木板|踩中捕兽夹|报警成功|成功逃离|通过出口|已抵达逃生点|地图出现两个逃生点|逃生点开启|被同伴救起|治疗完成|伤口被处理过|【图腾被拆】|发现并破坏了图腾|供电恢复|修好了.*电闸|【环境事件】|雷雨|电话突然响起|玻璃碎裂声|灯光突然闪烁|主目标|契约达成|猎杀失败|最终危机|难逃一死/;
+  const critical = /【图腾被拆】|治疗完成|被同伴救起|供电恢复|修好了.*电闸|成功逃离|被打倒在地|停止了呼吸|处决了|特殊处决|警报.*(拉满|最终危机)|逃生点开启|主目标已完成|契约达成|猎杀失败|踩中捕兽夹|难逃一死|被控制住了/;
   const recent = state.log.filter((line) => {
-    const match = line.match(/^\[第 (\d+) 回合\]/);
+    const match = line.match(/^\\[第 (\\d+) 回合\\]/);
     const turn = match ? Number(match[1]) : state.turn;
     return state.turn - turn <= 2 && important.test(line);
-  }).slice(0, 6).reverse();
+  }).slice(0, 8).reverse();
 
   const heard = state.disturbances
     .filter((disturbance) => state.trailClock - disturbance.clock <= 3)
@@ -243,17 +250,21 @@ function mapEventFeedHtml(state: GameState): string {
         : Math.abs(dx) > Math.abs(dy)
           ? (dx < 0 ? '左侧' : '右侧')
           : (dy < 0 ? '楼上方向' : '楼下方向');
-      return `<div class="map-event sound-clue"><b>声音线索</b> · ${direction}传来${escape(disturbance.label)}，来源尚未确认。</div>`;
+      return `<div class="map-event sound-clue"><span class="map-event-kind">声音线索</span><span>${direction}传来${escape(disturbance.label)}，来源尚未确认。</span></div>`;
     });
 
   if (!recent.length && !heard.length) {
-    return '<div class="map-event-feed quiet" aria-live="polite"><span class="map-event-feed-title">即时情报 · 现场动态</span><div class="map-event">暂时没有可辨认的新动静。安静不代表这里没有人。</div></div>';
+    return '<details class="map-event-feed quiet" open aria-label="现场动态"><summary class="map-event-feed-title">现场动态 · 即时情报 <span class="map-event-feed-toggle">收起</span></summary><div class="map-event">暂时没有可辨认的新动静。安静不代表这里没有人。</div></details>';
   }
-  return `<div class="map-event-feed" aria-live="polite">
-    <span class="map-event-feed-title">现场动态 · 即时情报</span>
+  return `<details class="map-event-feed" open aria-label="现场动态" aria-live="polite">
+    <summary class="map-event-feed-title">现场动态 · 即时情报 <span class="map-event-feed-toggle">收起</span></summary>
     ${heard.join('')}
-    ${recent.map((line, index) => `<div class="map-event ${index === recent.length - 1 ? 'latest' : ''}">${escape(line.replace(/^\[第 \d+ 回合\]\s*/, ''))}</div>`).join('')}
-  </div>`;
+    ${recent.map((line, index) => {
+      const isCritical = critical.test(line);
+      const content = escape(line.replace(/^\\[第 \\d+ 回合\\]\\s*/, ''));
+      return `<div class="map-event ${isCritical ? 'critical' : ''} ${index === recent.length - 1 ? 'latest' : ''}"><span class="map-event-kind">${isCritical ? '重要事件' : '现场记录'}</span><span>${content}</span></div>`;
+    }).join('')}
+  </details>`;
 }
 
 function powerButtonHtml(state: GameState, killer: KillerProfile): string {
@@ -272,7 +283,7 @@ function powerButtonHtml(state: GameState, killer: KillerProfile): string {
       actionHint = state.nurseBlinkTargeting ? `点击地图 ${blinkRangeOf(state)} 格内的任意位置` : state.nurseFollowUp ? '闪现后攻击窗口可用' : reason || '穿墙闪现 · 1 AP';
     } else if (power.id === 'huntress_axe') {
       label = state.huntressAiming ? '取消飞斧瞄准' : '狩猎飞斧';
-      actionHint = state.huntressAiming ? '点击直线视野内的幸存者' : reason || `飞斧 ${state.hatchets}/${hatchetMax(state)} · 选择目标投掷（1 AP）`;
+      actionHint = state.huntressAiming ? '点击当前或已查看的相邻房间内的幸存者' : reason || `飞斧 ${state.hatchets}/${hatchetMax(state)} · 选择目标投掷（1 AP）`;
     } else if (power.id === 'myers_gaze') {
       label = state.possessed ? '恶魔附身中' : state.stalkMeter >= 100 ? '恶魔附身' : '尾随';
       actionHint = state.possessed
@@ -366,10 +377,12 @@ function trailOverlay(state: GameState): string {
   // 默认只画「当前房间 + 相邻房间」的鞋印：既能看见脚下的痕迹，也能顺着门追到下一间；
   // 隔了两间以上的痕迹不再透墙显示（引擎里仍保留完整线索给杀戮/追击牌用）。
   const near = new Set<RoomId>([state.playerRoom, ...ROOM_MAP[state.playerRoom].neighbors]);
+  const activeTrailTarget = state.chaseTargetId ?? state.chaseCandidateId;
   const candidates = (state.trailRevealActions > 0
     ? visibleTrails(state)
     : visibleTrails(state).filter((t) => near.has(t.room) || near.has(t.to)))
-    .filter((trail) => state.trailClock - trail.clock <= 3)
+    .filter((trail) => state.trailClock - trail.clock <= trailActionWindow(state))
+    .filter((trail) => !activeTrailTarget || trail.personId === activeTrailTarget)
     .sort((a, b) => b.clock - a.clock);
   const seenPaths = new Set<string>();
   const segs = candidates.filter((trail) => {
@@ -377,7 +390,7 @@ function trailOverlay(state: GameState): string {
     if (seenPaths.has(key)) return false;
     seenPaths.add(key);
     return true;
-  }).slice(0, 10);
+  }).slice(0, 4);
   if (!segs.length) return '';
   const centerOf = (id: RoomId) => {
     const r = ROOM_MAP[id].rect;
@@ -397,9 +410,11 @@ function trailOverlay(state: GameState): string {
       const y = a.y + uy * Math.min(len * 0.34, 7);
       // 鞋印默认脚趾朝上：旋转到「朝下一间屋」的方向
       const rot = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
-      const age = state.trailClock - t.clock;
-      const cls = `footprint age-${Math.min(3, age)}${t.blood ? ' blood' : ''}${age <= 0 ? ' fresh' : ''}`;
-      const opacity = Math.max(0.18, 1 - age * 0.24);
+      // 脚印在 NPC 行动后记录、玩家行动结算末尾时钟 +1；减去这 1 格，保证刚留下的脚印仍是 age-0 发光状态。
+      const age = Math.max(0, Math.min(3, state.trailClock - t.clock - 1));
+      const trackedTarget = t.personId === state.chaseTargetId || t.personId === state.chaseCandidateId;
+      const cls = `footprint age-${age}${t.blood ? ' blood' : ''}${age === 0 ? ' fresh' : ''}${age === 0 && trackedTarget && state.frenzy >= FRENZY_TIER1_THRESHOLD ? ' frenzy-clear' : ''}`;
+      const opacity = [0.98, 0.68, 0.40, 0.20][age];
       // 贴图 + 滤镜染红：遮罩方案在 WebP 上会整块消失，滤镜方案跨浏览器稳定。
       return `<img class="${cls}" src="${uiIcon('trail')}" alt="" aria-hidden="true" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--rot:${rot.toFixed(1)}deg;--trail-opacity:${opacity.toFixed(2)}">`;
     })
@@ -410,8 +425,14 @@ function trailOverlay(state: GameState): string {
 /** 行动点下方的 buff / debuff 提示行：状态全部读自 GameState，后续卡牌加一条即可。 */
 function killerBuffsHtml(state: GameState): string {
   const chips: Array<{ label: string; hint: string; tone: 'buff' | 'debuff' | 'neutral' | 'danger' }> = [];
-  if (state.hexNoedActive && state.alarm >= ALARM_MAX && state.totems.length > 0) {
-    chips.push({ label: '厄咒 · 难逃一死', hint: '警报已拉满，厄咒图腾仍在：攻击命中直接把幸存者击倒。', tone: 'buff' });
+  if (state.hexNoedActive) {
+    if (state.alarm >= ALARM_MAX && state.totems.length > 0) {
+      chips.push({ label: '难逃一死 · 已生效', hint: '警报已拉满，至少一座厄咒图腾仍存续：攻击命中直接击倒目标。', tone: 'buff' });
+    } else if (state.totems.length === 0) {
+      chips.push({ label: '难逃一死 · 图腾已清除', hint: '所有厄咒图腾均已被破坏，难逃一死失效。', tone: 'debuff' });
+    } else {
+      chips.push({ label: '难逃一死 · 等待最终危机', hint: `警报达到 ${ALARM_MAX} 且至少一座厄咒图腾存续后，攻击命中才会直接击倒目标。当前警报 ${state.alarm}/${ALARM_MAX}，图腾剩余 ${state.totems.length} 座。`, tone: 'neutral' });
+    }
   }
   if (state.hexHuntressActive) {
     chips.push({ label: '厄咒 · 猎杀戾气', hint: '咒术生效中：命中幸存者后额外累积恐惧。', tone: 'buff' });
@@ -425,8 +446,12 @@ function killerBuffsHtml(state: GameState): string {
   if (state.possessed) {
     chips.push({ label: `恶魔附身 · ${state.possessTurns} 回合`, hint: '迈尔斯恶魔附身：挥刀直接击倒站立目标。', tone: 'buff' });
   }
-  if (state.frenzy >= FRENZY_MAX / 2) {
-    chips.push({ label: '杀戮沸腾 · 每回合 +2 AP', hint: '杀戮值已过半：每回合额外获得 2 点行动点。', tone: 'buff' });
+  if (state.frenzy >= FRENZY_QTE_THRESHOLD) {
+    chips.push({ label: '嗜血 III · QTE 处决', hint: '第三阶段：已解锁 QTE 处决。', tone: 'buff' });
+  } else if (state.frenzy >= FRENZY_THRESHOLD) {
+    chips.push({ label: '嗜血 II · 每回合 +1 AP', hint: '第二阶段：每个新回合额外获得 1 点行动点。', tone: 'buff' });
+  } else if (state.frenzy >= FRENZY_TIER1_THRESHOLD) {
+    chips.push({ label: '嗜血 I · 追踪本能', hint: '第一阶段：当前追逐目标最新的脚印更醒目；脚印仍统一只保留最近 4 次行动。', tone: 'buff' });
   }
   if (state.bonusDamage > 0) {
     chips.push({ label: `下一刀 +${state.bonusDamage}`, hint: '下一次攻击额外造成伤害，挥刀或擦刀后失效。', tone: 'buff' });
@@ -535,11 +560,11 @@ function personSlot(roomId: RoomId, personId: string, index: number): { x: numbe
   // 以网格而非微小随机偏移分配位置；同屋人数增加时向下一行扩展。
   const column = index % 3;
   const row = Math.floor(index / 3);
-  const jitterX = (hash % 5) - 2;
-  const jitterY = ((hash >> 5) % 5) - 2;
-  const x = 24 + column * 26 + jitterX;
-  const y = 48 + row * 19 + jitterY;
-  return { x: Math.max(18, Math.min(78, x)), y: Math.max(42, Math.min(82, y)) };
+  const jitterX = (hash % 3) - 1;
+  const jitterY = ((hash >> 5) % 3) - 1;
+  const x = 20 + column * 30 + jitterX;
+  const y = 18 + row * 22 + jitterY;
+  return { x: Math.max(12, Math.min(88, x)), y: Math.max(12, Math.min(88, y)) };
 }
 
 /**
@@ -548,9 +573,10 @@ function personSlot(roomId: RoomId, personId: string, index: number): { x: numbe
  */
 function chipHalf(roomId: RoomId): number {
   const size = ROOM_MAP[roomId].size;
-  if (size === 'large' || size === 'open') return 38;
-  if (size === 'medium') return 34;
-  return 30;
+  if (size === 'open') return 22;
+  if (size === 'large') return 19;
+  if (size === 'medium') return 15;
+  return 11;
 }
 
 /** 生成 left/top 的 clamp 内联样式，保证头像中心不会贴到房间边缘。 */
@@ -558,7 +584,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
   const half = chipHalf(roomId);
   const slot = personSlot(roomId, personId, index);
   const axis = (value: number) => `clamp(${half}px, ${value.toFixed(1)}%, calc(100% - ${half}px))`;
-  return `left:${axis(slot.x)};top:${axis(slot.y)}`;
+  return `position:absolute;left:${axis(slot.x)};top:${axis(slot.y)};width:${half * 2}px;height:${half * 2}px;transform:translate(-50%,-50%)`;
 }
   const rooms = ROOMS.map((room) => {
     const visible = isRoomVisible(state, room.id);
@@ -616,7 +642,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
             : !state.lookingAround && !state.huntressAiming && adjacent && !barricaded
               ? `<button type="button" class="room-hit ${reachable ? '' : 'blocked'}" data-action="move" data-room="${room.id}" aria-label="${escape(moveHint)}" title="${escape(moveHint)}"></button>`
               : ''}
-        ${isRoomVisible(state, room.id) && (state.crowTriggered ?? []).includes(room.id) && state.crowAlerts?.[room.id] !== undefined && state.trailClock - state.crowAlerts[room.id]! <= 4
+        ${(state.crowTriggered ?? []).includes(room.id) && state.crowAlerts?.[room.id] !== undefined && state.trailClock - state.crowAlerts[room.id]! <= 4
           ? `<span class="global-ping crow" title="乌鸦被惊起：${escape(room.name)}有人行动">${icon('crow', 'crow-icon tiny')}</span>`
           : ''}
         ${state.escapeRooms.includes(room.id)
@@ -663,7 +689,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
           ${lockedHidden ? '' : people.map((p) => p.hp <= 0 && p.room === state.playerRoom && !state.carryPersonId
             ? `<div class="map-person-wrap" style="${personSlotStyle(room.id, p.id, people.indexOf(p))}">${personChip(p, false, false, undefined, !isRoomLit(state, p.room))}
                 <div class="person-world-actions">
-                  ${bloodPointTotal(state) >= QTE_EXECUTION_THRESHOLD ? `<button class="btn qte-execution-btn" data-action="execute-qte" data-person-id="${p.id}" ${qteExecutionBlockReason(state, p.id) ? 'disabled' : ''} title="QTE 处决：血点达到 ${QTE_EXECUTION_THRESHOLD} 后解锁，消耗 1 AP 并进入快速反应挑战；完美输入额外获得 300 血点">QTE 处决</button>` : ''}
+                  ${state.frenzy >= FRENZY_QTE_THRESHOLD ? `<button class="btn qte-execution-btn" data-action="execute-qte" data-person-id="${p.id}" ${qteExecutionBlockReason(state, p.id) ? 'disabled' : ''} title="QTE 处决：嗜血达到第三阶段后解锁，消耗 1 AP 并进入快速反应挑战；完美输入额外获得 300 血点">QTE 处决</button>` : ''}
                   <button class="btn" data-action="carry" data-person-id="${p.id}" ${state.energy < 1 ? 'disabled' : ''} title="抱起倒地幸存者：消耗 1 AP；抱起后可搬运到指定地点执行地点处决">抱起</button>
                   <button class="btn execute" data-action="execute-target" data-person-id="${p.id}" ${executeBlockReason(state, p.id) ? 'disabled' : ''} title="普通处决：消耗 1 AP，立即击杀倒地目标">普通处决</button>
                 </div>
@@ -685,9 +711,11 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
 
   const currentRect = ROOM_MAP[state.playerRoom].rect;
   const markerStyle = `left:${currentRect.left + currentRect.width / 2}%;top:${currentRect.top + currentRect.height / 2}%`;
+  const carriedPortrait = state.carryPersonId ? state.people.find((person) => person.id === state.carryPersonId) : null;
   const playerMarker = `
     <div class="player-marker" style="${markerStyle}" title="你在这里：${escape(killer.owner)}">
       ${killerFaceHtml(killer, 'marker')}
+      ${carriedPortrait ? `<span class="carried-survivor-marker" title="正在搬运：${escape(carriedPortrait.name)}"><img src="${characterImage(carriedPortrait.id)}" alt="${escape(carriedPortrait.name)}" onerror="this.style.display='none'"></span>` : ''}
       <span>你</span>
     </div>
   `;
@@ -717,6 +745,65 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     })
     .join('');
 
+  const chaseTarget = state.chaseTargetId ? state.people.find(person => person.id === state.chaseTargetId) : null;
+  const chaseCandidate = !chaseTarget && state.chaseCandidateId
+    ? state.people.find(person => person.id === state.chaseCandidateId)
+    : null;
+  const chaseRoute = chaseTarget ? chaseRouteHint(state, chaseTarget) : null;
+  const chasePanel = chaseTarget || chaseCandidate ? `
+    <section class="panel intel-subpanel" style="margin:0 0 12px;border:1px solid rgba(210,145,85,.7);background:rgba(24,14,12,.96);padding:12px">
+      <div class="panel-heading"><h2>${chaseTarget ? '正式追逐' : '追逐线索'}</h2><span>${chaseTarget ? '沿目标脚印持续追踪' : '双方已发现 · 追踪尚未成立'}</span></div>
+      <div style="font-size:13px;line-height:1.7">
+        目标：<b>${escape((chaseTarget ?? chaseCandidate)!.name)}</b><br>
+        ${chaseTarget
+          ? chaseRoute
+            ? `预计下一站：<b>${escape(roomName(chaseRoute.nextRoom))}</b>；当前逃跑方向：${escape(roomName(chaseRoute.destination))}。<br><span style="color:#d7b995">可抢先进入下一站堵路，或在通路布置捕兽夹；目标发现路线受阻后会尝试改道。</span>`
+            : '目标正在寻找可行路线，暂时无法预测下一站。'
+          : '目标已经开始逃跑，但你还没有沿着同一人的连续脚印追上。跟错脚印不会触发正式追逐音乐或杀戮值奖励。'}
+      </div>
+    </section>` : '';
+  const npcLabEnabled = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('npcLab') === '1';
+  const npcLabPeople = state.people.filter(p => p.role !== 'police');
+  const npcLabCounts = npcLabPeople.reduce((counts, person) => {
+    const id = survivorArchetypeOf(person);
+    counts[id] = (counts[id] ?? 0) + 1;
+    return counts;
+  }, {} as Record<string, number>);
+  const npcLabPanel = npcLabEnabled ? `
+    <section class="panel intel-subpanel" style="margin:0 0 12px;border:1px solid rgba(220,170,95,.75);background:rgba(18,15,14,.98);padding:14px">
+      <div class="panel-heading"><h2>NPC 实况实验室</h2><span>开发测试 · 全员数据</span></div>
+      <p style="font-size:12px;line-height:1.6;color:#e0d0b8;margin:6px 0 10px">这里显示所有幸存者的真实状态，包含迷雾外与躲藏者。人格决定日常偏好；警戒/恐惧升高时，求生反应会覆盖日常计划。</p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+        ${(['avoidant','alarmist','curious','steady'] as const).map(id => `<span style="padding:5px 8px;border:1px solid rgba(210,175,125,.35);border-radius:6px;font-size:12px">${SURVIVOR_ARCHETYPES[id].name}：<b>${npcLabCounts[id] ?? 0}</b></span>`).join('')}
+        <span style="padding:5px 8px;border:1px solid rgba(210,175,125,.35);border-radius:6px;font-size:12px">本局幸存者：<b>${npcLabPeople.length} 人</b></span>
+        <span style="padding:5px 8px;border:1px solid rgba(210,175,125,.35);border-radius:6px;font-size:12px">阶段：<b>${({opening:'开场',middle:'中段',late:'后段'})[routinePhaseForTurn(state.turn)]}</b></span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button type="button" class="btn" data-action="wait" ${state.energy < 1 ? 'disabled' : ''}>等待 · 推进一次 NPC 行动（1 AP）</button>
+        <button type="button" class="btn primary" data-action="end-turn">结束回合 · 完整回合推进</button>
+      </div>
+      <div style="display:grid;gap:8px">
+        ${npcLabPeople.map(p => {
+          const archetypeId = survivorArchetypeOf(p);
+          const archetype = SURVIVOR_ARCHETYPES[archetypeId];
+          const routine = dailyRoutineFor(archetypeId, state.turn);
+          const stateLabel = p.hp <= 0 ? '倒地' : p.hidden ? '躲藏中' : p.escapeProgress > 0 ? '正在逃生' : '行动中';
+          const explanation = p.hp <= 0 ? '倒地状态：等待救援或流血结算。'
+            : p.hidden ? '躲藏状态：暂时留在柜中，警戒会逐渐下降。'
+            : p.alert >= 75 ? '高度警戒：求生反应优先，可能逃跑、躲藏、封门或报警；日常计划暂停。'
+            : p.alert >= 40 ? '警戒状态：会优先处理危险、观察环境或寻找求救手段。'
+            : p.alert >= 12 ? '怀疑状态：可能停下日常活动，观察或调查异常。'
+            : `日常状态：${routine.activity}。偏好地点：${routine.preferredRooms.map(roomName).join('、')}。`;
+          return `<article style="padding:10px;border:1px solid rgba(180,155,120,.28);border-radius:8px;background:rgba(255,255,255,.035)">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${escape(p.name)} · ${archetype.name}</b><small style="color:#e4bf7d">${stateLabel}</small></div>
+            <div style="font-size:11px;color:#c4b49f;margin:4px 0">${escape(archetype.description)}</div>
+            <div style="font-size:12px;line-height:1.65">真实位置：${escape(roomName(p.room))}　生命：${p.hp}/4<br>警戒：${p.alert}/100　恐惧：${p.fear}/100　${p.armed ? '持有武器' : '未持武器'}<br>当前行为：<b>${escape(p.activity || '暂无')}</b></div>
+            <div style="font-size:11px;line-height:1.55;color:#e5cfa8;margin-top:5px"><b>行为解释：</b>${escape(explanation)}</div>
+            ${p.lastFleeRoom ? `<div style="font-size:11px;color:#b9aa96;margin-top:3px">上次逃离房间：${escape(roomName(p.lastFleeRoom))}</div>` : ''}
+          </article>`;
+        }).join('')}
+      </div>
+    </section>` : '';
   const known = knownPeople(state);
   const knownSurvivors = known.filter((person) => person.role !== 'police');
   const livingSurvivors = state.people.filter((person) => person.role !== 'police');
@@ -1094,6 +1181,8 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
       </div>
       <aside class="hunt-sidebar hunt-sidebar-left">
         <div class='intel-grid'>
+        ${chasePanel}
+        ${npcLabPanel}
         <section class='panel survivor-roster-panel intel-subpanel'>
           <div class='panel-heading'><h2>幸存者列表</h2><span>存活 ${livingSurvivors.length} / ${state.survivorTotal} · 死亡 ${state.corpseMarkers.length}${unknownCount ? ` · 未确认 ${unknownCount}` : ''}</span></div>
           <div class='roster survivor-roster' role='list'>${roster || '<div class="empty-roster">尚未确认任何幸存者</div>'}</div>

@@ -57,8 +57,7 @@ export function sameRoomKillerReact(host: NpcHost, state: GameState, armed: bool
     const survivorBlind = (effects.blind ?? 0) > 0 || (effects.oblivious ?? 0) > 0 || !isRoomLit(state, person.room);
     if (!survivorBlind) {
       person.alert = clamp(Math.max(person.alert, 70), 0, 100);
-      if ((person.startleTurns ?? 0) > 0) { person.activity = '被门口的动静惊到，愣在原地'; continue; }
-      person.activity = '被你堵在屋里，正拼命往外跑';
+      person.activity = '看见杀手后立刻寻找脱身路线';
     } else {
       person.alert = clamp(person.alert + 6, 0, 100);
     }
@@ -172,11 +171,15 @@ export function npcWitnessEvent(host: NpcHost,
           : randomOf(['他袭击了那个人！', '救命！有人受伤了！', '快离开这里！']);
 
     const previousRoom = witness.room;
-    if (supernatural) {
-      // 面对超自然威胁，普通人优先逃命，不会像目击普通凶杀那样统一报警。
-      witness.activity = '目睹无法理解的恐怖，拼命逃离';
-      if (witness.movesThisTurn < REACT_MOVE_CAP && host.fleeAway(state, witness, true)) {
+    if (supernatural || event === 'attack') {
+      // 目睹同伴当场受袭时，不再把逃跑交给人格抽签或 startle 观察分支：所有目击者先撤离现场。
+      witness.activity = supernatural ? '目睹无法理解的恐怖，拼命逃离' : '目睹同伴遭到袭击，转身逃离';
+      const escaped = witness.movesThisTurn < REACT_MOVE_CAP && host.fleeAway(state, witness, true, true);
+      if (escaped) {
         witness.movesThisTurn += 1;
+      } else {
+        witness.activity = '目睹同伴遭到袭击，但退路被封锁';
+        host.log(state, `${witness.name} 想逃离袭击现场，但门锁、障碍或杀手位置挡住了退路。`);
       }
     } else {
       host.actOnInstinct(state, witness);
@@ -306,18 +309,9 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
     if (person.alert >= 12) host.log(state, `${person.name} 察觉到异常，但还没有确认危险（警觉 ${person.alert}/100）。`);
   });
 
-  // 追击热度：你越死盯着同一个人，其他人越敢放手干活
-  const chased = here.find((p) => p.hp > 0 && p.role !== 'police');
-  if (chased) {
-    if (state.chaseTargetId === chased.id) state.chaseTurns += 1;
-    else {
-      state.chaseTargetId = chased.id;
-      state.chaseTurns = 1;
-    }
-  } else {
-    state.chaseTargetId = null;
-    state.chaseTurns = 0;
-  }
+  // 进入幸存者所在房间不等于正式追逐。
+  // chaseCandidateId 只由双方互相发现且幸存者实际逃跑时建立；
+  // chaseTargetId 只能由玩家沿同一目标的正确脚印连续追踪后设置。
 
   // 障碍伏击：推门这一下会挨一下，幸存者借机行动
   if (!ambush && !state.possessed) {

@@ -4,11 +4,11 @@
  * 判定与执行放在一起，是因为两者共用同一套目标选择规则；
  * 界面只读判定，真正改世界的是下面这些执行函数。
  */
-import { ALARM_MAX, ATTACK_COST, QTE_EXECUTION_THRESHOLD, QTE_PERFECT_BONUS, SURVIVOR_MAX_HP } from '../constants';
+import { ALARM_MAX, ATTACK_COST, FRENZY_QTE_THRESHOLD, QTE_PERFECT_BONUS, SURVIVOR_MAX_HP } from '../constants';
 import { getExecutionMethod, createExecutionScene } from '../execution';
 import { modifierValue } from '../modifiers';
 import { random } from '../random';
-import { BLOOD, awardBlood, bloodPointTotal, markBloodEvent } from '../bloodpoints';
+import { BLOOD, awardBlood, markBloodEvent } from '../bloodpoints';
 import { effectTotal, hasEffect } from '../accessoryEffects';
 import type { GameState, Person, RoomId } from '../types';
 import { ROOM_MAP } from '../rooms';
@@ -86,13 +86,13 @@ export function executeDownedPerson(host: NpcHost, state: GameState, targetId?: 
 }
 
 /**
- * QTE 处决：本局血点达到门槛后才解锁；结算仍走普通处决，完美输入额外奖励血点。
+ * QTE 处决：嗜血达到第三阶段后解锁；结算仍走普通处决，完美输入额外奖励血点。
  * 文本与普通 / 地点处决共用 execution 模块，只是 kind = qte。
  */
 export function qteExecutionBlockReason(host: NpcHost, state: GameState, targetId?: string): string {
   if (state.phase !== 'playing') return '现在不能处决';
-  if (bloodPointTotal(state) < QTE_EXECUTION_THRESHOLD) {
-    return `本局血点尚未达到 ${QTE_EXECUTION_THRESHOLD}，暂时无法发动 QTE 处决。`;
+  if (state.frenzy < FRENZY_QTE_THRESHOLD) {
+    return `嗜血值尚未达到第三阶段（${FRENZY_QTE_THRESHOLD}/100），暂时无法发动 QTE 处决。`;
   }
   if (state.carryPersonId === targetId) return '目标已经被抱起；请先放下或直接搬运到地点处决。';
   return executeBlockReason(host, state, targetId);
@@ -147,17 +147,25 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
     host.log(state, '鬼面发动攻击，夜幕隐匿解除。');
   }
   const target = host.findVictim(state, state.playerRoom, Infinity, false, targetId)!;
+  // 难逃一死只有在厄咒已启用、警报拉满、至少一座图腾仍存续时才真正生效。
+  // 在闪避判定前计算，避免状态已生效却仍被普通闪避分支吞掉命中。
+  const noedActive = state.hexNoedActive && state.alarm >= ALARM_MAX && state.totems.length > 0;
+  // 对幸存者发动有效攻击（包括被闪避）就视为追逐已经开始，立即切入追逐音乐。
+  // 嗜血奖励仍只在沿着这名目标的连续脚印移动时发放。
+  const chaseJustStarted = state.chaseTargetId !== target.id;
   state.chaseTargetId = target.id;
+  state.chaseCandidateId = null;
   state.chaseTurns = 0;
+  if (chaseJustStarted) host.log(state, `【追逐开始】你对 ${target.name} 发动攻击，追逐开始！`);
   // 警觉以上的幸存者可能侧身闪开这一刀；闪避会消耗这次攻击，但目标不会掉血。
   if (target.hp > 0 && target.alert >= 40 && target.blockedTurns <= 0 && !target.watched
-    && !(state.alarm >= 100 && state.totems.length > 0)) {
+    && !noedActive) {
     const dodgeChance = target.alert >= 75 ? 0.18 : 0.1;
     if (random() < dodgeChance) {
       state.energy -= attackCost;
       state.attackReady = false;
       state.lastAttackedId = target.id;
-      host.log(state, `攻击被躲开了——${target.name} 侧身闪进门框的阴影里。`);
+      host.log(state, `攻击被躲开了——${target.name}（警觉 ${target.alert}/100，闪避率 ${Math.round(dodgeChance * 100)}%）侧身闪进门框的阴影里。`);
       host.afterPlayerAction(state);
       host.checkImmediateWin(state);
       return false;
@@ -174,15 +182,23 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   if (flasher && random() < 0.82) {
     host.consumeItem(state, flasher);
     if (flasher.room !== state.playerRoom) flasher.room = state.playerRoom;
+    const resistedFlashlight = state.possessed;
     host.interruptPlayer(state, `${flasher.name} 从旁边冲进来，手电筒正照着你的眼睛——这一刀落空了。`, flasher.id);
-    if (target.hp > 0 && state.people.some((person) => person.id === target.id)) {
-      host.fleeAway(state, target);
-      target.alert = 100;
-      host.log(state, `${target.name} 毫发无伤地跟着跑出了屋子。`);
+    if (!resistedFlashlight) {
+      // 手电筒会打断动作，但双方已经发现彼此，追逐目标仍然成立。
+      state.chaseTargetId = target.id;
+      state.chaseCandidateId = null;
+      state.chaseTurns = 0;
+      if (target.hp > 0 && state.people.some((person) => person.id === target.id)) {
+        host.fleeAway(state, target);
+        target.alert = 100;
+        host.log(state, `${target.name} 毫发无伤地跟着跑出了屋子。`);
+      }
+      host.afterPlayerAction(state);
+      host.checkImmediateWin(state);
+      return false;
     }
-    host.afterPlayerAction(state);
-    host.checkImmediateWin(state);
-    return false;
+    host.log(state, '恶魔附身抵消了手电筒打断，这次攻击继续生效。');
   }
   if (state.possessed && hasEffect(state, 'possessEnter', 'instantExecute') && target.hp > 0) {
     state.energy -= attackCost;
@@ -198,7 +214,6 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   );
   const ambushStrike = ambushActive(state) && target.alert < 100 && alone;
   // 难逃一死：警报拉满（最终危机）之后才生效；图腾被拆光也会失效。
-  const noedActive = state.hexNoedActive && state.alarm >= ALARM_MAX && state.totems.length > 0;
   state.energy -= attackCost;
   if (state.killer === '护士' && state.nurseFollowUp) {
     state.huntCounters.nurseBlinkAttacks += 1;
@@ -233,16 +248,17 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   // 配件的「挥刀伤害」只在普通挥刀上生效，不放大厄咒/附身的一击倒地。
   const softPossess = state.possessed && hasEffect(state, 'possessHit', 'possessDamage');
   const baseDamage = noedActive || nightfallKill
-    ? SURVIVOR_MAX_HP
+    ? Math.max(target.hp, SURVIVOR_MAX_HP)
     : softPossess
       ? Math.max(1, effectTotal(state, 'possessHit', 'possessDamage'))
       : heavy && state.killer === '迈克尔·迈尔斯'
         ? SURVIVOR_MAX_HP
         : Math.min(SURVIVOR_MAX_HP, 1 + modifierValue(state, 'attackDamage'));
   const comboDamage = controlCombo && baseDamage < SURVIVOR_MAX_HP ? 1 : 0;
-  if (noedActive && target.role !== 'police') {
-    host.damagePerson(state, target, SURVIVOR_MAX_HP);
-    host.log(state, `难逃一死：厄咒图腾仍然存续，${target.name}被攻击后直接倒地（图腾剩余 ${state.totems.length} 座）。`);
+  if (noedActive) {
+    // 使用目标当前生命值而非固定 4 点：肉鸽强化等效果可能提高生命上限。
+    host.damagePerson(state, target, Math.max(target.hp, SURVIVOR_MAX_HP));
+    host.log(state, `难逃一死：最终危机已触发且厄咒图腾仍存续，${target.name}被命中后直接倒地（图腾剩余 ${state.totems.length} 座）。`);
   } else {
     host.damagePerson(state, target, baseDamage + comboDamage);
   }

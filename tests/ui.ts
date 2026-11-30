@@ -20,6 +20,9 @@ import {
 import { session } from '../src/ui/session';
 import { timingHit } from '../src/ui/qte';
 import { uiIcon } from '../src/game/assetMap';
+import { createGame } from '../src/game/engine';
+import { KILLER_MAP } from '../src/game/killers';
+import { renderGame } from '../src/ui/render/game';
 
 let pass = 0;
 let fail = 0;
@@ -39,6 +42,31 @@ function check(name: string, ok: boolean, detail = ''): void {
 check('死亡标记使用用户上传的死亡图标1', uiIcon('death') === 'assets/ui/死亡图标1.webp');
 check('受伤状态使用受伤状态专用图标', uiIcon('statusInjured') === 'assets/ui/受伤状态.webp');
 check('无法侦测状态使用对应图标', uiIcon('statusUndetectable') === 'assets/ui/无法侦测.webp');
+
+
+/* ---------------- 现场动态与重要事件 ---------------- */
+
+const eventState = createGame(['hex_noed'], undefined, '迈克尔·迈尔斯');
+eventState.log = [
+  `[第 ${eventState.turn} 回合] 【图腾被拆】阁楼的图腾已被幸存者拆毁，地图上不再显示。剩余 1 座。`,
+  `[第 ${eventState.turn} 回合] 克洛黛特 治疗完成，伤势已完全恢复（4/4）。`,
+];
+const eventMarkup = renderGame(eventState, KILLER_MAP[eventState.killer]);
+check('现场动态：幸存者拆除图腾会进入醒目的重要事件栏',
+  eventMarkup.includes('重要事件') && eventMarkup.includes('图腾已被幸存者拆毁') && eventMarkup.includes('map-event critical'));
+check('现场动态：幸存者治疗完成会进入重要事件栏',
+  eventMarkup.includes('治疗完成') && eventMarkup.includes('map-event critical'));
+check('现场动态：面板使用可点击的原生收起/展开控件',
+  eventMarkup.includes('<details class="map-event-feed" open') &&
+    eventMarkup.includes('<summary class="map-event-feed-title">') &&
+    eventMarkup.includes('map-event-feed-toggle'));
+
+eventState.hexNoedActive = true;
+eventState.alarm = 100;
+eventState.totems = ['attic'];
+const noedMarkup = renderGame(eventState, KILLER_MAP[eventState.killer]);
+check('难逃一死 HUD：生效条件满足时显示明确的已生效状态',
+  noedMarkup.includes('难逃一死 · 已生效'));
 
 /* ---------------- 屏幕与面板 ---------------- */
 

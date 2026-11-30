@@ -10,13 +10,63 @@ import { roomDistance } from '../../navigation';
 import { nextStepToward } from '../../world/pathfinding';
 import { random } from '../../random';
 import { ROOM_MAP } from '../../rooms';
-import type { GameState, Person } from '../../types';
+import type { GameState, Person, RoomId } from '../../types';
 import { canStand, isLocked, isRoomLit, peopleInRoom } from '../../world/roomState';
 import type { NpcHost } from './host';
 import { effectiveFearRadius, isQuietMove, playerIsHidden } from './predicates';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
+}
+
+/**
+ * 追逐期间为每名幸存者保留一个稳定的逃跑目的地。
+ * 这避免 NPC 每次只挑「离杀手更远」的邻房，随后又因局部距离变化来回折返。
+ * 杀手占据原路线时会重新寻路；路线被截断后则选择另一处可达的安全房间。
+ */
+const fleeTargets = new WeakMap<GameState, Map<string, RoomId>>();
+const fleeNextSteps = new WeakMap<GameState, Map<string, RoomId>>();
+
+/** 只在正式追逐中向界面提供一格路线预测，不泄露候选目标的真实位置。 */
+export function chaseRouteHint(state: GameState, person: Person): { destination: RoomId; nextRoom: RoomId } | null {
+  if (state.chaseTargetId !== person.id || person.hp <= 0 || person.hidden) return null;
+  const destination = fleeTargets.get(state)?.get(person.id) ?? person.escapeTargetRoom ?? null;
+  if (!destination || destination === person.room) return null;
+  const avoid = [state.playerRoom, ...(person.lastFleeRoom ? [person.lastFleeRoom] : [])];
+  const nextRoom = nextStepToward(state, person.room, destination, avoid)
+    ?? nextStepToward(state, person.room, destination, [state.playerRoom]);
+  return nextRoom ? { destination, nextRoom } : null;
+}
+
+function fleeTargetFor(state: GameState, person: Person): RoomId | null {
+  let targets = fleeTargets.get(state);
+  if (!targets) {
+    targets = new Map<string, RoomId>();
+    fleeTargets.set(state, targets);
+  }
+  const existing = targets.get(person.id);
+  if (existing && existing !== person.room && existing !== state.playerRoom
+    && !isLocked(state, existing) && canStand(state, existing)
+    && !state.barricades.includes(existing)
+    && nextStepToward(state, person.room, existing, [state.playerRoom]) !== null) {
+    return existing;
+  }
+
+  const candidates = (Object.keys(ROOM_MAP) as RoomId[])
+    .filter((room) => room !== person.room && room !== state.playerRoom
+      && !isLocked(state, room) && canStand(state, room)
+      && !state.barricades.includes(room)
+      && nextStepToward(state, person.room, room, [state.playerRoom]) !== null)
+    .sort((a, b) =>
+      roomDistance(b, state.playerRoom) - roomDistance(a, state.playerRoom)
+      || roomDistance(person.room, a) - roomDistance(person.room, b)
+      || a.localeCompare(b),
+    );
+
+  const selected = candidates[0] ?? null;
+  if (selected) targets.set(person.id, selected);
+  else targets.delete(person.id);
+  return selected;
 }
 
 /**
@@ -55,6 +105,8 @@ export function fleeAway(
   if (!options.length) return false;
   const from = roomName(person.room);
   const fromId = person.room;
+  const previousPredictedNext = fleeNextSteps.get(state)?.get(person.id) ?? null;
+  let strategicTarget: RoomId | null = null;
   // 双方在同一明亮房间互相发现，且幸存者确实开始逃跑：建立候选目标。
   // 这里只记录候选，不播放追逐音乐；玩家必须沿此人的脚印追踪才正式开始。
   const mutualDiscovery = person.room === state.playerRoom && !person.hidden
@@ -80,6 +132,7 @@ export function fleeAway(
       const fallbackRoute = route ?? nextStepToward(state, person.room, target, [state.playerRoom]);
       if (fallbackRoute && options.includes(fallbackRoute)) {
         destination = fallbackRoute;
+        strategicTarget = target;
         person.escapeTargetRoom = target;
       } else {
         person.escapeTargetRoom = undefined;
@@ -87,7 +140,21 @@ export function fleeAway(
     }
   }
 
-  // 被追但尚未决定逃生时，优先选择远离杀手的路；上一格会被暂时排除，防止 A→B→A 折返。
+  // 追逐中先锁定一个远端目的地，沿可达路径持续前进。
+  // 杀手进入路线节点后，寻路会绕开杀手；若整条路线失效，则重选目的地。
+  if (!destination && (state.chaseTargetId === person.id || state.chaseCandidateId === person.id || person.alert >= 75)) {
+    const target = fleeTargetFor(state, person);
+    if (target) {
+      const route = nextStepToward(state, person.room, target, [state.playerRoom, ...(person.lastFleeRoom ? [person.lastFleeRoom] : [])]);
+      const fallbackRoute = route ?? nextStepToward(state, person.room, target, [state.playerRoom]);
+      if (fallbackRoute && options.includes(fallbackRoute)) {
+        destination = fallbackRoute;
+        strategicTarget = target;
+      }
+    }
+  }
+
+  // 非正式追逐阶段仍采用局部避险；上一格暂时排除，避免 A→B→A 折返。
   if (!destination) {
     const forwardOptions = options.filter((room) => room !== person.lastFleeRoom);
     const candidates = forwardOptions.length ? forwardOptions : options;
@@ -100,10 +167,25 @@ export function fleeAway(
   person.lastFleeRoom = fromId;
   person.room = destination;
   person.alert = Math.max(0, person.alert - 12);
-  person.activity = '夺路而逃';
-  // 被追逐时有机会抹掉脚印；潜行者只降低声响，不一定藏脚印。
-  const hideTrail = state.chaseTargetId === person.id && person.alert >= 75 && random() < 0.35;
-  if (!hideTrail) host.pushTrail(state, fromId, person.room, person.hp <= SURVIVOR_INJURED_HP, person.id);
+  const routeWasBlocked = state.chaseTargetId === person.id && previousPredictedNext === state.playerRoom;
+  person.activity = routeWasBlocked
+    ? `发现前路被堵，改道逃往${roomName(strategicTarget ?? destination)}`
+    : strategicTarget
+      ? `正沿路线逃往${roomName(strategicTarget)}`
+      : '夺路而逃';
+  if (routeWasBlocked) {
+    host.log(state, `${person.name}发现你堵住了原定路线，立即改道逃跑！`);
+  }
+  let nextSteps = fleeNextSteps.get(state);
+  if (!nextSteps) { nextSteps = new Map<string, RoomId>(); fleeNextSteps.set(state, nextSteps); }
+  const nextAfterMove = strategicTarget
+    ? nextStepToward(state, person.room, strategicTarget, [state.playerRoom, fromId])
+      ?? nextStepToward(state, person.room, strategicTarget, [state.playerRoom])
+    : null;
+  if (nextAfterMove) nextSteps.set(person.id, nextAfterMove);
+  else nextSteps.delete(person.id);
+  // 基础幸存者不会随机抹除追逐脚印；追踪必须可读、可复盘。反追踪能力应由明确技能/卡牌触发。
+  host.pushTrail(state, fromId, person.room, person.hp <= SURVIVOR_INJURED_HP, person.id);
   if (!isQuietMove(state, person)) host.addDisturbance(state, person.room);
   if (!quiet) {
     host.log(state, `${person.name} 从${from}逃向${roomName(person.room)}。`);

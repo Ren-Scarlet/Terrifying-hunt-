@@ -243,10 +243,15 @@ export type Health = 'healthy' | 'injured' | 'downed';
 
 export type SurvivorStatus = 'blind' | 'undetectable' | 'danger' | 'deepWound' | 'oblivious' | 'incurable' | 'cursed';
 
+/** 本局开局固定分配的幸存者人格；旧存档缺失时按谨慎型兼容。 */
+export type SurvivorArchetypeId = 'avoidant' | 'alarmist' | 'curious' | 'steady';
+
 export interface Person {
   id: string;
   name: string;
   role: PersonRole;
+  /** 每局固定的人格身份，保存在对局数据中；未定义代表旧存档默认谨慎型。 */
+  archetypeId?: SurvivorArchetypeId;
   room: RoomId;
   /** 4 = 健康；累计受到 2 点伤害进入受伤，累计 4 点伤害倒地 */
   hp: number;
@@ -263,6 +268,8 @@ export interface Person {
   activity: string;
   /** 被限制移动的剩余回合（支配、钉住、恐惧、夹子） */
   blockedTurns: number;
+  /** 本次 NPC 阶段确实因定身跳过行动；供逃生结算识别。 */
+  blockedThisTurn?: boolean;
   /** 刚踩中捕兽夹：地图短暂显示红色人影。 */
   trapTriggered?: boolean;
   /** 流血：每回合结束掉血 */
@@ -494,7 +501,7 @@ export interface GameState {
   attackReady: boolean;
   /** 玩家已经做了几次行动：痕迹按这个计数衰减，而不是按回合 */
   trailClock: number;
-  /** 杀戮值 0–100：连续踩着脚印追会涨，满 50 后每回合多 2 行动点；见血或被击晕清零 */
+  /** 嗜血值 0–100：正确追踪、击杀与处决会增长；灯光与击晕会削减。 */
   frenzy: number;
   /** 连续踩中脚印的次数：断了就不算「持续追踪」 */
   frenzyStreak: number;

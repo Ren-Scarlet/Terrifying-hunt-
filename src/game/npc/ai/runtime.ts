@@ -6,9 +6,8 @@
  */
 import { roomDistance } from '../../navigation';
 import { roomName } from '../../missions';
-import { random, randomOf } from '../../random';
-import { ROOM_MAP } from '../../rooms';
-import type { GameState, Person } from '../../types';
+import { ROOM_MAP, ROOMS } from '../../rooms';
+import type { GameState, Person, RoomId } from '../../types';
 import { nextStepToward } from '../../world/pathfinding';
 import { phoneWorks } from '../../world/phones';
 import { cabinetRoomsFor, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
@@ -17,8 +16,9 @@ import { type ChaseState, afterFlee, canFlee, createChaseState, tickChase } from
 import { CHASE } from './chase';
 import { decayAlert } from './model';
 import type { NpcHost } from './host';
-import { ACTIVITIES } from '../factory';
 import { canPlaceBarricade } from './predicates';
+import { nearestRoom, survivorArchetypeOf } from './archetypes';
+import { dailyRoutineFor } from './routines';
 
 /** 每个幸存者的追逐体力（按 id 记，避免往存档结构里加字段） */
 const chaseStates = new WeakMap<GameState, Map<string, ChaseState>>();
@@ -47,14 +47,39 @@ function buildContext(state: GameState, person: Person): DecisionContext {
         return da - db || a.id.localeCompare(b.id);
       })[0]
     : undefined;
+  const availableCabinets = cabinetRoomsFor(state).filter((room) =>
+    !state.corpseMarkers.some((body) => body.room === room && body.hidden)
+    && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
+  );
+  const hideTargetRoom = nearestRoom(person.room, availableCabinets, roomDistance);
+  const workingPhoneRooms = state.phones.filter((room) =>
+    phoneWorks(state, room)
+    && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
+  );
+  const phoneTargetRoom = nearestRoom(person.room, workingPhoneRooms, roomDistance);
+  const noiseRoom = state.noiseRoom;
+  const investigateRoom = noiseRoom
+    && noiseRoom !== person.room
+    && noiseRoom !== state.playerRoom
+    && roomDistance(person.room, noiseRoom) <= 2
+    && nextStepToward(state, person.room, noiseRoom, [state.playerRoom]) !== null
+      ? noiseRoom
+      : null;
+
   return {
     alert: person.alert,
     fear: person.fear,
+    archetypeId: survivorArchetypeOf(person),
+    currentRoom: person.room,
+    hideTargetRoom,
+    phoneTargetRoom,
+    investigateRoom,
     control: person.hp <= 0 ? 'downed' : person.blockedTurns > 0 ? 'stunned' : 'normal',
     sameRoomKiller: person.room === state.playerRoom,
     justAttacked: state.lastAttackedId === person.id && person.alert >= 100,
     startled: (person.startleTurns ?? 0) > 0,
-    chased: state.chaseTargetId === person.id,
+    // 候选目标也仍处于逃跑阶段；只有 chaseTargetId 控制追逐音乐与正式追踪奖励。
+    chased: state.chaseTargetId === person.id || state.chaseCandidateId === person.id,
     phoneHere: phoneWorks(state, person.room),
     repairAvailable: repairer?.id === person.id,
     totemHere: state.totems.includes(person.room),
@@ -63,25 +88,59 @@ function buildContext(state: GameState, person: Person): DecisionContext {
     allyInjuredHere: here.some((other) => other.id !== person.id && other.role !== 'police' && other.hp > 0 && other.hp <= 2),
     gateOpen: state.escapeRooms.length > 0,
     atExit: state.escapeRooms.includes(person.room),
-    canHideHere: cabinetRoomsFor(state).includes(person.room),
+    canHideHere: availableCabinets.includes(person.room),
     canBarricadeHere: canPlaceBarricade(state, person),
     canLockHere: !isRoomLit(state, person.room) ? false : (state.roomLocks[person.room] ?? 0) <= 0,
     chase,
   };
 }
 
-/** 日常移动：大部分时间只是原地做自己的事，偶尔走一间；别自己走进玩家怀里 */
+/** 沿可达路径向一个明确目标移动一间房。 */
+function moveTowardRoom(state: GameState, person: Person, target: RoomId | null | undefined, activity: string): boolean {
+  if (!target || target === person.room) return false;
+  const step = nextStepToward(state, person.room, target, [state.playerRoom]);
+  if (!step) return false;
+  person.room = step;
+  person.activity = activity;
+  return true;
+}
+
+/**
+ * 日常移动：按人格剧本前往偏好的房间。
+ * 同一人格在同一阶段有稳定目标；不同 NPC 用稳定 ID 偏移分散目标，不会每次行动重掷随机数。
+ */
 function dailyMove(state: GameState, person: Person): boolean {
-  if (random() < 0.18) {
-    const options = ROOM_MAP[person.room].neighbors.filter((room) =>
-      room !== state.playerRoom && !state.barricades.includes(room));
-    if (options.length) {
-      person.room = randomOf(options);
-      person.activity = randomOf(ACTIVITIES);
-      return true;
-    }
+  const routine = dailyRoutineFor(survivorArchetypeOf(person), state.turn);
+  const activeRooms = new Set(ROOMS.map((room) => room.id));
+  const seed = [...person.id].reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 7);
+  const options = routine.preferredRooms
+    .map((room, index) => ({ room, index }))
+    .filter(({ room }) =>
+      activeRooms.has(room)
+      && room !== state.playerRoom
+      && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
+    )
+    .map(({ room, index }) => {
+      const occupants = peopleInRoom(state, room).filter((other) => other.id !== person.id && other.hp > 0 && !other.hidden).length;
+      const preferenceRank = (index - (seed % routine.preferredRooms.length) + routine.preferredRooms.length) % routine.preferredRooms.length;
+      return { room, score: roomDistance(person.room, room) * 10 + occupants * 3 + preferenceRank };
+    })
+    .sort((a, b) => a.score - b.score || a.room.localeCompare(b.room));
+
+  const target = options[0]?.room;
+  if (!target || target === person.room) {
+    person.activity = routine.activity;
+    return true;
   }
-  person.activity = randomOf(ACTIVITIES);
+
+  const step = nextStepToward(state, person.room, target, [state.playerRoom]);
+  if (!step) {
+    person.activity = routine.activity;
+    return true;
+  }
+
+  person.room = step;
+  person.activity = `正前往${roomName(target)}，${routine.activity}`;
   return true;
 }
 
@@ -101,15 +160,24 @@ function walkTowardExit(state: GameState, person: Person): boolean {
     person.activity = '正在翻越逃生点';
     return true;
   }
-  const step = nextStepToward(state, person.room, state.escapeRooms[0], [state.playerRoom]);
-  if (!step) return false;
-  person.room = step;
-  person.activity = '正赶往逃生点';
+  const routes = state.escapeRooms
+    .filter((room) => room !== state.playerRoom)
+    .map((room) => ({ room, step: nextStepToward(state, person.room, room, [state.playerRoom]) }))
+    .filter((route): route is { room: RoomId; step: RoomId } => route.step !== null)
+    .sort((a, b) => roomDistance(person.room, a.room) - roomDistance(person.room, b.room));
+  const route = routes[0];
+  if (!route) {
+    person.activity = '逃生路线被杀手或障碍封锁';
+    return true;
+  }
+  person.escapeTargetRoom = route.room;
+  person.room = route.step;
+  person.activity = `正赶往${roomName(route.room)}`;
   return true;
 }
 
 /** 执行一个动作；返回是否真的做成了（做不成时调用方可回退到日常） */
-function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKind): boolean {
+function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKind, ctx: DecisionContext): boolean {
   switch (kind) {
     case 'flee': {
       const chase = chaseOf(state, person);
@@ -122,6 +190,12 @@ function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKi
       }
       return moved;
     }
+    case 'seek_hide':
+      return moveTowardRoom(state, person, ctx.hideTargetRoom, '正寻找可以躲藏的柜子');
+    case 'seek_phone':
+      return moveTowardRoom(state, person, ctx.phoneTargetRoom, '正赶往电话旁报警');
+    case 'investigate':
+      return moveTowardRoom(state, person, ctx.investigateRoom, '循着刚才的动静前去查看');
     case 'barricade':
       return host.barricadeRoom(state, person);
     case 'lock':
@@ -188,7 +262,7 @@ function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKi
 export function executeDecision(host: NpcHost, state: GameState, person: Person, endOfTurn = false): void {
   const ctx = buildContext(state, person);
   const decision = decide(ctx);
-  if (!perform(host, state, person, decision.kind)) {
+  if (!perform(host, state, person, decision.kind, ctx)) {
     // 崩溃的人跑不动时会缩在角落，而不是若无其事地开始日常
     if (person.fear >= 85 && decision.kind === 'flee') {
       person.activity = '缩在墙角，止不住地发抖';
@@ -199,7 +273,7 @@ export function executeDecision(host: NpcHost, state: GameState, person: Person,
       person.activity = '夺门而出';
       return;
     }
-    if (!perform(host, state, person, 'move')) {
+    if (!perform(host, state, person, 'move', ctx)) {
       person.activity = '无处可去，只能待在原地';
     }
   }
@@ -219,7 +293,6 @@ export function tickAllChase(state: GameState): void {
     if (chase) chaseStates.get(state)!.set(person.id, tickChase(chase));
   }
   // 没人再被追时，体力恢复得更自然；这里只做清理，避免 id 无限增长
-
 }
 
 /** 供界面/调试查看某个幸存者还剩多少追逐体力（默认满值）。 */

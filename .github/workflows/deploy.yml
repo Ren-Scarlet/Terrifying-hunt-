@@ -33,6 +33,17 @@ jobs:
           ref: feature/mobile-ui-standalone
           path: mobile-source
 
+      - name: Checkout shared special-execution audio from main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: shared-audio
+
+      - name: Stage special-execution audio for production build
+        run: |
+          mkdir -p production/public/assets/audio
+          cp shared-audio/public/assets/audio/点击地图中执行特殊数据的音效.ogg production/public/assets/audio/
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20

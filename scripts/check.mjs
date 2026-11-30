@@ -9,7 +9,7 @@
  */
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
-import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, readdirSync } from 'node:fs';
 
 const OUT = '.cache/tests';
 const LOG = `${OUT}/last-run.log`;
@@ -54,6 +54,42 @@ function replay(result, tailLines = 4) {
   }
   return ok;
 }
+
+step('音效资源映射', () => {
+  const source = readFileSync('src/ui/audio.ts', 'utf8');
+  const assets = new Set();
+  function collectAudioAssets(directory, prefix = '') {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (entry.name.startsWith('.')) continue;
+      const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) collectAudioAssets(`${directory}/${entry.name}`, relative);
+      else assets.add(relative);
+    }
+  }
+  collectAudioAssets('public/assets/audio');
+  // 作者正在统一替换整套音效；目录为空时暂时允许静音开发，不把待上传素材误报为构建失败。
+  if (assets.size === 0) {
+    console.log('音效目录为空：音频映射检查暂时跳过，等待新素材上传。');
+    return true;
+  }
+  const blocks = [
+    source.match(/const SFX_FILES = \{([\s\S]*?)\} as const;/)?.[1],
+    source.match(/const MUSIC_FILES: Record<MusicTrack, string> = \{([\s\S]*?)\};/)?.[1],
+  ].filter((block) => typeof block === 'string');
+  const mapped = blocks.flatMap((block) => [...block.matchAll(/:\s*'([^']+)'/g)].map((match) => match[1]));
+  const sfxBlock = source.match(/const SFX_FILES = \{([\s\S]*?)\} as const;/)?.[1] ?? '';
+  if (!/step:\s*'杀手相关\/杀手脚步声\.ogg'/.test(sfxBlock) || /step[23]\s*:/.test(sfxBlock)) {
+    console.log('脚步声映射不符合要求：只能使用杀手相关/杀手脚步声.ogg。');
+    return false;
+  }
+  if (!/executionSite:\s*'点击地图中执行特殊数据的音效\.ogg'/.test(sfxBlock)) {
+    console.log('特殊处决文本音效映射不正确。');
+    return false;
+  }
+  const missing = [...new Set(mapped.filter((file) => !assets.has(file)))];
+  if (missing.length) console.log(`找不到音频文件：${missing.join('、')}`);
+  return missing.length === 0;
+});
 
 const tscOk = step('typecheck (src)', () => replay(run(process.execPath, ['node_modules/typescript/bin/tsc', '--noEmit']), 20));
 step('处决文本', () => replay(run(process.execPath, ['scripts/execution-texts.mjs', 'verify']), 2));

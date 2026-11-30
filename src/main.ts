@@ -13,6 +13,7 @@ import {
   recoverBearTrap,
   refillHuntressHatchets,
   throwHuntressHatchet,
+  isRoomVisible,
   executeCarriedPerson,
   executeDownedPerson,
   executeQtePerson,
@@ -91,7 +92,7 @@ import {
 } from './ui/workshop';
 import { initCloudAuth, loadCloudConfig } from './game/cloud';
 import { mountFloorplanScene, type SceneHandle } from './ui/scene';
-import { playHeartbeat, playSfx, playStep, playSurvivorHit, playSurvivorDeath, preloadAudio, setMusic, toggleMute, unlockAudio } from './ui/audio';
+import { playCabinetSearch, playHeartbeat, playSfx, playStep, playSurvivorHit, playSurvivorDeath, preloadAudio, setMusic, toggleMute, unlockAudio } from './ui/audio';
 import type { SfxName } from './ui/audio';
 import { currentMenuMap, rollMenuMap } from './ui/mapArt';
 import type { HuntingGroundId } from './game/maps';
@@ -208,6 +209,7 @@ function showLatestExecutionScene(): void {
   bubble.classList.add('execution-scene-caption');
   if (app.classList.contains('mobile-game-active')) bubble.classList.add('execution-scene-caption-mobile');
   app.appendChild(bubble);
+  if (event.kind === 'special') playSfx('executionSite');
   window.setTimeout(() => overlay.remove(), 4600);
   window.setTimeout(() => bubble.remove(), 4600);
 }
@@ -364,8 +366,13 @@ function renderMarkupPreservingMap(html: string): void {
   const previousViewport = app.querySelector<HTMLElement>('.map-viewport');
   const previousFloorplan = previousViewport?.querySelector<HTMLElement>('.floorplan') ?? null;
   const previousCanvas = previousFloorplan?.querySelector<HTMLCanvasElement>('.floorplan-canvas') ?? null;
+  const previousEventFeedOpen = app.querySelector<HTMLDetailsElement>('.map-event-feed')?.open;
 
   app.innerHTML = html;
+
+  // 现场动态由原生 details 收起/展开；重绘时保留玩家刚才选择的状态。
+  const nextEventFeed = app.querySelector<HTMLDetailsElement>('.map-event-feed');
+  if (previousEventFeedOpen !== undefined && nextEventFeed) nextEventFeed.open = previousEventFeedOpen;
 
   if (!previousViewport || !previousFloorplan || !previousCanvas) return;
   const nextViewport = app.querySelector<HTMLElement>('.map-viewport');
@@ -747,6 +754,11 @@ function sfxFromLogs(): void {
   else if (/咒怨达到 7 层/.test(head)) playSfx('curse7');
   else if (/踩中捕兽夹|捕兽夹.*咬|触发.*捕兽夹/.test(head)) playSfx('trapTrigger');
   else if (/电话突然响起|正在尝试报警|已经被报警|电话线/.test(head)) playSfx('phone');
+  else if (/发电机.*(?:破坏|砸毁|摧毁)|(?:破坏|砸毁|摧毁).*发电机/.test(head)) {
+    // 仓库没有专用发电机破坏素材：用通用重物破坏声 + 电流火花，不能误播任务完成音。
+    playSfx('smash');
+    window.setTimeout(() => playSfx('spark'), 150);
+  }
   else if (/砸毁|断电|控制箱|电闸/.test(head)) {
     playSfx('breaker');
     window.setTimeout(() => playSfx('spark'), 150);
@@ -760,11 +772,11 @@ function sfxFromLogs(): void {
   else if (!suppressVoiceBeat && /受伤了（|在流血/.test(head)) playVoice(head, 'Hurt');
   else if (!suppressVoiceBeat && /喊了一声|警觉升到|尖叫/.test(head)) playVoice(head, 'Scream');
   else if (!suppressVoiceBeat && freshSightings === 0 && /猛一回头|忽然抬头|察觉到异常|发抖/.test(head)) playVoice(head, 'Startle');
-  else if (/致盲|击晕|手电筒|逼退/.test(head)) playSfx('stun');
+
   else if (/乌鸦被惊起|乌鸦扑棱|一阵乌鸦/.test(head)) playSfx('crow');
   else if (/翻出了|拾起|拿到了武器/.test(head)) playSfx('pickup');
   else if (/发现并破坏了|破坏了图腾/.test(head)) playSfx('smash');
-  else if (/发电机/.test(head)) playSfx('generator');
+
 }
 
 /** 本轮新发现的幸存者数量：用来决定「发现幸存者」提示音，并压掉同一拍的受惊尖叫。 */
@@ -820,7 +832,9 @@ let knownSurvivorIds = new Set<string>();
  */
 function announceNewSightings(): void {
   if (!game) return;
-  const seen = game.people.filter((person) => person.hp > 0 && (person.lastSeenTurn ?? 0) > 0);
+  // 发现音效只对应此刻真正看得见的幸存者；旧位置记忆、追踪红影与空房间均不算发现。
+  const state = game;
+  const seen = state.people.filter((person) => person.hp > 0 && !person.hidden && isRoomVisible(state, person.room));
   const fresh = seen.filter((person) => !knownSurvivorIds.has(person.id));
   knownSurvivorIds = new Set(seen.map((person) => person.id));
   freshSightings = fresh.length;
@@ -1184,7 +1198,7 @@ function createGameActions(): ActionTable {
     },
 
     'hide-carried-corpse': () => {
-      if (hideCarriedCorpse(currentGame())) playSfx('cabinet');
+      if (hideCarriedCorpse(currentGame())) playCabinetSearch();
       afterAction();
     },
 
@@ -1204,7 +1218,6 @@ function createGameActions(): ActionTable {
     'execute-special': ({ target }) => {
       lastExecuteAt = Date.now();
       const game = currentGame();
-      playSfx('executionSite');
       const method = target.dataset.method as ExecutionMethodId | undefined;
       const carriedId = game.carryPersonId;
       const carried = carriedId ? game.people.find((person) => person.id === carriedId) : undefined;
@@ -1266,19 +1279,32 @@ function createGameActions(): ActionTable {
     'hatchet-target': ({ target }) => {
       const game = currentGame();
       const personId = target.dataset.personId;
-      const ghosts = captureAttackGhosts();
-      const victimIsSurvivor = !!personId && game.people.some((person) => person.id === personId && person.role !== 'police');
-      const killsBefore = game.kills;
-      if (personId && throwHuntressHatchet(game, personId)) {
-        pendingMapAttackTarget = personId;
-        pendingMapAttackGhost = ghosts.get(personId) ?? null;
-        updateAttackGhostEscapeDirection(pendingMapAttackGhost, personId);
-        playSfx('huntressAxe');
-        if (victimIsSurvivor) playSurvivorHit(personId ? SURVIVOR_MAP[personId]?.gender ?? 'male' : 'male');
-        if (game.kills > killsBefore) playSurvivorDeath(SURVIVOR_MAP[personId]?.gender ?? 'male');
-        lastLogHead = game.log[0] ?? '';
-      }
-      afterAction();
+      if (!personId || isQteActive()) return;
+      unlockAudio();
+      startQte({
+        label: '女猎手 · 飞斧时机',
+        mode: 'timing',
+        durationMs: 2600,
+        anchor: () => app.querySelector<HTMLElement>(`[data-person-id="${personId}"]`),
+        onComplete: ({ success }) => {
+          const current = currentGame();
+          const ghosts = captureAttackGhosts();
+          const victimIsSurvivor = current.people.some((person) => person.id === personId && person.role !== 'police');
+          const killsBefore = current.kills;
+          const thrown = throwHuntressHatchet(current, personId, success);
+          if (thrown && success) {
+            pendingMapAttackTarget = personId;
+            pendingMapAttackGhost = ghosts.get(personId) ?? null;
+            updateAttackGhostEscapeDirection(pendingMapAttackGhost, personId);
+            playSfx('huntressAxe');
+            if (victimIsSurvivor) playSurvivorHit(SURVIVOR_MAP[personId]?.gender ?? 'male');
+            if (current.kills > killsBefore) playSurvivorDeath(SURVIVOR_MAP[personId]?.gender ?? 'male');
+          }
+          lastLogHead = current.log[0] ?? '';
+          afterAction();
+        },
+      });
+      render();
     },
 
     'recover-trap': () => {
@@ -1361,8 +1387,14 @@ function createGameActions(): ActionTable {
     sabotage: () => {
       if (sabotageSiteItem(currentGame())) {
         const game = currentGame();
-        pushHuntAlert(game.log[0] ?? '设施已被破坏', 'warn');
-        playSfx('sabotage');
+        const message = game.log[0] ?? '设施已被破坏';
+        pushHuntAlert(message, 'warn');
+        if (/电闸|控制箱|断电/.test(message)) {
+          playSfx('breaker');
+          window.setTimeout(() => playSfx('spark'), 150);
+        } else {
+          playSfx('smash');
+        }
       }
       afterAction();
     },
@@ -1391,8 +1423,8 @@ function createGameActions(): ActionTable {
       searchRoom(state);
       // 翻柜子统一用柜子音效：以前不管房里有柜子没柜子都是“点击声”，和开柜子两套声音。
       if (state.energy < energyBefore) {
-        playSfx(isCabinetRoom(state) ? 'cabinet' : 'click');
-        if (isCabinetRoom(state)) window.setTimeout(() => playSfx('cabinetAfter'), 900);
+        if (isCabinetRoom(state)) playCabinetSearch();
+        else playSfx('click');
       }
       afterAction();
     },
@@ -1431,8 +1463,13 @@ function createGameActions(): ActionTable {
 
 
     'cabinet-interact': () => {
-      interactCabinet(currentGame());
-      playSfx('cabinet');
+      const state = currentGame();
+      const energyBefore = state.energy;
+      interactCabinet(state);
+      if (state.energy < energyBefore) {
+        if (isCabinetRoom(state)) playCabinetSearch();
+        else playSfx('cabinet');
+      }
       afterAction();
     },
 
@@ -1493,7 +1530,6 @@ function createGameActions(): ActionTable {
 
     'end-turn': () => {
       endTurn(currentGame());
-      playSfx('endturn');
       afterAction();
     },
 

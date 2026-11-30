@@ -133,12 +133,12 @@ export const CARDS: CardDef[] = [
     cost: 1,
     noAction: true,
     type: 'skill',
-    desc: '地图上所有尚未消失的脚印路线同时浮现，持续 2 次后续行动；最新脚印标出前进方向，并侦查所有相邻房间。此牌不会推进幸存者行动。',
+    desc: '地图上所有尚未消失的脚印路线同时浮现，持续 2 次后续行动；最新脚印标出前进方向，但不会揭示相邻房间内部。此牌不会推进幸存者行动。',
     flavor: '猎物留下的每一步，都会成为路标。',
     sourceSkill: 'Deerstalker',
     unlocked: true,
     pool: 'initial',
-    ops: [{ op: 'flag', key: 'revealNearestTrail', value: 2 }, { op: 'scout', adj: true, turns: 2 }],
+    ops: [{ op: 'flag', key: 'revealNearestTrail', value: 2 }],
   },
 
   {

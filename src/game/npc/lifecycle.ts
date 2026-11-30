@@ -20,9 +20,15 @@ import { fearBand } from './ai/predicates';
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
-export function killPerson(host: NpcHost, state: GameState, person: Person): void {
+export function killPerson(host: NpcHost, state: GameState, person: Person, cause: 'kill' | 'execution' = 'kill'): void {
   if (state.carryPersonId === person.id) state.carryPersonId = null;
   if (!state.people.some((p) => p.id === person.id)) return;
+  // 击杀与处决都能积累嗜血；处决奖励更高，流血死亡不冒领玩家的猎杀收益。
+  if (person.role !== 'police' && person.bleed <= 0 && !/流血/.test(person.activity)) {
+    const gain = cause === 'execution' ? 30 : 20;
+    state.frenzy = clamp(state.frenzy + gain, 0, 100);
+    host.log(state, `嗜血 +${gain}：${cause === 'execution' ? '处决猎物' : '击杀猎物'}（${state.frenzy}/100）。`);
+  }
   const directWitnesses = person.role === 'police'
     ? 0
     : host.npcWitnessEvent(state, person.room, 'murder', person.id);
@@ -133,9 +139,6 @@ export function damagePerson(host: NpcHost, state: GameState, person: Person, am
     if (witnessAttack) host.npcWitnessEvent(state, person.room, 'attack', person.id);
     return;
   }
-  // 见血就清醒：杀戮值一脚踩空
-  state.frenzy = 0;
-
   const before = person.hp;
   if (affectFear) {
     // 配件「命中恐惧」在这里统一加；基础值走恐惧事件表。
@@ -238,7 +241,7 @@ export function executeCarriedPerson(host: NpcHost, state: GameState, methodId: 
   awardBlood(state, 'brutal', `特殊处决 · ${method.name}`, BLOOD.specialExecution, { key: `execution:special:${person.id}`, limit: 1 });
   awardBlood(state, 'brutal', `场景处决 · ${method.name}`, BLOOD.locationExecution, { key: `execution:location:${person.id}`, limit: 1 });
   markBloodEvent(state, 'execution:location');
-  killPerson(host, state, person);
+  killPerson(host, state, person, 'execution');
   if (!state.executionMethodsUsed.includes(method.id)) state.executionMethodsUsed.push(method.id);
   state.executionSiteUses ??= {};
   state.executionSiteUses[method.id] = siteUses + 1;
@@ -280,7 +283,7 @@ export function executePerson(host: NpcHost, state: GameState, person: Person): 
   createExecutionScene(state, { kind: 'normal', victim: person });
   awardBlood(state, 'brutal', `处决 · ${person.name}`, BLOOD.specialExecution, { key: `execution:${person.id}`, limit: 1 });
   host.log(state, witnessed ? `你处决了 ${person.name}，屋里的人看见了这一幕。` : `你悄悄处决了 ${person.name}，没有惊动别人。`);
-  killPerson(host, state, person);
+  killPerson(host, state, person, 'execution');
 }
 
 export function rescuePerson(host: NpcHost, state: GameState, person: Person): void {
@@ -297,5 +300,9 @@ export function healPerson(host: NpcHost, state: GameState, person: Person, amou
   const maxHp = (person.statusEffects?.incurable ?? 0) > 0 ? SURVIVOR_INJURED_HP : SURVIVOR_MAX_HP;
   person.hp = Math.min(maxHp, person.hp + amount);
   if (person.hp > before && amount >= 2 && person.statusEffects?.deepWound) person.statusEffects.deepWound = 0;
-  if (person.hp > before) host.log(state, `${person.name} 的伤口被处理过（${person.hp}/${SURVIVOR_MAX_HP}）。`);
+  if (person.hp > before) {
+    host.log(state, person.hp >= SURVIVOR_MAX_HP
+      ? `${person.name} 治疗完成，伤势已完全恢复（${person.hp}/${SURVIVOR_MAX_HP}）。`
+      : `${person.name} 的伤口被处理过（${person.hp}/${SURVIVOR_MAX_HP}），仍需继续治疗。`);
+  }
 }
