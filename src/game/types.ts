@@ -243,10 +243,15 @@ export type Health = 'healthy' | 'injured' | 'downed';
 
 export type SurvivorStatus = 'blind' | 'undetectable' | 'danger' | 'deepWound' | 'oblivious' | 'incurable' | 'cursed';
 
+/** 本局开局固定分配的幸存者人格；旧存档缺失时按谨慎型兼容。 */
+export type SurvivorArchetypeId = 'avoidant' | 'alarmist' | 'curious' | 'steady';
+
 export interface Person {
   id: string;
   name: string;
   role: PersonRole;
+  /** 每局固定的人格身份，保存在对局数据中；未定义代表旧存档默认谨慎型。 */
+  archetypeId?: SurvivorArchetypeId;
   room: RoomId;
   /** 4 = 健康；累计受到 2 点伤害进入受伤，累计 4 点伤害倒地 */
   hp: number;
