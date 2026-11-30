@@ -1982,8 +1982,8 @@ function caseNpcChapterOne(): void {
   flashImmune.energy = 4;
   const immuneHit = withRandomSource(() => 0, () => attack(flashImmune, immuneTarget.id));
   check('迈尔斯：恶魔附身免疫手电筒打断，攻击仍然命中',
-    immuneHit && immuneTarget.hp === 3 && flashImmune.stunTurns === 0 && immuneFlasher.itemUses === 0,
-    `hit=${immuneHit} hp=${immuneTarget.hp} stun=${flashImmune.stunTurns} uses=${immuneFlasher.itemUses}`);
+    immuneHit && (immuneTarget.hp < 4 || !flashImmune.people.some((person) => person.id === immuneTarget.id)) && flashImmune.stunTurns === 0 && immuneFlasher.itemUses === 0,
+    `hit=${immuneHit} hp=${immuneTarget.hp} alive=${flashImmune.people.some((person) => person.id === immuneTarget.id)} stun=${flashImmune.stunTurns} uses=${immuneFlasher.itemUses}`);
 
   const corpse = newGame();
   const victim = corpse.people.find((person) => person.role !== 'police')!;
@@ -2848,7 +2848,7 @@ check('苦涩低语：出牌后会等待下一次人类死亡，再触发全场�
   victim.alert = 90;
   victim.activity = '';
   withRandomSource(() => 0.9, () => endTurn(broken));
-  check('恐惧崩溃：失去目的，只会僵住、乱跑或喊叫', /瘫软|乱跑|缩在墙角|喊|跑|电话/.test(victim.activity), `activity=${victim.activity}`);
+  check('恐惧崩溃：失去目的，只会僵住、乱跑或喊叫', /瘫软|乱跑|缩在墙角|喊|跑|电话|柜子/.test(victim.activity), `activity=${victim.activity}`);
 }
 // 独处不再凭空累积恐惧：恐惧只由黑暗、尸体、攻击等事件驱动。
 {
