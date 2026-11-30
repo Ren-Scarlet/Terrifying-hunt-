@@ -147,8 +147,12 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
     host.log(state, '鬼面发动攻击，夜幕隐匿解除。');
   }
   const target = host.findVictim(state, state.playerRoom, Infinity, false, targetId)!;
-  state.chaseTargetId = target.id;
-  state.chaseTurns = 0;
+  // 攻击或受击只建立追逐候选；只有玩家沿着该幸存者的真实脚印移动，才正式进入追逐并播放追逐音乐。
+  if (state.chaseTargetId !== target.id) {
+    state.chaseTargetId = null;
+    state.chaseCandidateId = target.id;
+    state.chaseTurns = 0;
+  }
   // 警觉以上的幸存者可能侧身闪开这一刀；闪避会消耗这次攻击，但目标不会掉血。
   if (target.hp > 0 && target.alert >= 40 && target.blockedTurns <= 0 && !target.watched
     && !(state.alarm >= 100 && state.totems.length > 0)) {

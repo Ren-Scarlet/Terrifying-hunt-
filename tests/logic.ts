@@ -1349,6 +1349,21 @@ function caseFrenzy(): void {
   s.powerCircuits.forEach((circuit) => { circuit.broken = true; });
   attack(s);
   check('U 普通受伤不再清空嗜血值', s.frenzy === 80, String(s.frenzy));
+
+  const attackChase = createGame(STARTING_DECK, undefined, '设陷者');
+  const attackVictim = player(attackChase);
+  attackVictim.room = attackChase.playerRoom;
+  attackVictim.hp = 4;
+  attackVictim.alert = 0;
+  attackVictim.fear = 0;
+  attackVictim.hidden = false;
+  attackChase.people.filter((person) => person.id !== attackVictim.id && person.role !== 'police')
+    .forEach((person) => { person.room = 'attic'; person.hidden = true; });
+  attackChase.energy = 4;
+  withRandomSource(() => 0.99, () => attack(attackChase, attackVictim.id));
+  check('追逐规则：攻击后只记录候选目标，不立即播放追逐音乐',
+    attackChase.chaseTargetId === null && attackChase.chaseCandidateId === attackVictim.id,
+    `target=${attackChase.chaseTargetId} candidate=${attackChase.chaseCandidateId}`);
 }
 
 /** V：杀戮满值不替玩家走第二步，而是每回合多给行动点 */
