@@ -59,10 +59,10 @@ step('音效资源映射', () => {
   const source = readFileSync('src/ui/audio.ts', 'utf8');
   const assets = new Set(readdirSync('public/assets/audio'));
   const blocks = [
-    source.match(/const SFX_FILES = \\{([\\s\\S]*?)\\} as const;/)?.[1],
-    source.match(/const MUSIC_FILES: Record<MusicTrack, string> = \\{([\\s\\S]*?)\\};/)?.[1],
+    source.match(/const SFX_FILES = \{([\s\S]*?)\} as const;/)?.[1],
+    source.match(/const MUSIC_FILES: Record<MusicTrack, string> = \{([\s\S]*?)\};/)?.[1],
   ].filter((block) => typeof block === 'string');
-  const mapped = blocks.flatMap((block) => [...block.matchAll(/:\\s*'([^']+)'/g)].map((match) => match[1]));
+  const mapped = blocks.flatMap((block) => [...block.matchAll(/:\s*'([^']+)'/g)].map((match) => match[1]));
   const missing = [...new Set(mapped.filter((file) => !assets.has(file)))];
   if (missing.length) console.log(`找不到音频文件：${missing.join('、')}`);
   return missing.length === 0;
