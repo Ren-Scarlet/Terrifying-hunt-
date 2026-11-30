@@ -8,7 +8,7 @@ import { roomDistance } from '../../navigation';
 import { roomName } from '../../missions';
 import { random, randomOf } from '../../random';
 import { ROOM_MAP } from '../../rooms';
-import type { GameState, Person } from '../../types';
+import type { GameState, Person, RoomId } from '../../types';
 import { nextStepToward } from '../../world/pathfinding';
 import { phoneWorks } from '../../world/phones';
 import { cabinetRoomsFor, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
@@ -19,6 +19,7 @@ import { decayAlert } from './model';
 import type { NpcHost } from './host';
 import { ACTIVITIES } from '../factory';
 import { canPlaceBarricade } from './predicates';
+import { nearestRoom, survivorArchetypeOf } from './archetypes';
 
 /** 每个幸存者的追逐体力（按 id 记，避免往存档结构里加字段） */
 const chaseStates = new WeakMap<GameState, Map<string, ChaseState>>();
@@ -47,9 +48,24 @@ function buildContext(state: GameState, person: Person): DecisionContext {
         return da - db || a.id.localeCompare(b.id);
       })[0]
     : undefined;
+  const hideTargetRoom = nearestRoom(person.room, cabinetRoomsFor(state), roomDistance);
+  const phoneTargetRoom = nearestRoom(person.room, state.phones.filter((room) => phoneWorks(state, room)), roomDistance);
+  const noiseRoom = state.noiseRoom;
+  const investigateRoom = noiseRoom
+    && noiseRoom !== person.room
+    && noiseRoom !== state.playerRoom
+    && roomDistance(person.room, noiseRoom) <= 2
+      ? noiseRoom
+      : null;
+
   return {
     alert: person.alert,
     fear: person.fear,
+    archetypeId: survivorArchetypeOf(person),
+    currentRoom: person.room,
+    hideTargetRoom,
+    phoneTargetRoom,
+    investigateRoom,
     control: person.hp <= 0 ? 'downed' : person.blockedTurns > 0 ? 'stunned' : 'normal',
     sameRoomKiller: person.room === state.playerRoom,
     justAttacked: state.lastAttackedId === person.id && person.alert >= 100,
@@ -68,6 +84,16 @@ function buildContext(state: GameState, person: Person): DecisionContext {
     canLockHere: !isRoomLit(state, person.room) ? false : (state.roomLocks[person.room] ?? 0) <= 0,
     chase,
   };
+}
+
+/** 沿可达路径向一个明确目标移动一间房。 */
+function moveTowardRoom(state: GameState, person: Person, target: RoomId | null | undefined, activity: string): boolean {
+  if (!target || target === person.room) return false;
+  const step = nextStepToward(state, person.room, target, [state.playerRoom]);
+  if (!step) return false;
+  person.room = step;
+  person.activity = activity;
+  return true;
 }
 
 /** 日常移动：大部分时间只是原地做自己的事，偶尔走一间；别自己走进玩家怀里 */
@@ -109,7 +135,7 @@ function walkTowardExit(state: GameState, person: Person): boolean {
 }
 
 /** 执行一个动作；返回是否真的做成了（做不成时调用方可回退到日常） */
-function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKind): boolean {
+function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKind, ctx: DecisionContext): boolean {
   switch (kind) {
     case 'flee': {
       const chase = chaseOf(state, person);
@@ -122,6 +148,12 @@ function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKi
       }
       return moved;
     }
+    case 'seek_hide':
+      return moveTowardRoom(state, person, ctx.hideTargetRoom, '正寻找可以躲藏的柜子');
+    case 'seek_phone':
+      return moveTowardRoom(state, person, ctx.phoneTargetRoom, '正赶往电话旁报警');
+    case 'investigate':
+      return moveTowardRoom(state, person, ctx.investigateRoom, '循着刚才的动静前去查看');
     case 'barricade':
       return host.barricadeRoom(state, person);
     case 'lock':
@@ -188,7 +220,7 @@ function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKi
 export function executeDecision(host: NpcHost, state: GameState, person: Person, endOfTurn = false): void {
   const ctx = buildContext(state, person);
   const decision = decide(ctx);
-  if (!perform(host, state, person, decision.kind)) {
+  if (!perform(host, state, person, decision.kind, ctx)) {
     // 崩溃的人跑不动时会缩在角落，而不是若无其事地开始日常
     if (person.fear >= 85 && decision.kind === 'flee') {
       person.activity = '缩在墙角，止不住地发抖';
@@ -199,7 +231,7 @@ export function executeDecision(host: NpcHost, state: GameState, person: Person,
       person.activity = '夺门而出';
       return;
     }
-    if (!perform(host, state, person, 'move')) {
+    if (!perform(host, state, person, 'move', ctx)) {
       person.activity = '无处可去，只能待在原地';
     }
   }
@@ -219,7 +251,6 @@ export function tickAllChase(state: GameState): void {
     if (chase) chaseStates.get(state)!.set(person.id, tickChase(chase));
   }
   // 没人再被追时，体力恢复得更自然；这里只做清理，避免 id 无限增长
-
 }
 
 /** 供界面/调试查看某个幸存者还剩多少追逐体力（默认满值）。 */
