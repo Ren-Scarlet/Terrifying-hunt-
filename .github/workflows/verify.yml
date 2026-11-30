@@ -15,6 +15,15 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Check out shared special-execution audio from main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: shared-audio
+      - name: Stage special-execution audio for branch checks
+        run: |
+          mkdir -p public/assets/audio
+          cp shared-audio/public/assets/audio/点击地图中执行特殊数据的音效.ogg public/assets/audio/
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
