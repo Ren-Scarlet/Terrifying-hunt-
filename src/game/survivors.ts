@@ -91,14 +91,14 @@ export const SPECIAL_SURVIVORS = SURVIVORS.filter((s) => s.threat);
 export const THREAT_LABEL: Record<NpcThreat, string> = {
   alarm: '报警者',
   lead: '先行者',
-  brave: '反击者',
+  brave: '英勇特质',
   spiritual: '灵异感知',
 };
 
 export const THREAT_DESC: Record<NpcThreat, string> = {
   alarm: '目击你时暴露度 +30，并直接把警察引到现场。',
   lead: '更快识别危险，发现杀手时会迅速提高警觉并寻找脱身路线。',
-  brave: '遇到杀手时更倾向于反抗或寻找武器，警报增长较低。',
+  brave: '目击杀手时警戒增加 38（普通住客为 30，低于其他特殊威胁类型）；若之后持有武器且警戒达到 40，会正面反击。反击条件并非该特质独有。',
   spiritual: '能看穿潜行与夜幕，你的无声机制对她无效。',
 };
 
