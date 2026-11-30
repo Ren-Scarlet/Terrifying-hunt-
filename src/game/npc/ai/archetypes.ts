@@ -56,7 +56,10 @@ export function assignSurvivorArchetype(person: Person, archetypeId: SurvivorArc
 }
 
 export function survivorArchetypeOf(person: Person): SurvivorArchetypeId {
-  return person.archetypeId ?? 'steady';
+  const legacyId = person.archetypeId as string | undefined;
+  return legacyId && Object.prototype.hasOwnProperty.call(SURVIVOR_ARCHETYPES, legacyId)
+    ? legacyId as SurvivorArchetypeId
+    : 'steady';
 }
 
 export function nearestRoom(from: RoomId, rooms: readonly RoomId[], distance: (a: RoomId, b: RoomId) => number): RoomId | null {

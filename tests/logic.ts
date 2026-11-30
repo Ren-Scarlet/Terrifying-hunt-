@@ -7,6 +7,7 @@ import { perceptionRadius } from '../src/game/world/perception';
 import { LAYOUT_TEMPLATES } from '../src/game/layoutTemplates';
 import { resolveExecutionText } from '../src/game/execution/resolve';
 import { ACTIVE_KILLERS, KILLERS, STARTER_KILLERS } from '../src/game/data/killers';
+import { survivorArchetypeOf } from '../src/game/npc/ai/archetypes';
 import {
   BASE_AP,
   BLEEDOUT_TURNS,
@@ -175,6 +176,10 @@ function newGame(): GameState {
   state.roomLocks = {};
   return state;
 }
+
+const legacyPerson = newGame().people.find((person) => person.role !== 'police')!;
+legacyPerson.archetypeId = 'counterattack' as typeof legacyPerson.archetypeId;
+check('旧版未知人格 ID 不会重新显示为第五种人格', survivorArchetypeOf(legacyPerson) === 'steady');
 
 function caseIndependentBreakerNetwork(): void {
   const s = newGame();
