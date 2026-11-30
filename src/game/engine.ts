@@ -297,7 +297,6 @@ const DISTURBANCE_WINDOW = 3;
 export const FRENZY_MAX = 100;
 /** 每跟对一段脚印涨多少，跟丢一次掉多少 */
 const FRENZY_GAIN = 15;
-const FRENZY_LOSS = 10;
 
 /* ---------- 本轮新增：擦刀 / 守尸 / 追击热度 / 眩晕致盲 / 鬼面夜幕 ---------- */
 /** 每击杀一名幸存者，其他人的干活效率加成（恐惧催出来的拼命） */
