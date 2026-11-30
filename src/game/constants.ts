@@ -33,11 +33,13 @@ export const HAND_LIMIT = 6;
 
 /** 嗜血三阶段：25 / 50 / 75。 */
 export const FRENZY_TIER1_THRESHOLD = 25;
-/** 二阶段：每个新回合额外获得 1 AP。 */
-export const FRENZY_THRESHOLD = 50;
+/** 一阶段：每个新回合额外获得 1 AP。 */
+export const FRENZY_THRESHOLD = FRENZY_TIER1_THRESHOLD;
 export const FRENZY_AP_BONUS = 1;
-/** 三阶段：解锁 QTE 处决。 */
-export const FRENZY_QTE_THRESHOLD = 75;
+/** 二阶段：解锁 QTE 处决。 */
+export const FRENZY_QTE_THRESHOLD = 50;
+/** 三阶段：沿正确脚印追踪时返还本次移动 AP。 */
+export const FRENZY_TIER3_THRESHOLD = 75;
 
 /** 鬼面「夜幕」每回合累积的监视值 */
 export const WATCH_GAIN = 34;

@@ -241,7 +241,6 @@ function startExecutionQte(personId: string): void {
       if (executed) {
         pendingMapAttackTarget = personId;
         if (success) playSfx('execute');
-        playSfx(SURVIVOR_MAP[personId]?.gender === 'female' ? 'voiceFScream' : 'voiceMScream', 0.96);
         window.setTimeout(() => playSfx('wipe'), 260);
         lastLogHead = current.log[0] ?? '';
       }
@@ -311,7 +310,6 @@ function playKillerAttackSound(state: GameState): void {
   if (state.killer === '护士') playSfx('nurseAttack');
   else if (state.killer === '迈克尔·迈尔斯') playSfx('myersAttack');
   else if (state.killer === '贞子') playSfx('sadakoAttack');
-  else playSfx('attack');
 }
 
 function clearHeldMovement(): void {
@@ -744,17 +742,20 @@ function playVoice(head: string, kind: 'Hurt' | 'Hit' | 'Scream' | 'Startle'): v
 
 /** 引擎日志里刚发生的事 → 补上对应音效（不侵入纯逻辑层） */
 let lastLogHead = '';
-const playedDeathLogMessages = new Set<string>();
+const playedDeathPersonIds = new Set<string>();
+
+/** 以尸体标记作为唯一死亡事件源，所有死亡途径都能播到，而且每人只播一次。 */
+function syncDeathSounds(): void {
+  if (!game) return;
+  for (const corpse of game.corpseMarkers) {
+    if (playedDeathPersonIds.has(corpse.personId)) continue;
+    playedDeathPersonIds.add(corpse.personId);
+    playSurvivorDeath(SURVIVOR_MAP[corpse.personId]?.gender ?? 'male');
+  }
+}
+
 function sfxFromLogs(): void {
   if (!game) return;
-  // 死亡记录可能被目击/结算日志顶到第二行以后，不能只检查 log[0]。
-  for (const line of game.log.slice(0, 24)) {
-    if (/停止了呼吸/.test(line) && !playedDeathLogMessages.has(line)) {
-      playedDeathLogMessages.add(line);
-      playSfx('kill');
-      playVoice(line, 'Scream');
-    }
-  }
   const head = game.log[0] ?? '';
   if (head === lastLogHead) return;
   lastLogHead = head;
@@ -762,7 +763,6 @@ function sfxFromLogs(): void {
     playSfx('execute');
     window.setTimeout(() => playSfx('wipe'), 260);
   }
-  else if (/你杀死了/.test(head)) { playSfx('kill'); playVoice(head, 'Scream'); }
   else if (/砸晕|木板突然向你砸来/.test(head)) playSfx('palletStun');
   else if (/放下木板/.test(head)) playSfx('palletDrop');
   else if (/木板砸碎|砸碎.*木板/.test(head)) playSfx('barricadeSmash');
@@ -894,7 +894,7 @@ function triggerHitFeedback(): void {
   hitFeedbackTimer = window.setTimeout(() => {
     document.body.classList.remove('hit-feedback-active');
     hitFeedbackTimer = 0;
-  }, 280);
+  }, 460);
 }
 
 function feedbackIfHealthDropped(before: Map<string, number>, state: GameState): void {
@@ -914,6 +914,7 @@ function afterAction(): void {
     suppressVoiceBeat = true;
   }
   pulseAuraHeartbeat();
+  syncDeathSounds();
   sfxFromLogs();
   entryWithSurvivors = false;
   suppressVoiceBeat = false;
@@ -970,7 +971,7 @@ function afterAction(): void {
 
 function startGame(freeHunt = false, loadout: string[] = [], mapId: HuntingGroundId | 'random' = 'random'): void {
   rogueGame = false;
-  playedDeathLogMessages.clear();
+  playedDeathPersonIds.clear();
   knownSurvivorIds = new Set();
   freshSightings = 0;
   lastAuraSignature = '';
@@ -1001,7 +1002,7 @@ let cardPreviewTimer: number | null = null;
 
 /** 进入肉鸽的某一层：用 run 里的随机牌组 / 配件开局，再套上已获得的规则与层数压力。 */
 function startRogueFloor(run: RogueRun): void {
-  playedDeathLogMessages.clear();
+  playedDeathPersonIds.clear();
   knownSurvivorIds = new Set();
   freshSightings = 0;
   lastAuraSignature = '';
@@ -1214,7 +1215,7 @@ function createGameActions(): ActionTable {
       const ghosts = captureAttackGhosts();
       const victimIsSurvivor = game.people.some((person) => person.id === personId && person.role !== 'police');
       const hpBefore = snapshotSurvivorHp(game);
-      const killsBefore = game.kills;
+      const energyBefore = game.energy;
       const energyBeforeAttack = game.energy;
       const hit = attack(game, personId);
       if (game.killer === '贞子' && game.energy < energyBeforeAttack && !game.attackReady) pendingSadakoAttackEffect = true;
@@ -1225,8 +1226,7 @@ function createGameActions(): ActionTable {
         updateAttackGhostEscapeDirection(pendingMapAttackGhost, personId);
         if (victimIsSurvivor) playSurvivorHit(SURVIVOR_MAP[personId]?.gender ?? 'male');
       }
-      playKillerAttackSound(game);
-      if (game.kills > killsBefore) playSurvivorDeath(SURVIVOR_MAP[personId]?.gender ?? 'male');
+      if (game.energy < energyBefore) playKillerAttackSound(game);
       lastLogHead = game.log[0] ?? '';
       afterAction();
     },
@@ -1343,7 +1343,6 @@ function createGameActions(): ActionTable {
           const ghosts = captureAttackGhosts();
           const victimIsSurvivor = current.people.some((person) => person.id === personId && person.role !== 'police');
           const hpBefore = snapshotSurvivorHp(current);
-          const killsBefore = current.kills;
           const thrown = throwHuntressHatchet(current, personId, success);
           feedbackIfHealthDropped(hpBefore, current);
           if (thrown && success) {
@@ -1352,7 +1351,6 @@ function createGameActions(): ActionTable {
             updateAttackGhostEscapeDirection(pendingMapAttackGhost, personId);
             playSfx('huntressAxe');
             if (victimIsSurvivor) playSurvivorHit(SURVIVOR_MAP[personId]?.gender ?? 'male');
-            if (current.kills > killsBefore) playSurvivorDeath(SURVIVOR_MAP[personId]?.gender ?? 'male');
           }
           lastLogHead = current.log[0] ?? '';
           afterAction();
@@ -1399,7 +1397,7 @@ function createGameActions(): ActionTable {
       const ghosts = captureAttackGhosts();
       const survivorIdsBefore = new Set(game.people.filter((person) => person.role !== 'police').map((person) => person.id));
       const hpBefore = snapshotSurvivorHp(game);
-      const kills = game.kills;
+      const energyBefore = game.energy;
       const energyBeforeAttack = game.energy;
       const hit = attack(game);
       if (game.killer === '贞子' && game.energy < energyBeforeAttack && !game.attackReady) pendingSadakoAttackEffect = true;
@@ -1410,8 +1408,7 @@ function createGameActions(): ActionTable {
         if (pendingMapAttackTarget) updateAttackGhostEscapeDirection(pendingMapAttackGhost, pendingMapAttackTarget);
         if (pendingMapAttackTarget && survivorIdsBefore.has(pendingMapAttackTarget)) playSurvivorHit(SURVIVOR_MAP[pendingMapAttackTarget]?.gender ?? 'male');
       }
-      playKillerAttackSound(game);
-      if (game.kills > kills) playSurvivorDeath(SURVIVOR_MAP[game.lastAttackedId ?? '']?.gender ?? 'male');
+      if (game.energy < energyBefore) playKillerAttackSound(game);
       lastLogHead = game.log[0] ?? '';
       afterAction();
     },
@@ -1433,12 +1430,17 @@ function createGameActions(): ActionTable {
           circuit.enabled ? 'info' : 'warn',
         );
         playSfx('breaker');
+        lastLogHead = game.log[0] ?? lastLogHead;
       }
       afterAction();
     },
 
     'break-phone': () => {
-      if (breakPhone(currentGame())) playSfx('smash');
+      const game = currentGame();
+      if (breakPhone(game)) {
+        playSfx('smash');
+        lastLogHead = game.log[0] ?? lastLogHead;
+      }
       afterAction();
     },
 
@@ -1453,12 +1455,18 @@ function createGameActions(): ActionTable {
         } else {
           playSfx('smash');
         }
+        // 直接播放了这次破坏的专属音效，避免日志解析器再叠加第二种声音。
+        lastLogHead = game.log[0] ?? lastLogHead;
       }
       afterAction();
     },
 
     'destroy-item-box': ({ target }) => {
-      if (destroyItemBox(currentGame(), target.dataset.boxId)) playSfx('smash');
+      const game = currentGame();
+      if (destroyItemBox(game, target.dataset.boxId)) {
+        playSfx('smash');
+        lastLogHead = game.log[0] ?? lastLogHead;
+      }
       afterAction();
     },
 
@@ -1471,7 +1479,11 @@ function createGameActions(): ActionTable {
     'break-door': ({ target }) => {
       const room = target.dataset.room as RoomId | undefined;
       if (!room) return;
-      if (breakDoor(currentGame(), room)) playSfx('smash');
+      const game = currentGame();
+      if (breakDoor(game, room)) {
+        playSfx('smash');
+        lastLogHead = game.log[0] ?? lastLogHead;
+      }
       afterAction();
     },
 
@@ -1547,25 +1559,22 @@ function createGameActions(): ActionTable {
     'break-barricade': ({ target }) => {
       const game = currentGame();
       const room = target.dataset.room as RoomId | undefined;
-      if (room && breakBarricade(game, room)) playSfx('barricadeSmash');
+      if (room && breakBarricade(game, room)) {
+        playSfx('barricadeSmash');
+        lastLogHead = game.log[0] ?? lastLogHead;
+      }
       afterAction();
     },
 
     play: ({ target }) => {
       const game = currentGame();
       const ghosts = captureAttackGhosts();
-      const killsBefore = game.kills;
       const survivorIdsBefore = new Set(game.people.filter((person) => person.role !== 'police').map((person) => person.id));
       const oldLogs = new Set(game.log);
       const hpBefore = snapshotSurvivorHp(game);
       const cardUid = target.dataset.uid;
       if (cardUid) playCard(game, cardUid);
       feedbackIfHealthDropped(hpBefore, game);
-      if (game.kills > killsBefore) {
-        const deadId = [...survivorIdsBefore].find((id) => !game.people.some((person) => person.id === id));
-        if (deadId) playSurvivorDeath(SURVIVOR_MAP[deadId]?.gender ?? 'male');
-        lastLogHead = game.log[0] ?? '';
-      }
       const newLogs = game.log.filter((line) => !oldLogs.has(line));
       if (game.lastAttackedId && newLogs.some((line) => line.includes('你挥刀砍向') || line.includes('你俯身补上一刀'))) {
         pendingMapAttackTarget = game.lastAttackedId;
@@ -1625,7 +1634,6 @@ function createGameActions(): ActionTable {
         pendingMapAttackGhost = ghosts.get(downedId) ?? null;
       }
       playSfx('execute');
-      if (downedId) playSfx(SURVIVOR_MAP[downedId]?.gender === 'female' ? 'voiceFScream' : 'voiceMScream', 0.96);
       window.setTimeout(() => playSfx('wipe'), 260);
       lastLogHead = game.log[0] ?? '';
     }

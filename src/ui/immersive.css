@@ -4421,7 +4421,7 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
 #app.immersive-game .map-event-feed-panel .panel-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 #app.immersive-game .map-event-feed-panel .intel-close { pointer-events:auto; cursor:pointer; }
 
-/* 命中反馈只在幸存者生命值实际下降时触发。预留独立图像层，之后可放入杀手专属素材。 */
+/* 命中反馈：用真正的正红色全屏血光，不能只在四角出现一层暗红。 */
 .hit-feedback-overlay {
   position: fixed;
   inset: 0;
@@ -4429,15 +4429,16 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   pointer-events: none;
   opacity: 0;
   background:
-    radial-gradient(ellipse at center, transparent 24%, rgba(120, 0, 0, .58) 100%),
-    rgba(105, 0, 0, .16);
-  mix-blend-mode: screen;
+    radial-gradient(ellipse at center, rgba(95, 0, 0, .16) 0%, rgba(190, 0, 0, .62) 68%, rgba(255, 0, 0, .94) 100%),
+    rgba(175, 0, 0, .32);
+  mix-blend-mode: normal;
 }
-body.hit-feedback-active .hit-feedback-overlay { animation: hit-red-flash 260ms ease-out both; }
+body.hit-feedback-active .hit-feedback-overlay { animation: hit-red-flash 420ms ease-out both; }
 body.hit-feedback-active #app .map-viewport { animation: hit-screen-shake 220ms ease-out both; }
 @keyframes hit-red-flash {
   0% { opacity: 0; }
-  12% { opacity: 1; }
+  10% { opacity: .98; }
+  34% { opacity: .82; }
   100% { opacity: 0; }
 }
 @keyframes hit-screen-shake {
@@ -4450,7 +4451,117 @@ body.hit-feedback-active #app .map-viewport { animation: hit-screen-shake 220ms 
 }
 @media (prefers-reduced-motion: reduce) {
   body.hit-feedback-active #app .map-viewport { animation: none; }
-  body.hit-feedback-active .hit-feedback-overlay { animation-duration: 120ms; }
+  body.hit-feedback-active .hit-feedback-overlay { animation-duration: 180ms; }
+}
+
+/* 跟随镜头时，气场目标位于视野外：在最近的屏幕边缘持续脉冲提示方向。 */
+#app.immersive-game .map-viewport { position: relative; }
+#app.immersive-game .aura-edge-layer {
+  position: absolute; inset: 0; z-index: 1200;
+  overflow: hidden; pointer-events: none;
+}
+#app.immersive-game .aura-edge-indicator {
+  position: absolute; display: grid; place-items: center;
+  width: 48px; height: 48px; border: 2px solid rgba(255, 45, 35, .98);
+  border-radius: 50%; color: #fff; font-weight: 900;
+  background: radial-gradient(circle, rgba(255, 20, 15, .76), rgba(120, 0, 0, .18) 72%, transparent 74%);
+  box-shadow: 0 0 9px 3px rgba(255, 0, 0, .88), 0 0 24px 9px rgba(255, 0, 0, .46);
+  transform: translate(-50%, -50%);
+  animation: aura-edge-pulse 760ms ease-in-out infinite;
+}
+#app.immersive-game .aura-edge-arrow {
+  display: block; font-size: 25px; line-height: 1;
+  transform: rotate(var(--aura-angle)); text-shadow: 0 0 8px #f00;
+}
+#app.immersive-game .aura-edge-indicator b {
+  position: absolute; right: -4px; top: -5px; min-width: 17px; height: 17px;
+  padding: 0 3px; border-radius: 10px; background: #b00000; color: #fff;
+  font-size: 11px; line-height: 17px; text-align: center;
+}
+@keyframes aura-edge-pulse {
+  0%, 100% { opacity: .72; filter: brightness(.9); scale: .92; }
+  50% { opacity: 1; filter: brightness(1.45); scale: 1.12; }
+}
+
+/* 已探索房间明确标出电力照明状态，月光不代表电灯。 */
+#app.immersive-game .room-light-state {
+  display: inline-flex; align-items: center; margin-left: 6px; padding: 2px 5px;
+  border-radius: 3px; font-size: 9px; line-height: 1.2; font-weight: 900;
+  letter-spacing: .5px; vertical-align: middle;
+}
+#app.immersive-game .room-light-state.lit {
+  color: #ffe6a4; background: rgba(128, 83, 18, .82);
+  border: 1px solid rgba(255, 211, 105, .75);
+  text-shadow: 0 0 5px rgba(255, 207, 95, .75);
+}
+#app.immersive-game .room-light-state.dark {
+  color: #d4dbe8; background: rgba(16, 24, 38, .9);
+  border: 1px solid rgba(126, 149, 180, .65);
+}
+#app.immersive-game .room-light-summary strong { color: #ffe1a1 !important; }
+
+
+/* 电闸是全局可识别的策略目标：即使房间尚未探索，也保持标记可见。 */
+#app.immersive-game .floorplan > .room.unexplored:has(.room-feature.breaker) .room-features,
+#app.immersive-game .floorplan > .room.fogged:has(.room-feature.breaker) .room-features {
+  opacity: 1 !important;
+  filter: none !important;
+}
+#app.immersive-game .floorplan > .room:not(.current) .room-features .room-feature.breaker,
+#app.immersive-game .floorplan > .room.unexplored .room-feature.breaker,
+#app.immersive-game .floorplan > .room.fogged .room-feature.breaker {
+  opacity: 1 !important;
+  filter: none !important;
+  border-color: rgba(255, 190, 92, .95) !important;
+  box-shadow: 0 0 0 2px rgba(255, 166, 48, .38), 0 0 18px rgba(255, 148, 35, .72), 0 5px 16px rgba(0,0,0,.9) !important;
+}
+#app.immersive-game .floorplan .room-feature.breaker .ui-icon {
+  filter: drop-shadow(0 0 7px rgba(255, 174, 66, .95)) !important;
+}
+#app.immersive-game .floorplan .room-feature.breaker b {
+  color: #ffe0a3 !important;
+  text-shadow: 0 0 7px rgba(255, 158, 45, .9), 0 1px 3px #000 !important;
+}
+
+
+/* 电闸状态分色：只有完好且供电的电闸使用琥珀色；已毁电闸改为冷灰。 */
+#app.immersive-game .floorplan .room-feature.breaker.active {
+  border-color: rgba(255, 190, 92, .9) !important;
+  box-shadow: 0 0 0 1px rgba(255, 166, 48, .2), 0 0 10px rgba(255, 148, 35, .32), 0 5px 16px rgba(0,0,0,.9) !important;
+}
+#app.immersive-game .floorplan .room-feature.breaker.active .ui-icon {
+  filter: drop-shadow(0 0 4px rgba(255, 174, 66, .65)) !important;
+}
+#app.immersive-game .floorplan .room-feature.breaker.active b {
+  color: #ffe0a3 !important;
+  text-shadow: 0 1px 3px #000 !important;
+}
+#app.immersive-game .floorplan .room-feature.breaker.destroyed,
+#app.immersive-game .floorplan .room-feature.breaker.offline {
+  border-color: rgba(145, 155, 164, .62) !important;
+  background: rgba(30, 37, 43, .9) !important;
+  box-shadow: 0 2px 7px rgba(0,0,0,.85) !important;
+  filter: saturate(.35) brightness(.78) !important;
+}
+#app.immersive-game .floorplan .room-feature.breaker.destroyed .ui-icon,
+#app.immersive-game .floorplan .room-feature.breaker.offline .ui-icon {
+  filter: grayscale(1) brightness(.9) !important;
+}
+#app.immersive-game .floorplan .room-feature.breaker.destroyed b,
+#app.immersive-game .floorplan .room-feature.breaker.offline b {
+  color: #c2cbd1 !important;
+  text-shadow: 0 1px 3px #000 !important;
+}
+#app.immersive-game .floorplan .room-feature.breaker.fog-marker {
+  display: inline-flex !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+#app.immersive-game .floorplan .room.fogged .room-features.fog-breaker-feature,
+#app.immersive-game .floorplan .room.unexplored .room-features.fog-breaker-feature {
+  display: flex !important;
+  opacity: 1 !important;
+  filter: none !important;
 }
 
 

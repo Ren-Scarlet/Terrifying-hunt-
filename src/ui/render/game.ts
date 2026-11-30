@@ -9,13 +9,12 @@ import {
   ATTACK_COST,
   BASE_AP,
   BLEEDOUT_TURNS,
-  FRENZY_AP_BONUS,
   DRAW_CARD_COST,
   HAND_LIMIT,
   FRENZY_MAX,
-  FRENZY_THRESHOLD,
   FRENZY_TIER1_THRESHOLD,
   FRENZY_QTE_THRESHOLD,
+  FRENZY_TIER3_THRESHOLD,
   HEALTH_LABEL,
   LOOK_COST,
   SEARCH_COST,
@@ -107,10 +106,10 @@ function roomFeatures(state: GameState, roomId: RoomId): string {
     const breakerBlocked = breakerBlockReason(state, circuitAt.id) ? 'disabled' : '';
     parts.push(state.playerRoom === roomId
       ? `<span class="feature-anchor breaker-actions">
-          <button type="button" class="room-feature breaker ${circuitAt.broken || circuitAt.enabled === false ? 'broken' : ''}" data-action="toggle-breaker" data-circuit-id="${circuitAt.id}" ${breakerBlocked} title="${breakerTitle}。点击${circuitAt.enabled === false ? '合闸恢复供电' : '拉闸切断供电'}（${BREAKER_SWITCH_COST} AP）">${icon('generator', 'ui-icon tiny')}<b>${circuitAt.enabled === false ? '合闸' : '拉闸'}</b></button>
+          <button type="button" class="room-feature breaker ${circuitAt.broken ? 'destroyed' : circuitAt.enabled === false ? 'offline' : 'active'}" data-action="toggle-breaker" data-circuit-id="${circuitAt.id}" ${breakerBlocked} title="${breakerTitle}。点击${circuitAt.enabled === false ? '合闸恢复供电' : '拉闸切断供电'}（${BREAKER_SWITCH_COST} AP）">${icon('generator', 'ui-icon tiny')}<b>${circuitAt.enabled === false ? '合闸' : '拉闸'}</b></button>
           ${circuitAt.broken ? '<span class="feature-action broken">控制箱已毁</span>' : `<button type="button" class="feature-action-icon" data-action="sabotage" ${state.energy < SABOTAGE_COST ? 'disabled' : ''} title="永久砸毁${escape(circuitAt.name)}控制箱，使 ${circuitAt.affectedRooms.map(roomName).join('、')} 断电：${SABOTAGE_COST} AP" aria-label="破坏电闸">破坏</button>`}
         </span>`
-      : `<span class="room-feature breaker ${circuitAt.broken || circuitAt.enabled === false ? 'broken' : ''}" title="${breakerTitle}">${icon('generator', 'ui-icon tiny')}<b>${circuitAt.broken ? '电闸已毁' : '电闸'}</b></span>`);
+      : `<span class="room-feature breaker ${circuitAt.broken ? 'destroyed' : circuitAt.enabled === false ? 'offline' : 'active'}" title="${breakerTitle}">${icon('generator', 'ui-icon tiny')}<b>${circuitAt.broken ? '电闸已毁' : '电闸'}</b></span>`);
   }
   state.itemBoxes.filter((box) => box.room === roomId).forEach((box) => {
     const status = box.broken ? '已被砸烂' : box.charges > 0 ? `还能翻 ${box.charges} 件` : '已被翻空';
@@ -210,7 +209,7 @@ function doorMarkersHtml(state: GameState): string {
     if (!position) return '';
     const adjacent = state.playerRoom === room.id || state.playerRoom === neighborId;
     const targetRoom = state.playerRoom === room.id ? neighborId : state.playerRoom === neighborId ? room.id : null;
-    // 玩家站在门的一侧时，只检查要进入的目标房间；当前房间上锁不应阻止离开。
+    // 玩家站在门的一侧时，只检查要进入的目标房间；当前房间上锁不应阻止玩家离开。
     const locked = targetRoom ? isLocked(state, targetRoom) : (isLocked(state, room.id) || isLocked(state, neighborId));
     const barricaded = !!targetRoom && (state.barricades.includes(targetRoom) || (OBSTACLE_ROOMS.includes(targetRoom) && !state.clearedObstacles.includes(targetRoom) && !state.possessed));
     const canPass = !!targetRoom && !locked && canMoveTo(state, targetRoom);
@@ -320,6 +319,8 @@ function huntOpportunityHtml(state: GameState): string {
 
 function facilityOverviewHtml(state: GameState): string {
   const darkCircuits = state.powerCircuits.filter((circuit) => circuit.broken || circuit.enabled === false).length;
+  const litRoomCount = ROOMS.filter((room) => isRoomLit(state, room.id)).length;
+  const darkRoomCount = ROOMS.length - litRoomCount;
   const itemBoxes = state.itemBoxes.filter((box) => !box.broken && box.charges > 0).length;
   const killerSupplies = state.killer === '设陷者'
     ? `<span class="facility-pill"><i>⚒</i><b>捕兽夹</b><strong>${state.trapInventory}/4 携带 · ${state.bearTraps.filter((trap) => trap.armed).length} 已布设</strong></span>`
@@ -332,6 +333,7 @@ function facilityOverviewHtml(state: GameState): string {
       <span class="facility-pill">${icon('itemBox', 'ui-icon tiny')}<b>道具箱</b><strong>${itemBoxes}/${state.itemBoxes.length}</strong></span>
       <span class="facility-pill">${icon('generator', 'ui-icon tiny')}<b>电闸</b><strong>${darkCircuits} 组断电</strong></span>
       
+      <span class="facility-pill room-light-summary"><b>电力照明</b><strong>${litRoomCount} 间有灯 · ${darkRoomCount} 间无灯</strong></span>
       <span class="facility-pill ${state.phoneCut || (state.brokenPhones ?? []).length >= (state.phones ?? []).length ? 'offline' : ''}"><b>电话线</b><strong>${state.phoneCut ? '中断' : '正常'}</strong></span>
       ${killerSupplies}
     </div>
@@ -447,12 +449,12 @@ function killerBuffsHtml(state: GameState): string {
   if (state.possessed) {
     chips.push({ label: `恶魔附身 · ${state.possessTurns} 回合`, hint: '迈尔斯恶魔附身：挥刀直接击倒站立目标。', tone: 'buff' });
   }
-  if (state.frenzy >= FRENZY_QTE_THRESHOLD) {
-    chips.push({ label: '嗜血 III · QTE 处决', hint: '第三阶段：已解锁 QTE 处决。', tone: 'buff' });
-  } else if (state.frenzy >= FRENZY_THRESHOLD) {
-    chips.push({ label: '嗜血 II · 每回合 +1 AP', hint: '第二阶段：每个新回合额外获得 1 点行动点。', tone: 'buff' });
+  if (state.frenzy >= FRENZY_TIER3_THRESHOLD) {
+    chips.push({ label: '嗜血 III · 追踪返还 AP', hint: '第三阶段：沿当前目标的正确脚印移动，返还本次移动消耗的 AP。', tone: 'buff' });
+  } else if (state.frenzy >= FRENZY_QTE_THRESHOLD) {
+    chips.push({ label: '嗜血 II · QTE 处决', hint: '第二阶段：已解锁 QTE 处决。', tone: 'buff' });
   } else if (state.frenzy >= FRENZY_TIER1_THRESHOLD) {
-    chips.push({ label: '嗜血 I · 追踪本能', hint: '第一阶段：当前追逐目标最新的脚印更醒目；脚印仍统一只保留最近 4 次行动。', tone: 'buff' });
+    chips.push({ label: '嗜血 I · 每回合 +1 AP', hint: '第一阶段：每个新回合额外获得 1 点行动点；脚印仍统一只保留最近 4 次行动。', tone: 'buff' });
   }
   if (state.bonusDamage > 0) {
     chips.push({ label: `下一刀 +${state.bonusDamage}`, hint: '下一次攻击额外造成伤害，挥刀或擦刀后失效。', tone: 'buff' });
@@ -488,7 +490,7 @@ export function renderGame(state: GameState, killer: KillerProfile): string {
   const ground = getHuntingGround(state.mapId);
   const here = state.people.filter((p) => p.room === state.playerRoom);
   const redFigures = state.people.filter((person) => {
-    if (person.hp <= 0 || person.hidden || isRoomVisible(state, person.room)) return false;
+    if (person.hp <= 0 || person.hidden || (person.room !== state.playerRoom && isLocked(state, person.room)) || isRoomVisible(state, person.room)) return false;
     const aura = state.revealAuraActions > 0 && (person.room === state.playerRoom || ROOM_MAP[state.playerRoom].neighbors.includes(person.room));
     return aura || (person.revealedActions ?? 0) > 0;
   });
@@ -525,7 +527,7 @@ export function renderGame(state: GameState, killer: KillerProfile): string {
     const targetNames = task.kind === 'marked_kill'
       ? `<small class="mission-target-names">${markedTargetNames.length ? `指定目标：${markedTargetNames.map(escape).join('、')}` : `已击杀指定目标 ${state.markedKilled} 人`}</small>`
       : task.kind === 'break_circuit'
-        ? `<small class="mission-target-names">未破坏电闸：${state.powerCircuits.filter((circuit) => !circuit.broken).map((circuit) => roomName(circuit.breakerRoom)).join('、') || '全部已破坏'}</small>`
+        ? `<small class="mission-target-names">未破坏电闸：${state.powerCircuits.filter((circuit) => !circuit.broken).length} 个</small>`
         : '';
     const progressText = task.kind === 'alarm_below' ? `警报 ${state.alarm} / ≤${task.limit ?? 50}` : `${Math.min(value, task.target)}/${task.target}`;
     const rewardText = task.optional ? '<small class="mission-task-reward">+300 血点</small>' : '';
@@ -588,7 +590,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
   return `position:absolute;left:${axis(slot.x)};top:${axis(slot.y)};width:${half * 2}px;height:${half * 2}px;transform:translate(-50%,-50%)`;
 }
   const rooms = ROOMS.map((room) => {
-    const visible = isRoomVisible(state, room.id);
+    const visible = isRoomVisible(state, room.id) && !(isLocked(state, room.id) && state.playerRoom !== room.id);
     const explored = isRoomExplored(state, room.id);
     // 只有看得见的房间才显示人；藏起来的人连"在不在"都不给
     const people = visible
@@ -605,7 +607,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
       : [];
     const isPlayer = state.playerRoom === room.id;
     const reachable = canMoveTo(state, room.id);
-    const blinkSelectable = state.nurseBlinkTargeting && blinkWithinRange(state, room.id);
+    const blinkSelectable = state.nurseBlinkTargeting && blinkWithinRange(state, room.id) && !(isLocked(state, room.id) && !isPlayer);
     const locked = isLocked(state, room.id);
     // 电子门锁：从门外看不到里面的东西（家具、幸存者、描述都不显示）
     const lockedHidden = locked && !isPlayer;
@@ -622,24 +624,33 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     const noise = visible ? visibleDisturbances(state).find((d) => d.room === room.id) : undefined;
     // 感知：看不见的房间也会浮出红色人影——只有影子，没有名字
     const auraReveal = state.revealAuraActions > 0 && (room.id === state.playerRoom || ROOM_MAP[state.playerRoom].neighbors.includes(room.id));
-    const sensed = !visible
-      ? state.people.filter((p) => p.room === room.id && p.hp > 0 && !p.hidden && (auraReveal || (p.revealedActions ?? 0) > 0)).length
-      : 0;
+    const auraEdgeCount = state.people.filter((p) =>
+      p.room === room.id && p.hp > 0 && !p.hidden && !(isLocked(state, room.id) && !isPlayer) && (auraReveal || (p.revealedActions ?? 0) > 0),
+    ).length;
+    const sensed = !visible ? auraEdgeCount : 0;
     const r = room.rect;
     const style = `left:${r.left}%;top:${r.top}%;width:${r.width}%;height:${r.height}%`;
     const streetLandmark = room.id.startsWith('street_');
     const streetExit = room.id.startsWith('street_exit_');
+    const fogBreakerCircuit = state.powerCircuits.find((circuit) => circuit.breakerRoom === room.id);
+    const fogBreaker = !visible && !lockedHidden && fogBreakerCircuit
+      ? '<div class="room-features fog-breaker-feature"><span class="room-feature breaker fog-marker ' +
+        (fogBreakerCircuit.broken ? 'destroyed' : fogBreakerCircuit.enabled === false ? 'offline' : 'active') +
+        '">' + icon('generator', 'ui-icon tiny') + '<b>' + (fogBreakerCircuit.broken ? '电闸已毁' : '电闸') + '</b></span></div>'
+      : '';
     return `
       <div class="room ${streetLandmark ? 'street-landmark' : ''} ${streetExit ? 'street-exit' : ''} ${isPlayer ? 'current' : ''} ${reachable ? 'reachable' : 'disabled'} ${adjacent ? 'adjacent' : ''} ${state.lookingAround && adjacent ? 'look-target' : ''} ${state.auraTargeting ? 'aura-target' : ''} ${blinkSelectable ? 'blink-target' : ''} ${obstacleOpen ? 'obstacle' : ''} ${darkRoom ? 'dark-room' : 'lit-room'}  room-size-${room.size} ${locked ? 'locked' : ''} ${barricaded ? 'barricaded' : ''} ${adjacent && barricaded ? 'board-near' : ''} ${explored ? 'explored' : 'unexplored'} ${visible ? 'in-sight' : 'fogged'}"
-        style="${style}" data-room="${room.id}" data-aura-count="${sensed}" title="${escape(room.name)}${explored ? `：${escape(room.desc)}` : '：还没进去过'}">
-        ${state.auraTargeting
+        style="${style}" data-room="${room.id}" data-aura-count="${auraEdgeCount}" title="${escape(room.name)}${explored ? `：${escape(room.desc)}` : '：还没进去过'}">
+        ${state.auraTargeting && !lockedHidden
           ? `<button type="button" class="room-hit aura-hit" data-action="aura-select" data-room="${room.id}" aria-label="选择${escape(room.name)}，显示其中人类的气场">显形</button>`
           : state.nurseBlinkTargeting
           ? blinkSelectable
             ? `<button type="button" class="room-hit blink-hit" data-action="blink-select" data-room="${room.id}" aria-label="闪现到${escape(room.name)}（${blinkRangeOf(state)} 格内任意位置）">闪现</button>`
             : ''
           : state.lookingAround && adjacent
-            ? `<button type="button" class="room-hit look-hit" data-action="look-select" data-room="${room.id}" aria-label="查看${escape(room.name)}，消耗 ${LOOK_COST} 点行动点">查看这里</button>`
+            ? lockedHidden
+              ? `<span class="room-hit look-hit blocked" title="电子门锁挡住了视线，无法查看">门锁遮挡</span>`
+              : `<button type="button" class="room-hit look-hit" data-action="look-select" data-room="${room.id}" aria-label="查看${escape(room.name)}，消耗 ${LOOK_COST} 点行动点">查看这里</button>`
             : !state.lookingAround && !state.huntressAiming && adjacent && !barricaded
               ? `<button type="button" class="room-hit ${reachable ? '' : 'blocked'}" data-action="move" data-room="${room.id}" aria-label="${escape(moveHint)}" title="${escape(moveHint)}"></button>`
               : ''}
@@ -664,6 +675,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
           : ''}
         <div class="room-head">
           <span class="room-name">${explored ? escape(room.name) : '？？？'}</span>
+          ${explored ? `<span class="room-light-state ${darkRoom ? 'dark' : 'lit'}" title="${darkRoom ? '没有电力照明；月光不算灯光' : '电力照明正常；会压制杀戮欲望'}">${darkRoom ? '无灯' : '有灯'}</span>` : ''}
           ${noise ? `<span class="room-tag noise loud" title="${escape(noise.label)}">${icon('crow', 'crow-icon tiny')}${escape(noise.label)}</span>` : ''}
           ${isPlayer
             ? '<span class="room-tag">你在</span>'
@@ -684,13 +696,13 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
           : visible
             ? `<div class="room-desc">${escape(room.desc)}</div>
                <div class="room-features">${roomFeatures(state, room.id)}</div>`
-            : `<div class="room-unknown">${explored ? '视线之外' : '未探索'}</div>`}
+            : `<div class="room-unknown">${explored ? '视线之外' : '未探索'}</div>${fogBreaker}`}
         ${roomActionsHtml(state, room.id)}
         <div class="room-people ${adjacent && people.length ? 'adjacent-survivors' : ''}">
           ${lockedHidden ? '' : people.map((p) => p.hp <= 0 && p.room === state.playerRoom && !state.carryPersonId
             ? `<div class="map-person-wrap" style="${personSlotStyle(room.id, p.id, people.indexOf(p))}">${personChip(p, false, false, undefined, !isRoomLit(state, p.room))}
                 <div class="person-world-actions">
-                  ${state.frenzy >= FRENZY_QTE_THRESHOLD ? `<button class="btn qte-execution-btn" data-action="execute-qte" data-person-id="${p.id}" ${qteExecutionBlockReason(state, p.id) ? 'disabled' : ''} title="QTE 处决：嗜血达到第三阶段后解锁，消耗 1 AP 并进入快速反应挑战；完美输入额外获得 300 血点">QTE 处决</button>` : ''}
+                  ${state.frenzy >= FRENZY_QTE_THRESHOLD ? `<button class="btn qte-execution-btn" data-action="execute-qte" data-person-id="${p.id}" ${qteExecutionBlockReason(state, p.id) ? 'disabled' : ''} title="QTE 处决：嗜血达到第二阶段后解锁，消耗 1 AP 并进入快速反应挑战；完美输入额外获得 300 血点">QTE 处决</button>` : ''}
                   <button class="btn" data-action="carry" data-person-id="${p.id}" ${state.energy < 1 ? 'disabled' : ''} title="抱起倒地幸存者：消耗 1 AP；抱起后可搬运到指定地点执行地点处决">抱起</button>
                   <button class="btn execute" data-action="execute-target" data-person-id="${p.id}" ${executeBlockReason(state, p.id) ? 'disabled' : ''} title="普通处决：消耗 1 AP，立即击杀倒地目标">普通处决</button>
                 </div>
