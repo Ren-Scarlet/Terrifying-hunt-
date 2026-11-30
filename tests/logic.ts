@@ -20,6 +20,9 @@ import {
   drawCardAction,
   discardCard,
   FRENZY_AP_BONUS,
+  FRENZY_TIER1_THRESHOLD,
+  FRENZY_QTE_THRESHOLD,
+  FRENZY_TIER3_THRESHOLD,
   SEARCH_COST,
   conditionOf,
   SABOTAGE_COST,
@@ -1364,6 +1367,7 @@ function caseFrenzy(): void {
     const tracked = player(s3);
     const trackedRoom = openNeighbor(s3.playerRoom);
     tracked.room = trackedRoom;
+    s3.frenzy = FRENZY_TIER3_THRESHOLD;
     tracked.hp = 4;
     tracked.alert = 0;
     tracked.fear = 0;
@@ -1377,6 +1381,7 @@ function caseFrenzy(): void {
 
     const s4 = newGame();
     const wrongRoom = openNeighbor(s4.playerRoom);
+    s4.frenzy = FRENZY_TIER3_THRESHOLD;
     s4.energy = 1;
     movePlayer(s4, wrongRoom);
     check('U 走错路线不会返还行动点', s4.energy === 0,
@@ -1390,8 +1395,22 @@ function caseFrenzy(): void {
   s2.energy = 9;
   const before2 = s2.frenzy;
   movePlayer(s2, b);
-  check('U 没有按脚印追踪就不涨杀戮', s2.frenzy < before2, `${before2} → ${s2.frenzy}`);
+  check('U 跟错路线不会减少杀戮欲望', s2.frenzy === before2, `${before2} → ${s2.frenzy}`);
 
+  const tierOne = newGame();
+  tierOne.powerCircuits.forEach((circuit) => { circuit.broken = true; });
+  const tierOneTarget = player(tierOne);
+  const tierOneRoom = openNeighbor(tierOne.playerRoom);
+  tierOneTarget.room = tierOneRoom;
+  tierOneTarget.hp = 4;
+  tierOneTarget.alert = 0;
+  tierOne.chaseCandidateId = tierOneTarget.id;
+  tierOne.trails = [{ room: tierOne.playerRoom, to: tierOneRoom, turn: tierOne.turn, clock: tierOne.trailClock, blood: false, personId: tierOneTarget.id }];
+  tierOne.frenzy = 10;
+  tierOne.energy = 4;
+  movePlayer(tierOne, tierOneRoom);
+  check('U 嗜血 I 达到 25 后立即获得 +1 AP', tierOne.frenzy >= FRENZY_TIER1_THRESHOLD && tierOne.energy === 4,
+    `frenzy=${tierOne.frenzy} energy=${tierOne.energy}`);
   s.frenzy = 80;
   s.energy = 5;
   s.attackReady = true;
@@ -1907,13 +1926,13 @@ function caseQteExecution(): void {
   const lockedTarget = locked.people.find((person) => person.role !== 'police')!;
   lockedTarget.room = locked.playerRoom;
   lockedTarget.hp = 0;
-  check('QTE 处决：未达到嗜血三阶段时不可用',
-    qteExecutionBlockReason(locked, lockedTarget.id).includes('第三阶段') &&
+  check('QTE 处决：未达到嗜血二阶段时不可用',
+    qteExecutionBlockReason(locked, lockedTarget.id).includes('第二阶段') &&
     !executeQtePerson(locked, lockedTarget.id, true));
 
   const perfect = newGame();
   perfect.powerCircuits.forEach((circuit) => { circuit.broken = true; });
-  perfect.frenzy = 75;
+  perfect.frenzy = FRENZY_QTE_THRESHOLD;
   const perfectTarget = perfect.people.find((person) => person.role !== 'police')!;
   perfectTarget.room = perfect.playerRoom;
   perfectTarget.hp = 0;
@@ -1928,7 +1947,7 @@ function caseQteExecution(): void {
 
   const miss = newGame();
   miss.powerCircuits.forEach((circuit) => { circuit.broken = true; });
-  miss.frenzy = 75;
+  miss.frenzy = FRENZY_QTE_THRESHOLD;
   const missTarget = miss.people.find((person) => person.role !== 'police')!;
   missTarget.room = miss.playerRoom;
   missTarget.hp = 0;
