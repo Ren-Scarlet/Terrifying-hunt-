@@ -71,7 +71,8 @@ export function createPeople(mission: Mission): Person[] {
   const rest = shuffle(SURVIVORS.filter((s) => !featured.some((f) => f.id === s.id)));
   const cast = [...featured, ...rest];
   // 人格在开局一次性分配；本局固定，不会随着恐惧/警戒变化而重抽。
-  const archetypes = createSurvivorArchetypeRoster(Math.min(cast.length, 10));
+  const populationCount = Math.min(cast.length, Math.max(markedCount + 2, randomOf([5, 6, 7])));
+  const archetypes = createSurvivorArchetypeRoster(populationCount);
 
   // 幸存者出生点：离大厅至少 2 步，避开障碍房间与出口，别让人一开局就和玩家脸贴脸。
   const spawnPool = ROOMS.map((r) => r.id).filter(
@@ -101,7 +102,7 @@ export function createPeople(mission: Mission): Person[] {
   cast.slice(markedCount, markedCount + 2).forEach((s, index) => {
     people.push(makePerson(s, 'target', nextRoom(), 4, false, archetypes[markedCount + index] ?? 'steady'));
   });
-  cast.slice(markedCount + 2, 10).forEach((s, index) => {
+  cast.slice(markedCount + 2, populationCount).forEach((s, index) => {
     people.push(makePerson(s, 'civilian', nextRoom(), 4, false, archetypes[markedCount + 2 + index] ?? 'steady'));
   });
 
