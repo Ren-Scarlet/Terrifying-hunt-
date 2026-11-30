@@ -131,7 +131,7 @@ export function movePlayer(host: NpcHost, state: GameState, room: RoomId): boole
         host.log(state, `${carried.name} 在搬运途中猛然挣脱，恢复为受伤状态并逃走！`);
         state.carryPersonId = null;
         state.carryDistance = 0;
-        host.fleeAway(state, carried);
+        host.runDecision(state, carried);
       }
       state.energy = Math.max(0, state.energy - 1);
       host.afterPlayerAction(state);
