@@ -113,7 +113,7 @@ export function npcReact(host: NpcHost, state: GameState): void {
     if (!fleeing && !busy) continue;
 
     person.movesThisTurn += 1;
-    if (fleeing) host.fleeAway(state, person, true);
+    if (fleeing) host.runDecision(state, person);
     else host.actOnInstinct(state, person);
   }
   host.recordTrails(state, before);
@@ -175,8 +175,10 @@ export function npcWitnessEvent(host: NpcHost,
     if (supernatural) {
       // 面对超自然威胁，普通人优先逃命，不会像目击普通凶杀那样统一报警。
       witness.activity = '目睹无法理解的恐怖，拼命逃离';
-      if (witness.movesThisTurn < REACT_MOVE_CAP && host.fleeAway(state, witness, true)) {
-        witness.movesThisTurn += 1;
+      if (witness.movesThisTurn < REACT_MOVE_CAP) {
+        const beforeRoom = witness.room;
+        host.runDecision(state, witness);
+        if (witness.room !== beforeRoom) witness.movesThisTurn += 1;
       }
     } else {
       host.actOnInstinct(state, witness);
@@ -292,16 +294,22 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
     const exhausted = person.movesThisTurn >= REACT_MOVE_CAP;
     // 进门瞬间的警觉增长不能把未发觉 / 怀疑阶段直接推成逃亡。
     // 只有进门前已经达到恐慌（40+）的人，才会因这次照面立即逃跑。
-    if (!exhausted && wasAlert >= 40 && host.fleeAway(state, person)) {
-      person.movesThisTurn += 1;
-      person.alert = 100;
-      host.log(
-        state,
-        wasAlert >= 85
-          ? `${person.name} 根本没等你站稳，已经冲出了门口。`
-          : `${person.name} 确认了你的威胁，终于转身逃跑。`,
-      );
-      return;
+    if (!exhausted && wasAlert >= 40) {
+      const beforeRoom = person.room;
+      host.runDecision(state, person);
+      if (person.room !== beforeRoom) {
+        person.movesThisTurn += 1;
+        person.alert = 100;
+        host.log(
+          state,
+          wasAlert >= 85
+            ? `${person.name} 根本没等你站稳，已经冲出了门口。`
+            : `${person.name} 确认了你的威胁，终于转身逃跑。`,
+        );
+        return;
+      }
+      // 体力耗尽或出口被堵时，留在原地进入可被截击的状态。
+      if (person.activity === '被你截住了，正慌忙寻找退路') return;
     }
 
     // 尚未恐慌的人不会自动逃跑：明亮环境里先起疑，黑暗里可能根本没看清你。
