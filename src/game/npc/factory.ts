@@ -6,9 +6,8 @@ import { SPECIAL_SURVIVORS, SURVIVOR_MAP, SURVIVORS } from '../survivors';
 import {
   assignSurvivorArchetype,
   createSurvivorArchetypeRoster,
-  type SurvivorArchetypeId,
 } from './ai/archetypes';
-import type { Mission, Person, PersonRole, RoomId } from '../types';
+import type { Mission, Person, PersonRole, RoomId, SurvivorArchetypeId } from '../types';
 
 export const ACTIVITIES = [
   '在翻找抽屉',
