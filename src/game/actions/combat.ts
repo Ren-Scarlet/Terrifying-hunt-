@@ -150,13 +150,7 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   // 难逃一死只有在厄咒已启用、警报拉满、至少一座图腾仍存续时才真正生效。
   // 在闪避判定前计算，避免状态已生效却仍被普通闪避分支吞掉命中。
   const noedActive = state.hexNoedActive && state.alarm >= ALARM_MAX && state.totems.length > 0;
-  // 对幸存者发动有效攻击（包括被闪避）就视为追逐已经开始，立即切入追逐音乐。
-  // 嗜血奖励仍只在沿着这名目标的连续脚印移动时发放。
-  const chaseJustStarted = state.chaseTargetId !== target.id;
-  state.chaseTargetId = target.id;
-  state.chaseCandidateId = null;
-  state.chaseTurns = 0;
-  if (chaseJustStarted) host.log(state, `【追逐开始】你对 ${target.name} 发动攻击，追逐开始！`);
+  // 攻击、命中或闪避都不直接建立正式追逐；正式追逐只由连续跟对该幸存者的脚印触发。
   // 警觉以上的幸存者可能侧身闪开这一刀；闪避会消耗这次攻击，但目标不会掉血。
   if (target.hp > 0 && target.alert >= 40 && target.blockedTurns <= 0 && !target.watched
     && !noedActive) {
@@ -185,10 +179,7 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
     const resistedFlashlight = state.possessed;
     host.interruptPlayer(state, `${flasher.name} 从旁边冲进来，手电筒正照着你的眼睛——这一刀落空了。`, flasher.id);
     if (!resistedFlashlight) {
-      // 手电筒会打断动作，但双方已经发现彼此，追逐目标仍然成立。
-      state.chaseTargetId = target.id;
-      state.chaseCandidateId = null;
-      state.chaseTurns = 0;
+      // 手电筒打断攻击只代表幸存者反制成功；正式追逐仍须由玩家沿正确脚印建立。
       if (target.hp > 0 && state.people.some((person) => person.id === target.id)) {
         host.fleeAway(state, target);
         target.alert = 100;

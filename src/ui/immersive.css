@@ -4386,3 +4386,69 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   min-height: 42px !important;
   max-height: 42px !important;
 }
+
+
+/* 现场动态已迁入情报侧栏：不再作为地图上的 fixed 浮窗占用视野。 */
+#app.immersive-game .hunt-sidebar-left .map-event-feed-panel {
+  display: none !important;
+  pointer-events: auto !important;
+  width: min(360px, calc(100vw - 100px)) !important;
+  max-height: min(68vh, 720px) !important;
+  overflow: auto !important;
+  padding: 10px !important;
+  background: rgba(8,14,18,.94) !important;
+  border: 1px solid rgba(205,222,231,.18) !important;
+  box-shadow: 0 12px 34px rgba(0,0,0,.4) !important;
+}
+#app.immersive-game .hunt-sidebar-left .map-event-feed-panel.open { display: block !important; }
+#app.immersive-game .hunt-sidebar-left .map-event-feed {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  width: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  overflow: visible !important;
+  z-index: auto !important;
+  pointer-events: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#app.immersive-game .hunt-sidebar-left .map-event-feed-title { font-size: 12px !important; }
+#app.immersive-game .hunt-sidebar-left .map-event { font-size: 12px !important; line-height: 1.55 !important; }
+#app.immersive-game .map-event-feed-panel .panel-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#app.immersive-game .map-event-feed-panel .intel-close { pointer-events:auto; cursor:pointer; }
+
+/* 命中反馈只在幸存者生命值实际下降时触发。预留独立图像层，之后可放入杀手专属素材。 */
+.hit-feedback-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse at center, transparent 24%, rgba(120, 0, 0, .58) 100%),
+    rgba(105, 0, 0, .16);
+  mix-blend-mode: screen;
+}
+body.hit-feedback-active .hit-feedback-overlay { animation: hit-red-flash 260ms ease-out both; }
+body.hit-feedback-active #app .map-viewport { animation: hit-screen-shake 220ms ease-out both; }
+@keyframes hit-red-flash {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes hit-screen-shake {
+  0%,100% { translate: 0 0; }
+  16% { translate: -4px 2px; }
+  34% { translate: 4px -2px; }
+  52% { translate: -3px -1px; }
+  70% { translate: 2px 2px; }
+  86% { translate: -1px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.hit-feedback-active #app .map-viewport { animation: none; }
+  body.hit-feedback-active .hit-feedback-overlay { animation-duration: 120ms; }
+}

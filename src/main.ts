@@ -856,6 +856,39 @@ function noteRoomEntry(previousRoom: RoomId): void {
   );
 }
 
+function snapshotSurvivorHp(state: GameState): Map<string, number> {
+  return new Map(state.people.filter((person) => person.role !== 'police').map((person) => [person.id, person.hp]));
+}
+
+let hitFeedbackTimer = 0;
+
+function triggerHitFeedback(): void {
+  let overlay = document.querySelector<HTMLElement>('.hit-feedback-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.className = 'hit-feedback-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+    // 必须放在 #app 外：攻击后 render() 会整体替换 #app 的内容。
+    document.body.appendChild(overlay);
+  }
+  document.body.classList.remove('hit-feedback-active');
+  // 强制重启动画，连续命中也能逐次反馈；body 状态不会被游戏界面重绘清除。
+  void document.body.offsetWidth;
+  document.body.classList.add('hit-feedback-active');
+  if (hitFeedbackTimer) window.clearTimeout(hitFeedbackTimer);
+  hitFeedbackTimer = window.setTimeout(() => {
+    document.body.classList.remove('hit-feedback-active');
+    hitFeedbackTimer = 0;
+  }, 280);
+}
+
+function feedbackIfHealthDropped(before: Map<string, number>, state: GameState): void {
+  const after = new Map(state.people.map((person) => [person.id, person.hp]));
+  if ([...before].some(([id, hp]) => !after.has(id) || (after.get(id) ?? hp) < hp)) {
+    triggerHitFeedback();
+  }
+}
+
 function afterAction(): void {
   pulseFeedback();
   flushEventSounds();
@@ -1165,8 +1198,10 @@ function createGameActions(): ActionTable {
       if (!personId) return;
       const ghosts = captureAttackGhosts();
       const victimIsSurvivor = game.people.some((person) => person.id === personId && person.role !== 'police');
+      const hpBefore = snapshotSurvivorHp(game);
       const killsBefore = game.kills;
       const hit = attack(game, personId);
+      feedbackIfHealthDropped(hpBefore, game);
       if (hit) {
         pendingMapAttackTarget = personId;
         pendingMapAttackGhost = ghosts.get(personId) ?? null;
@@ -1290,8 +1325,10 @@ function createGameActions(): ActionTable {
           const current = currentGame();
           const ghosts = captureAttackGhosts();
           const victimIsSurvivor = current.people.some((person) => person.id === personId && person.role !== 'police');
+          const hpBefore = snapshotSurvivorHp(current);
           const killsBefore = current.kills;
           const thrown = throwHuntressHatchet(current, personId, success);
+          feedbackIfHealthDropped(hpBefore, current);
           if (thrown && success) {
             pendingMapAttackTarget = personId;
             pendingMapAttackGhost = ghosts.get(personId) ?? null;
@@ -1344,8 +1381,10 @@ function createGameActions(): ActionTable {
       const game = currentGame();
       const ghosts = captureAttackGhosts();
       const survivorIdsBefore = new Set(game.people.filter((person) => person.role !== 'police').map((person) => person.id));
+      const hpBefore = snapshotSurvivorHp(game);
       const kills = game.kills;
       const hit = attack(game);
+      feedbackIfHealthDropped(hpBefore, game);
       if (hit) {
         pendingMapAttackTarget = game.lastAttackedId ?? null;
         pendingMapAttackGhost = pendingMapAttackTarget ? ghosts.get(pendingMapAttackTarget) ?? null : null;
@@ -1499,8 +1538,10 @@ function createGameActions(): ActionTable {
       const killsBefore = game.kills;
       const survivorIdsBefore = new Set(game.people.filter((person) => person.role !== 'police').map((person) => person.id));
       const oldLogs = new Set(game.log);
+      const hpBefore = snapshotSurvivorHp(game);
       const cardUid = target.dataset.uid;
       if (cardUid) playCard(game, cardUid);
+      feedbackIfHealthDropped(hpBefore, game);
       if (game.kills > killsBefore) {
         const deadId = [...survivorIdsBefore].find((id) => !game.people.some((person) => person.id === id));
         if (deadId) playSurvivorDeath(SURVIVOR_MAP[deadId]?.gender ?? 'male');

@@ -44,6 +44,7 @@ let hasCamera = false;
 let taskDrawerOpen = false;
 let activityLogOpen = false;
 let intelDrawerOpen = false;
+let mapEventFeedOpen = false;
 let survivorRosterOpen = false;
 let personDossierOpen = false;
 let hudHidden = false;
@@ -284,6 +285,7 @@ export function syncImmersiveCamera(nextRoot: HTMLElement): void {
   if (activityList) activityList.hidden = !activityLogOpen;
   root.querySelector<HTMLElement>('.survivor-roster-panel')?.classList.toggle('open', survivorRosterOpen);
   root.querySelector<HTMLElement>('.person-dossier-panel')?.classList.toggle('open', personDossierOpen);
+  root.querySelector<HTMLElement>('.map-event-feed-panel')?.classList.toggle('open', mapEventFeedOpen);
   bindIntelPanelDrag();
   const intelPanel = root.querySelector<HTMLElement>('.hunt-sidebar-left');
   if (intelPanel && intelPanelPosition && !isMobileLayout()) {
@@ -386,6 +388,11 @@ export function handleImmersiveAction(action: string | undefined): boolean {
     panel?.classList.toggle('open', activityLogOpen);
     if (button) button.setAttribute('aria-expanded', String(activityLogOpen));
     if (list) list.hidden = !activityLogOpen;
+    return true;
+  }
+  if (action === 'toggle-map-event-feed') {
+    mapEventFeedOpen = !mapEventFeedOpen;
+    root?.querySelector<HTMLElement>('.map-event-feed-panel')?.classList.toggle('open', mapEventFeedOpen);
     return true;
   }
   if (action === 'toggle-survivor-roster') {

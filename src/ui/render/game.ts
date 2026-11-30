@@ -1046,6 +1046,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     </div>
     <div class="right-tools">
       <button class="tool task-tool" data-action="toggle-task-drawer" aria-label="任务"><span>☷</span><em>任务</em></button>
+      <button class="tool" data-action="toggle-map-event-feed" aria-label="现场动态"><span>◷</span><em>现场动态</em></button>
       <button class="tool" data-action="toggle-survivor-roster" aria-label="幸存者列表"><span>♟</span><em>幸存者列表</em></button>
       <button class="tool" data-action="toggle-person-dossier" aria-label="人物详细"><span>▤</span><em>人物详细</em></button>
       <button class="tool" data-action="toggle-game-hud" aria-label="隐藏界面"><span>◉</span><em>隐藏界面</em></button>
@@ -1144,7 +1145,6 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
             <div class="activity-log-list" hidden>${state.log.slice(0, 24).map((line) => `<div>${escape(line)}</div>`).join('')}</div>
           </div>
         </div>
-        ${mapEventFeedHtml(state)}
         <section class="killer-ability-panel" aria-label="杀手能力 HUD">
           <button type="button" class="killer-panel-toggle" data-action="toggle-killer-panel" aria-expanded="true" title="收起 / 展开杀手面板（收起后不挡地图）"></button>
           <div class="killer-hud-portrait">
@@ -1181,6 +1181,10 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
       </div>
       <aside class="hunt-sidebar hunt-sidebar-left">
         <div class='intel-grid'>
+        <section class='panel map-event-feed-panel intel-subpanel'>
+          <div class='panel-heading'><h2>现场动态</h2><button type="button" class="intel-close" data-action="toggle-map-event-feed" aria-label="关闭现场动态">×</button></div>
+          ${mapEventFeedHtml(state)}
+        </section>
         ${chasePanel}
         ${npcLabPanel}
         <section class='panel survivor-roster-panel intel-subpanel'>

@@ -102,8 +102,8 @@ export interface NpcHost {
   scoutRoom(state: GameState, room: RoomId, turns?: number): void;
   /** 玩家被打断时，全体幸存者各行动一次 */
   survivorsActOnce(state: GameState, actorId: string): void;
-  /** 脚印追踪带来的杀戮值变化 */
-  updateFrenzy(state: GameState, from: RoomId, to: RoomId): void;
+  /** 脚印追踪带来的杀戮值变化；正确追踪时返还本次移动的 AP */
+  updateFrenzy(state: GameState, from: RoomId, to: RoomId, movementCost?: number): void;
   /** 女猎手飞斧回补 */
   refillHuntressHatchets(state: GameState): boolean;
   /** 目击事件：同屋的人看到攻击/死亡/被抱走 */

@@ -1076,7 +1076,7 @@ export function noteToPlayer(state: GameState, text: string): void {
  * 这一步有没有严格踩着「从上一间屋指向这一间屋」的脚印。
  * 只有持续跟着脚印走才攒杀戮；随便走、或者只是走到某个碰巧有脚印的房间，都不算。
  */
-function updateFrenzy(state: GameState, from: RoomId, to: RoomId): void {
+function updateFrenzy(state: GameState, from: RoomId, to: RoomId, movementCost = 0): void {
   // 正式追逐只认同一目标的连续脚印；其他幸存者的路线不能混算。
   const targetId = state.chaseTargetId ?? state.chaseCandidateId;
   const onTrail = !!targetId && visibleTrails(state).some((t) =>
@@ -1100,6 +1100,17 @@ function updateFrenzy(state: GameState, from: RoomId, to: RoomId): void {
     if (before < FRENZY_THRESHOLD && state.frenzy >= FRENZY_THRESHOLD) {
       state.energy += FRENZY_AP_BONUS;
       log(state, `杀戮沸腾：多出 ${FRENZY_AP_BONUS} 点行动点，之后每回合也 +${FRENZY_AP_BONUS}。路你自己选。`);
+    }
+    // 追踪移动不应与普通探索争夺同一份 AP：踩中当前追逐目标的正确方向脚印，
+    // 返还这一步实际消耗的移动费用。返还仅限正确的 from -> to 边，走错路不会获益。
+    if (movementCost > 0) {
+      const energyCap = state.maxEnergy + (state.frenzy >= FRENZY_THRESHOLD ? FRENZY_AP_BONUS : 0);
+      const beforeRefund = state.energy;
+      state.energy = Math.min(energyCap, state.energy + movementCost);
+      const refunded = state.energy - beforeRefund;
+      if (refunded > 0) {
+        log(state, `【追踪势头】你踩准了目标的脚印，快速追进（返还 ${refunded} 点行动点）。`);
+      }
     }
   } else {
     state.frenzyStreak = 0;
