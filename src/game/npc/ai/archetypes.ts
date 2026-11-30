@@ -36,7 +36,7 @@ export const SURVIVOR_ARCHETYPES: Record<SurvivorArchetypeId, SurvivorArchetype>
   },
 };
 
-/** 十人左右的标准局使用 3/2/2/3 的固定权重，人数变化时循环补齐。 */
+/** 5–7 人局从同一权重池抽取人格，人数变化时自然调整各类型数量。 */
 const ARCHETYPE_WEIGHTED_POOL: SurvivorArchetypeId[] = [
   'avoidant', 'avoidant', 'avoidant',
   'alarmist', 'alarmist',
