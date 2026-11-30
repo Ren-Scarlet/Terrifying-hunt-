@@ -184,9 +184,8 @@ export function fleeAway(
     : null;
   if (nextAfterMove) nextSteps.set(person.id, nextAfterMove);
   else nextSteps.delete(person.id);
-  // 被追逐时有机会抹掉脚印；潜行者只降低声响，不一定藏脚印。
-  const hideTrail = state.chaseTargetId === person.id && person.alert >= 75 && random() < 0.35;
-  if (!hideTrail) host.pushTrail(state, fromId, person.room, person.hp <= SURVIVOR_INJURED_HP, person.id);
+  // 基础幸存者不会随机抹除追逐脚印；追踪必须可读、可复盘。反追踪能力应由明确技能/卡牌触发。
+  host.pushTrail(state, fromId, person.room, person.hp <= SURVIVOR_INJURED_HP, person.id);
   if (!isQuietMove(state, person)) host.addDisturbance(state, person.room);
   if (!quiet) {
     host.log(state, `${person.name} 从${from}逃向${roomName(person.room)}。`);

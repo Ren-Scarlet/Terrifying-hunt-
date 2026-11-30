@@ -2235,6 +2235,7 @@ function caseNpcLocksAndPersistentTrails(): void {
     walker.fear = 0;
     walker.movesThisTurn = 0;
     tracks.trails = [];
+    tracks.chaseTargetId = walker.id;
     tracks.energy = 9;
     movePlayer(tracks, next);
     const freshTrail = visibleTrails(tracks).find((trail) => trail.to === walker.room);
