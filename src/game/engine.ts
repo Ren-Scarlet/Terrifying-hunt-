@@ -115,7 +115,7 @@ import {
   tryRescue as aiTryRescue,
 } from './npc/ai/support';
 import { npcTurn as aiNpcTurn } from './npc/ai/turn';
-import { executeDecision, tickAllChase, chaseStaminaOf as aiChaseStamina } from './npc/ai/runtime';
+import { executeDecision, tickAllChase, chaseStaminaOf as aiChaseStamina, forceFleePerson } from './npc/ai/runtime';
 import {
   npcOnPlayerEnter as aiNpcOnPlayerEnter,
   npcReact as aiNpcReact,
@@ -191,6 +191,7 @@ const aiHost: NpcHost = {
   addDisturbance,
   triggerBearTrapForPerson,
   fleeAway,
+  forceFlee: (state, person) => forceFleePerson(aiHost, state, person),
   shout,
   barricadeRoom,
   repairBreaker,
