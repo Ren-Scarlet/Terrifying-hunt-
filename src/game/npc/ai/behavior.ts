@@ -72,9 +72,9 @@ export interface Decision {
  */
 export const CAPABILITIES: Record<AlertBand, ActionKind[]> = {
   unaware: ['idle', 'move', 'rescue', 'heal', 'repair'],
-  suspicious: ['idle', 'move', 'rescue', 'heal', 'observe', 'repair', 'totem', 'tv'],
-  alert: ['idle', 'move', 'rescue', 'heal', 'observe', 'repair', 'totem', 'tv', 'flee', 'lock', 'call', 'barricade', 'hide', 'escape'],
-  panicked: ['idle', 'move', 'rescue', 'heal', 'observe', 'repair', 'totem', 'tv', 'flee', 'lock', 'call', 'barricade', 'hide', 'escape', 'shout'],
+  suspicious: ['idle', 'move', 'rescue', 'heal', 'observe', 'repair', 'totem', 'tv', 'seek_phone', 'investigate'],
+  alert: ['idle', 'move', 'rescue', 'heal', 'observe', 'repair', 'totem', 'tv', 'flee', 'lock', 'call', 'barricade', 'hide', 'seek_hide', 'seek_phone', 'investigate', 'escape'],
+  panicked: ['idle', 'move', 'rescue', 'heal', 'observe', 'repair', 'totem', 'tv', 'flee', 'lock', 'call', 'barricade', 'hide', 'seek_hide', 'seek_phone', 'investigate', 'escape', 'shout'],
 };
 
 /**
@@ -142,8 +142,8 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
   // 逃避型：恐惧达到 60 后，躲藏会成为本能反应，即使已经接近崩溃也优先寻找柜子。
   // 若所有柜子都不可用，才交回通用的崩溃/逃跑规则。
   if (archetype === 'avoidant' && ctx.fear >= 60) {
-    if (ctx.canHideHere) return { kind: 'hide', reason: 'avoidant_fear_hide' };
-    if (ctx.hideTargetRoom) return { kind: 'seek_hide', reason: 'avoidant_seek_cabinet' };
+    if (ctx.canHideHere && canDo('hide')) return { kind: 'hide', reason: 'avoidant_fear_hide' };
+    if (ctx.hideTargetRoom && canDo('seek_hide')) return { kind: 'seek_hide', reason: 'avoidant_seek_cabinet' };
   }
 
   // 崩溃：不一定还认得路，但会本能地想跑；也可能当场腿软。
@@ -154,13 +154,13 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
   }
 
   // 报警型：警戒进入"怀疑"后，就会主动找电话，不必等到完全确认杀手。
-  if (archetype === 'alarmist' && band !== 'unaware' && actionAllowed('call', fear)) {
-    if (ctx.phoneHere) return { kind: 'call', reason: 'alarmist_call' };
-    if (ctx.phoneTargetRoom) return { kind: 'seek_phone', reason: 'alarmist_seek_phone' };
+  if (archetype === 'alarmist' && band !== 'unaware') {
+    if (ctx.phoneHere && canDo('call')) return { kind: 'call', reason: 'alarmist_call' };
+    if (ctx.phoneTargetRoom && canDo('seek_phone')) return { kind: 'seek_phone', reason: 'alarmist_seek_phone' };
   }
 
   // 好奇型：察觉异常后调查最近的动静；绝不主动走进杀手所在房间。
-  if (archetype === 'curious' && band !== 'unaware' && ctx.investigateRoom) {
+  if (archetype === 'curious' && band !== 'unaware' && ctx.investigateRoom && canDo('investigate')) {
     return { kind: 'investigate', reason: 'curious_investigate_noise' };
   }
 
