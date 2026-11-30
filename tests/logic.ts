@@ -2205,7 +2205,11 @@ function caseSadako(): void {
   aiTv.totems = [];
   aiTv.roomLocks = {};
   aiTv.clearedObstacles = [...OBSTACLE_ROOMS];
+  // 固定测试对象的人格，并隔离电话/坏电闸等更高优先级行为，避免随机开局导致用例偶发失败。
+  aiTv.phones = [];
+  aiTv.powerCircuits.forEach((circuit) => { circuit.broken = false; });
   const watcher = aiTv.people.find((person) => person.role !== 'police')!;
+  watcher.archetypeId = 'steady';
   aiTv.people.filter((person) => person.id !== watcher.id).forEach((person) => { person.room = 'attic'; person.hidden = true; });
   watcher.room = 'study';
   watcher.alert = 50;
