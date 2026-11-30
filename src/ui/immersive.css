@@ -4452,3 +4452,23 @@ body.hit-feedback-active #app .map-viewport { animation: hit-screen-shake 220ms 
   body.hit-feedback-active #app .map-viewport { animation: none; }
   body.hit-feedback-active .hit-feedback-overlay { animation-duration: 120ms; }
 }
+
+
+/* 电闸是全局可识别的策略目标：无论房间是否探索，都保持图标清晰可见。 */
+#app.immersive-game .floorplan > .room:has(.room-feature.breaker) .room-features {
+  opacity: 1 !important;
+  filter: none !important;
+}
+#app.immersive-game .floorplan .room-feature.breaker {
+  opacity: 1 !important;
+  filter: none !important;
+  border-color: rgba(255, 190, 92, .95) !important;
+  box-shadow: 0 0 0 2px rgba(255, 166, 48, .38), 0 0 18px rgba(255, 148, 35, .72), 0 5px 16px rgba(0,0,0,.9) !important;
+}
+#app.immersive-game .floorplan .room-feature.breaker .ui-icon {
+  filter: drop-shadow(0 0 7px rgba(255, 174, 66, .95)) !important;
+}
+#app.immersive-game .floorplan .room-feature.breaker b {
+  color: #ffe0a3 !important;
+  text-shadow: 0 0 7px rgba(255, 158, 45, .9), 0 1px 3px #000 !important;
+}
