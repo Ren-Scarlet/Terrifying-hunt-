@@ -264,7 +264,7 @@ export function createGame(
     deepWoundNextHit: false,
     powerCircuits: [
       // 主电闸固定在出生大厅：每局开场都能立即找到至少一个可操作的电闸。
-      { id: 'main-floor', name: '主楼照明', breakerRoom: 'hall', affectedRooms: ['basement', 'hall', 'kitchen', 'dining', 'study'], broken: false, enabled: true },
+      { id: 'main-floor', name: '主楼照明', breakerRoom: randomOf(['basement', 'kitchen', 'dining', 'study'] as RoomId[]), affectedRooms: ['basement', 'hall', 'kitchen', 'dining', 'study'], broken: false, enabled: true },
       { id: 'upper-floor', name: '二层照明', breakerRoom: 'workshop', affectedRooms: ['workshop', 'bedroom', 'nursery', 'guestroom', 'attic'], broken: false, enabled: true },
       { id: 'east-wing', name: '东翼照明', breakerRoom: 'conservatory', affectedRooms: ['conservatory', 'garage', 'balcony', 'foyer'], broken: false, enabled: true },
       { id: 'service-wing', name: '服务区照明', breakerRoom: 'laundry', affectedRooms: ['laundry', 'corridor', 'storage', 'wine', 'chapel', 'stairwell', 'bathroom', 'library'], broken: false, enabled: true },
@@ -276,14 +276,15 @@ export function createGame(
   const mainCircuit = state.powerCircuits.find((circuit) => circuit.id === 'main-floor');
   const lockedHomes = shuffle([...new Set(state.people.map((person) => person.room))])
     .filter((room) => room !== ENTRY_ROOM && room !== EXIT_ROOM && room !== state.playerRoom
+      && room !== mainCircuit?.breakerRoom
       && ROOM_MAP[ENTRY_ROOM].neighbors.includes(room)
-      && !!mainCircuit?.affectedRooms.includes(room))
+      && !!mainCircuit?.affectedRooms.includes(room)
     .slice(0, 1);
   lockedHomes.forEach((room) => { state.roomLocks[room] = state.mission.turns; });
 
   // 场地固定设施只有电闸；照明由独立电闸控制，不再依赖发电机。
   const breakerRooms = state.powerCircuits.map((circuit) => circuit.breakerRoom);
-  log(state, `电闸位置：${state.powerCircuits.map((circuit) => `${ROOM_MAP[circuit.breakerRoom].name}（${circuit.name}，影响 ${circuit.affectedRooms.map((room) => ROOM_MAP[room].name).join('、')}）`).join('；')}。地图上的电闸图标会持续高亮。`);
+  log(state, '主楼、二层、东翼与服务区均有独立电闸；探索房间寻找控制箱。');
 
 
   // 道具箱：每局 2 个，幸存者可翻出修理箱 / 手电筒 / 医疗箱，杀手可以砸毁。
