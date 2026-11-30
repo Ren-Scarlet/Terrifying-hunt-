@@ -97,7 +97,7 @@ export function npcTurn(host: NpcHost, state: GameState): void {
       if (!lit) applyFearEvent(person, 'darkness');
       const safe = isSafe({
         distance: roomDistance(person.room, state.playerRoom),
-        chased: state.chaseTargetId === person.id,
+        chased: state.chaseTargetId === person.id || state.chaseCandidateId === person.id,
         lit,
       });
       if (safe) decayFear(person, true);

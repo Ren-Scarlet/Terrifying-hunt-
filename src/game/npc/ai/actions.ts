@@ -142,7 +142,7 @@ export function fleeAway(
 
   // 追逐中先锁定一个远端目的地，沿可达路径持续前进。
   // 杀手进入路线节点后，寻路会绕开杀手；若整条路线失效，则重选目的地。
-  if (!destination && (state.chaseTargetId === person.id || person.alert >= 75)) {
+  if (!destination && (state.chaseTargetId === person.id || state.chaseCandidateId === person.id || person.alert >= 75)) {
     const target = fleeTargetFor(state, person);
     if (target) {
       const route = nextStepToward(state, person.room, target, [state.playerRoom, ...(person.lastFleeRoom ? [person.lastFleeRoom] : [])]);

@@ -1364,6 +1364,28 @@ function caseFrenzy(): void {
   check('追逐规则：攻击后只记录候选目标，不立即播放追逐音乐',
     attackChase.chaseTargetId === null && attackChase.chaseCandidateId === attackVictim.id,
     `target=${attackChase.chaseTargetId} candidate=${attackChase.chaseCandidateId}`);
+
+  const candidateFlight = createGame(STARTING_DECK, undefined, '设陷者');
+  const runner = player(candidateFlight);
+  runner.room = 'attic';
+  runner.hp = 4;
+  runner.alert = 53;
+  runner.fear = 20;
+  runner.hidden = false;
+  candidateFlight.playerRoom = ROOM_MAP.attic.neighbors[0];
+  candidateFlight.chaseCandidateId = runner.id;
+  candidateFlight.chaseTargetId = null;
+  candidateFlight.roomLocks = {};
+  candidateFlight.barricades = [];
+  candidateFlight.powerCircuits.forEach((circuit) => { circuit.enabled = false; });
+  candidateFlight.people.filter((person) => person.id !== runner.id && person.role !== 'police')
+    .forEach((person) => { person.room = 'bedroom'; person.hidden = true; });
+  const runnerRoomBefore = runner.room;
+  endTurn(candidateFlight);
+  check('追逐候选：幸存者仍会持续逃跑，但未跟随脚印前不播放追逐音乐',
+    runner.room !== runnerRoomBefore && candidateFlight.chaseTargetId === null
+      && candidateFlight.chaseCandidateId === runner.id,
+    `room=${runnerRoomBefore}->${runner.room} chase=${candidateFlight.chaseTargetId}`);
 }
 
 /** V：杀戮满值不替玩家走第二步，而是每回合多给行动点 */

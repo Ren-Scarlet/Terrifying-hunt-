@@ -78,7 +78,8 @@ function buildContext(state: GameState, person: Person): DecisionContext {
     sameRoomKiller: person.room === state.playerRoom,
     justAttacked: state.lastAttackedId === person.id && person.alert >= 100,
     startled: (person.startleTurns ?? 0) > 0,
-    chased: state.chaseTargetId === person.id,
+    // 候选目标也仍处于逃跑阶段；只有 chaseTargetId 控制追逐音乐与正式追踪奖励。
+    chased: state.chaseTargetId === person.id || state.chaseCandidateId === person.id,
     phoneHere: phoneWorks(state, person.room),
     repairAvailable: repairer?.id === person.id,
     totemHere: state.totems.includes(person.room),
