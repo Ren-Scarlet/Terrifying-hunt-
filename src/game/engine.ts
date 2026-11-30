@@ -1409,7 +1409,7 @@ export function powerCooldown(state: GameState, powerId: string): number {
 export function blinkPlayer(state: GameState, room: RoomId): boolean { return aiBlinkPlayer(aiHost, state, room); }
 export function sadakoTeleport(state: GameState, room: RoomId): boolean { return aiSadakoTeleport(aiHost, state, room); }
 export function chaseStamina(state: GameState, personId: string): number { return aiChaseStamina(state, personId); }
-export function throwHuntressHatchet(state: GameState, targetId: string): boolean { return aiThrowHuntressHatchet(aiHost, state, targetId); }
+export function throwHuntressHatchet(state: GameState, targetId: string, qteSuccess = true): boolean { return aiThrowHuntressHatchet(aiHost, state, targetId, qteSuccess); }
 export function refillHuntressHatchets(state: GameState): boolean { return aiRefillHuntressHatchets(aiHost, state); }
 export function recoverBearTrap(state: GameState): boolean { return aiRecoverBearTrap(aiHost, state); }
 export function canUsePower(state: GameState, powerId: string): boolean { return aiCanUsePower(aiHost, state, powerId); }
