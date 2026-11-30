@@ -1,5 +1,6 @@
 # 正式站、整合测试版与独立手机预览共用 Pages 部署。
 # 根目录始终来自 main；/preview/ 固定来自 test/integrated-preview；
+# 每次更新本部署配置都会重新检查并发布整合测试分支的最新内容。
 # /mobile-preview/ 固定来自手机重构分支。测试版不会覆盖正式站文件。
 
 name: Build and deploy GitHub Pages
