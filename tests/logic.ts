@@ -125,14 +125,19 @@ import type { NpcHost } from '../src/game/npc/ai/host';
 let pass = 0;
 let fail = 0;
 
-check('开局随机锁门不会封锁玩家出生的大厅，且断电可解除电子门锁', (() => {
+check('开局大厅必有可操作的主电闸，随机电子锁最多一间且不封出生路线', (() => {
   const locked = createGame(['insidious', 'iron_grasp', 'iron_grasp', 'sloppy_butcher'], undefined, '迈克尔·迈尔斯');
-  const room = Object.keys(locked.roomLocks)[0] as RoomId | undefined;
-  if (!room || room === ENTRY_ROOM || room === 'exit' || isLocked(locked, ENTRY_ROOM) || !isLocked(locked, room)) return false;
-  const circuit = locked.powerCircuits.find((item) => item.affectedRooms.includes(room));
-  if (!circuit || !locked.log.some((line) => line.includes('电闸位置'))) return false;
-  circuit.enabled = false;
-  return !isLocked(locked, room);
+  const main = locked.powerCircuits.find((item) => item.id === 'main-floor');
+  const lockedRooms = Object.keys(locked.roomLocks).filter((room) => isLocked(locked, room)) as RoomId[];
+  if (!main || main.breakerRoom !== ENTRY_ROOM || isLocked(locked, ENTRY_ROOM) || lockedRooms.length > 1) return false;
+  if (!locked.log.some((line) => line.includes('电闸位置'))) return false;
+  if (lockedRooms.some((room) => !ROOM_MAP[ENTRY_ROOM].neighbors.includes(room) || !main.affectedRooms.includes(room))) return false;
+  const room = lockedRooms[0];
+  if (room) {
+    main.enabled = false;
+    if (isLocked(locked, room)) return false;
+  }
+  return true;
 })());
 const lockExitTest = newGame();
 const lockExitRoom = ROOMS.find((room) => room.neighbors.some((neighbor) => !OBSTACLE_ROOMS.includes(neighbor)))!;
