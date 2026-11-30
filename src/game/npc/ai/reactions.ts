@@ -306,18 +306,9 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
     if (person.alert >= 12) host.log(state, `${person.name} 察觉到异常，但还没有确认危险（警觉 ${person.alert}/100）。`);
   });
 
-  // 追击热度：你越死盯着同一个人，其他人越敢放手干活
-  const chased = here.find((p) => p.hp > 0 && p.role !== 'police');
-  if (chased) {
-    if (state.chaseTargetId === chased.id) state.chaseTurns += 1;
-    else {
-      state.chaseTargetId = chased.id;
-      state.chaseTurns = 1;
-    }
-  } else {
-    state.chaseTargetId = null;
-    state.chaseTurns = 0;
-  }
+  // 进入幸存者所在房间不等于正式追逐。
+  // chaseCandidateId 只由双方互相发现且幸存者实际逃跑时建立；
+  // chaseTargetId 只能由玩家沿同一目标的正确脚印连续追踪后设置。
 
   // 障碍伏击：推门这一下会挨一下，幸存者借机行动
   if (!ambush && !state.possessed) {
