@@ -1942,6 +1942,27 @@ function caseNpcChapterOne(): void {
     target.hp === beforeHp && dodge.energy === 3 && dodge.log.some((line) => line.includes('攻击被躲开了')),
     `hp=${target.hp} energy=${dodge.energy}`);
 
+  const flashImmune = createGame(STARTING_DECK, undefined, '迈克尔·迈尔斯');
+  const immuneTarget = flashImmune.people.find((person) => person.role !== 'police')!;
+  const immuneFlasher = flashImmune.people.find((person) => person.id !== immuneTarget.id && person.role !== 'police')!;
+  immuneTarget.room = flashImmune.playerRoom;
+  immuneTarget.hp = 4;
+  immuneTarget.alert = 0;
+  immuneTarget.hidden = false;
+  immuneFlasher.room = ROOM_MAP[flashImmune.playerRoom].neighbors[0];
+  immuneFlasher.hp = 4;
+  immuneFlasher.alert = 50;
+  immuneFlasher.item = 'flashlight';
+  immuneFlasher.itemUses = 1;
+  flashImmune.people.filter((person) => person.id !== immuneTarget.id && person.id !== immuneFlasher.id && person.role !== 'police')
+    .forEach((person) => { person.room = 'attic'; person.hidden = true; });
+  flashImmune.possessed = true;
+  flashImmune.energy = 4;
+  const immuneHit = withRandomSource(() => 0, () => attack(flashImmune, immuneTarget.id));
+  check('迈尔斯：恶魔附身免疫手电筒打断，攻击仍然命中',
+    immuneHit && immuneTarget.hp === 3 && flashImmune.stunTurns === 0 && immuneFlasher.itemUses === 0,
+    `hit=${immuneHit} hp=${immuneTarget.hp} stun=${flashImmune.stunTurns} uses=${immuneFlasher.itemUses}`);
+
   const corpse = newGame();
   const victim = corpse.people.find((person) => person.role !== 'police')!;
   victim.room = corpse.playerRoom;

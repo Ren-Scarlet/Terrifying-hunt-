@@ -178,15 +178,19 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
   if (flasher && random() < 0.82) {
     host.consumeItem(state, flasher);
     if (flasher.room !== state.playerRoom) flasher.room = state.playerRoom;
+    const resistedFlashlight = state.possessed;
     host.interruptPlayer(state, `${flasher.name} 从旁边冲进来，手电筒正照着你的眼睛——这一刀落空了。`, flasher.id);
-    if (target.hp > 0 && state.people.some((person) => person.id === target.id)) {
-      host.fleeAway(state, target);
-      target.alert = 100;
-      host.log(state, `${target.name} 毫发无伤地跟着跑出了屋子。`);
+    if (!resistedFlashlight) {
+      if (target.hp > 0 && state.people.some((person) => person.id === target.id)) {
+        host.fleeAway(state, target);
+        target.alert = 100;
+        host.log(state, `${target.name} 毫发无伤地跟着跑出了屋子。`);
+      }
+      host.afterPlayerAction(state);
+      host.checkImmediateWin(state);
+      return false;
     }
-    host.afterPlayerAction(state);
-    host.checkImmediateWin(state);
-    return false;
+    host.log(state, '恶魔附身抵消了手电筒打断，这次攻击继续生效。');
   }
   if (state.possessed && hasEffect(state, 'possessEnter', 'instantExecute') && target.hp > 0) {
     state.energy -= attackCost;
