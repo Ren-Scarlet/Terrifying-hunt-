@@ -21,6 +21,8 @@ export interface NpcHost {
   triggerBearTrapForPerson(state: GameState, person: Person): void;
   /** 按逃生目标寻路或远离杀手，并避免立即折返 */
   fleeAway(state: GameState, person: Person, quiet?: boolean, ignoreFear?: boolean): boolean;
+  /** 强制逃跑也必须消耗追逐体力；用于飞斧等明确击退效果。 */
+  forceFlee(state: GameState, person: Person): boolean;
   /** 喊叫：把警戒传给同屋与隔壁 */
   shout(state: GameState, person: Person, base?: number): void;
   /** 放下木板封门 */
