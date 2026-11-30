@@ -139,8 +139,8 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
   if (ctx.allyDownedHere && canDo('rescue')) return { kind: 'rescue', reason: 'ally_downed' };
   if (ctx.allyInjuredHere && canDo('heal')) return { kind: 'heal', reason: 'ally_injured' };
 
-  // 逃避型：恐惧 60–84 时主动寻找柜子。柜子不可用时不会凭空消失。
-  if (archetype === 'avoidant' && fear === 'afraid' && actionAllowed('hide', fear)) {
+  // 逃避型：恐惧达到 60 后，躲藏会成为本能反应，即使已经接近崩溃也优先寻找柜子。
+  // 若所有柜子都不可用，才交回通用的崩溃/逃跑规则。
     if (ctx.canHideHere) return { kind: 'hide', reason: 'avoidant_fear_hide' };
     if (ctx.hideTargetRoom) return { kind: 'seek_hide', reason: 'avoidant_seek_cabinet' };
   }
