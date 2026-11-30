@@ -1404,6 +1404,38 @@ caseDisturbance();
 caseAlarmThresholds();
 caseDisturbanceDecay();
 caseFrenzy();
+
+function caseChaseMusicRequiresFootsteps(): void {
+  const nurse = newGame();
+  nurse.killer = '护士';
+  const target = player(nurse);
+  const destination = openNeighbor(nurse.playerRoom);
+  target.room = destination;
+  target.alert = 0;
+  target.hp = 4;
+  target.hidden = false;
+  nurse.nurseBlinkTargeting = true;
+  nurse.energy = 8;
+  const blinked = blinkPlayer(nurse, destination);
+  check('追逐音乐：护士瞬移到幸存者面前不会直接启动正式追逐',
+    blinked && nurse.chaseTargetId === null,
+    `blink=${blinked} target=${String(nurse.chaseTargetId)}`);
+
+  const hit = newGame();
+  const victim = player(hit);
+  victim.room = hit.playerRoom;
+  victim.hp = 4;
+  victim.alert = 0;
+  victim.watched = true;
+  victim.hidden = false;
+  hit.energy = 5;
+  hit.attackReady = true;
+  const attacked = attack(hit, victim.id);
+  check('追逐音乐：攻击命中也不能跳过脚印直接启动正式追逐',
+    attacked && hit.chaseTargetId === null,
+    `attack=${attacked} target=${String(hit.chaseTargetId)}`);
+}
+caseChaseMusicRequiresFootsteps();
 caseFrenzyMobility();
 caseSneaky();
 
