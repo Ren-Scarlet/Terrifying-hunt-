@@ -103,7 +103,7 @@ function can(ctx: DecisionContext, band: AlertBand, fear: FearBand, kind: Action
  */
 export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): Decision {
   if (ctx.control !== 'normal') return { kind: 'idle', reason: 'control' };
-  if (ctx.startled && !ctx.justAttacked) return { kind: 'observe', reason: 'startled' };
+  if (ctx.startled && !ctx.justAttacked && !ctx.sameRoomKiller && !ctx.chased) return { kind: 'observe', reason: 'startled' };
 
   const band = alertBand(ctx.alert);
   const fear = fearBand(ctx.fear);
