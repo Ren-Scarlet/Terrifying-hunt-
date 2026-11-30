@@ -404,7 +404,7 @@ function trailOverlay(state: GameState): string {
       // 鞋印默认脚趾朝上：旋转到「朝下一间屋」的方向
       const rot = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
       const age = state.trailClock - t.clock;
-      const cls = `footprint age-${Math.min(3, age)}${t.blood ? ' blood' : ''}${age <= 0 ? ' fresh' : ''}${state.frenzy >= FRENZY_TIER1_THRESHOLD ? ' frenzy-clear' : ''}`;
+      const cls = `footprint age-${Math.min(3, age)}${t.blood ? ' blood' : ''}${age <= 0 ? ' fresh' : ''}${state.frenzy >= FRENZY_TIER1_THRESHOLD && (t.personId === state.chaseTargetId || t.personId === state.chaseCandidateId) ? ' frenzy-clear' : ''}`;
       const opacity = Math.max(0.18, 1 - age * 0.24);
       // 贴图 + 滤镜染红：遮罩方案在 WebP 上会整块消失，滤镜方案跨浏览器稳定。
       return `<img class="${cls}" src="${uiIcon('trail')}" alt="" aria-hidden="true" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--rot:${rot.toFixed(1)}deg;--trail-opacity:${opacity.toFixed(2)}">`;
@@ -548,8 +548,8 @@ function personSlot(roomId: RoomId, personId: string, index: number): { x: numbe
   const jitterX = (hash % 3) - 1;
   const jitterY = ((hash >> 5) % 3) - 1;
   const x = 20 + column * 30 + jitterX;
-  const y = 28 + row * 20 + jitterY;
-  return { x: Math.max(18, Math.min(78, x)), y: Math.max(42, Math.min(82, y)) };
+  const y = 18 + row * 22 + jitterY;
+  return { x: Math.max(12, Math.min(88, x)), y: Math.max(12, Math.min(88, y)) };
 }
 
 /**
@@ -558,9 +558,10 @@ function personSlot(roomId: RoomId, personId: string, index: number): { x: numbe
  */
 function chipHalf(roomId: RoomId): number {
   const size = ROOM_MAP[roomId].size;
-  if (size === 'large' || size === 'open') return 38;
-  if (size === 'medium') return 34;
-  return 30;
+  if (size === 'open') return 22;
+  if (size === 'large') return 19;
+  if (size === 'medium') return 15;
+  return 11;
 }
 
 /** 生成 left/top 的 clamp 内联样式，保证头像中心不会贴到房间边缘。 */
