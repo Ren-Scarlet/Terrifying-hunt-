@@ -157,7 +157,7 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
       state.energy -= attackCost;
       state.attackReady = false;
       state.lastAttackedId = target.id;
-      host.log(state, `攻击被躲开了——${target.name} 侧身闪进门框的阴影里。`);
+      host.log(state, `攻击被躲开了——${target.name}（警觉 ${target.alert}/100，闪避率 ${Math.round(dodgeChance * 100)}%）侧身闪进门框的阴影里。`);
       host.afterPlayerAction(state);
       host.checkImmediateWin(state);
       return false;
