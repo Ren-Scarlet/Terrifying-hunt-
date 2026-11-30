@@ -27,7 +27,6 @@ export function moveBlockReason(state: GameState, room: RoomId): string | null {
   if (!adjacent && !state.freeMove) return `${roomName(room)}不相邻：只能一间一间走过去。`;
   if (state.barricades.includes(room)) return `${roomName(room)}门口堆着木板，先点「破坏木板」。`;
   if (isLocked(state, room)) return `${roomName(room)}的门被锁住了。`;
-  if (isLocked(state, state.playerRoom)) return '你所在的房间被锁住了，先想办法出去。';
   if (isObstacle(room) && !state.clearedObstacles.includes(room) && !state.possessed) {
     return `${roomName(room)}入口被木板封住，先破坏木板。`;
   }
@@ -44,7 +43,8 @@ export function canMoveTo(state: GameState, room: RoomId): boolean {
   if (state.energy < cost) return false;
   if (state.barricades.includes(room)) return false;
   if (isObstacle(room) && !state.clearedObstacles.includes(room) && !state.possessed) return false;
-  if (state.freeMove) return !isLocked(state, room) && !isLocked(state, state.playerRoom);
-  if (isLocked(state, room) || isLocked(state, state.playerRoom)) return false;
+  // 电子锁只阻止进入目标房间；身处锁房时始终允许离开。
+  if (state.freeMove) return !isLocked(state, room);
+  if (isLocked(state, room)) return false;
   return ROOM_MAP[state.playerRoom].neighbors.includes(room) || ROOM_MAP[room].neighbors.includes(state.playerRoom);
 }
