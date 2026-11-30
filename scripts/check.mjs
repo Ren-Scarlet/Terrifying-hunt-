@@ -9,7 +9,7 @@
  */
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
-import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, readdirSync } from 'node:fs';
 
 const OUT = '.cache/tests';
 const LOG = `${OUT}/last-run.log`;
@@ -54,6 +54,19 @@ function replay(result, tailLines = 4) {
   }
   return ok;
 }
+
+step('音效资源映射', () => {
+  const source = readFileSync('src/ui/audio.ts', 'utf8');
+  const assets = new Set(readdirSync('public/assets/audio'));
+  const blocks = [
+    source.match(/const SFX_FILES = \\{([\\s\\S]*?)\\} as const;/)?.[1],
+    source.match(/const MUSIC_FILES: Record<MusicTrack, string> = \\{([\\s\\S]*?)\\};/)?.[1],
+  ].filter((block) => typeof block === 'string');
+  const mapped = blocks.flatMap((block) => [...block.matchAll(/:\\s*'([^']+)'/g)].map((match) => match[1]));
+  const missing = [...new Set(mapped.filter((file) => !assets.has(file)))];
+  if (missing.length) console.log(`找不到音频文件：${missing.join('、')}`);
+  return missing.length === 0;
+});
 
 const tscOk = step('typecheck (src)', () => replay(run(process.execPath, ['node_modules/typescript/bin/tsc', '--noEmit']), 20));
 step('处决文本', () => replay(run(process.execPath, ['scripts/execution-texts.mjs', 'verify']), 2));

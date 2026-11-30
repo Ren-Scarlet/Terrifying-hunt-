@@ -760,11 +760,11 @@ function sfxFromLogs(): void {
   else if (!suppressVoiceBeat && /受伤了（|在流血/.test(head)) playVoice(head, 'Hurt');
   else if (!suppressVoiceBeat && /喊了一声|警觉升到|尖叫/.test(head)) playVoice(head, 'Scream');
   else if (!suppressVoiceBeat && freshSightings === 0 && /猛一回头|忽然抬头|察觉到异常|发抖/.test(head)) playVoice(head, 'Startle');
-  else if (/致盲|击晕|手电筒|逼退/.test(head)) playSfx('stun');
+  else if (/致盲|击晕|手电筒|逼退/.test(head)) playSfx('palletStun');
   else if (/乌鸦被惊起|乌鸦扑棱|一阵乌鸦/.test(head)) playSfx('crow');
   else if (/翻出了|拾起|拿到了武器/.test(head)) playSfx('pickup');
   else if (/发现并破坏了|破坏了图腾/.test(head)) playSfx('smash');
-  else if (/发电机/.test(head)) playSfx('generator');
+  else if (/发电机/.test(head)) playSfx('breaker');
 }
 
 /** 本轮新发现的幸存者数量：用来决定「发现幸存者」提示音，并压掉同一拍的受惊尖叫。 */
@@ -1498,7 +1498,7 @@ function createGameActions(): ActionTable {
 
     'end-turn': () => {
       endTurn(currentGame());
-      playSfx('endturn');
+      playSfx('turnWarning');
       afterAction();
     },
 

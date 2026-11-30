@@ -1,8 +1,8 @@
 /**
  * 音效与背景音乐播放器
  *
- * 音频文件全部放在 public/assets/audio/ 下，按 SFX_FILES / MUSIC_FILES 里的文件名命名。
- * 文件名统一用英文短名，中文原名只写在注释里说明用途（素材来自「音乐素材」文件夹）。
+ * 音频文件全部放在 public/assets/audio/ 下；SFX_FILES / MUSIC_FILES 必须与文件夹里的实际文件名逐字一致。
+ * 不允许为方便而编造不存在的英文文件名，资源映射由 scripts/check.mjs 自动核对。
  *
  * ── 已覆盖入库（与文件夹逐字节一致）──
  *   start.ogg     游戏开始时音效
@@ -38,8 +38,7 @@
  *   spark.ogg     电流火花声（破坏电闸后接上）
  *   smash.ogg     破坏声音（通用破坏）
  *
- * 仍缺文件的槽位（click / step / hit / down / stun / generator / endturn / bgm）
- * 保持静默跳过：error 后加入 missing 集合不再重试，不会打断游戏，也不会弹错。
+ * 所有实际使用的音效槽位都必须映射到仓库中存在的素材；缺少专用素材时，调用处使用最接近且语义正确的现有资源。
  * 浏览器要求「先有用户交互」才能出声，第一次点击会调 unlockAudio() 把当前音乐真正响起来。
  */
 const SFX_FILES = {
@@ -48,16 +47,11 @@ const SFX_FILES = {
   step2: '脚步声 (2).ogg',
   step3: '脚步声 (3).ogg',
   attack: 'attack.ogg',
-  hit: 'hit.mp3',
-  down: 'down.mp3',
   kill: 'kill.ogg',
   wipe: 'wipe.ogg',
   sabotage: 'sabotage.wav',
-  stun: 'stun.mp3',
   pickup: 'pickup.ogg',
-  generator: 'generator.mp3',
   crow: 'crow.ogg',
-  endturn: 'endturn.mp3',
   start: 'start.ogg',
   possess: '迈尔斯使用恶魔附身.ogg',
   survivorFound: '发现幸存者.ogg',
@@ -118,16 +112,11 @@ const VOLUME: Partial<Record<SfxName, number>> = {
   click: 0.22,
   step: 0.3,
   attack: 0.7,
-  hit: 0.75,
-  down: 0.8,
   kill: 0.85,
   wipe: 0.5,
   sabotage: 0.75,
-  stun: 0.8,
   pickup: 0.6,
-  generator: 0.55,
   crow: 0.5,
-  endturn: 0.35,
   start: 0.7,
   possess: 0.8,
   survivorFound: 0.68,
@@ -151,6 +140,7 @@ const VOLUME: Partial<Record<SfxName, number>> = {
   flee: 0.75,
   objective: 0.6,
   breaker: 0.65,
+  turnWarning: 0.35,
   execute: 0.85,
   spark: 0.6,
   smash: 0.7,
