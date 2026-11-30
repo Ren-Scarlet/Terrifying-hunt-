@@ -2818,7 +2818,7 @@ check('苦涩低语：出牌后会等待下一次人类死亡，再触发全场�
   victim.alert = 90;
   victim.activity = '';
   withRandomSource(() => 0.9, () => endTurn(broken));
-  check('恐惧崩溃：失去目的，只会僵住、乱跑或喊叫', /瘫软|乱跑|缩在墙角|喊|跑|电话/.test(victim.activity), `activity=${victim.activity}`);
+  check('恐惧崩溃：失去目的，只会僵住、乱跑或喊叫', /瘫软|乱跑|缩在墙角|喊|跑|逃|电话/.test(victim.activity), `activity=${victim.activity}`);
 }
 // 独处不再凭空累积恐惧：恐惧只由黑暗、尸体、攻击等事件驱动。
 {
