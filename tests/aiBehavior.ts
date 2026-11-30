@@ -107,6 +107,8 @@ check('逃避型：恐惧 60 后前往最近柜子',
   decide(ctx({ archetypeId: 'avoidant', fear: 60, hideTargetRoom: 'bedroom' as RoomId })).kind === 'seek_hide');
 check('逃避型：已经在柜子房间就躲藏',
   decide(ctx({ archetypeId: 'avoidant', fear: 60, canHideHere: true })).kind === 'hide');
+check('逃避型：即使恐惧崩溃也优先躲柜子',
+  decide(ctx({ archetypeId: 'avoidant', fear: 100, hideTargetRoom: 'bedroom' as RoomId })).kind === 'seek_hide');
 check('报警型：怀疑阶段会主动寻找电话',
   decide(ctx({ archetypeId: 'alarmist', alert: 12, phoneTargetRoom: 'kitchen' as RoomId })).kind === 'seek_phone');
 check('报警型：电话就在身边时直接报警',
