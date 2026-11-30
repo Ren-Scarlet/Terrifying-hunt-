@@ -7,7 +7,7 @@
 import { roomDistance } from '../../navigation';
 import { roomName } from '../../missions';
 import { ROOM_MAP, ROOMS } from '../../rooms';
-import type { GameState, Person } from '../../types';
+import type { GameState, Person, RoomId } from '../../types';
 import { nextStepToward } from '../../world/pathfinding';
 import { phoneWorks } from '../../world/phones';
 import { cabinetRoomsFor, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
