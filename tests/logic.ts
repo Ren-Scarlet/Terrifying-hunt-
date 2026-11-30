@@ -84,7 +84,7 @@ import {
   nextStepToward,
   updateNpcDialogue,
 } from '../src/game/engine';
-import { CABINET_ROOMS, OBSTACLE_ROOMS, PHONE_ROOMS, ROOM_MAP, ROOMS, buildLayout, doorMarkerPosition, layoutAspect } from '../src/game/rooms';
+import { CABINET_ROOMS, ENTRY_ROOM, OBSTACLE_ROOMS, PHONE_ROOMS, ROOM_MAP, ROOMS, buildLayout, doorMarkerPosition, layoutAspect } from '../src/game/rooms';
 import { cardImage } from '../src/game/assetMap';
 import { readdirSync } from 'node:fs';
 import { getKiller, personChip, personDetailHtml } from '../src/ui/render/shared';
@@ -122,15 +122,35 @@ import type { NpcHost } from '../src/game/npc/ai/host';
 let pass = 0;
 let fail = 0;
 
-check('开局会随机生成少量上锁住屋，且断电可解除电子门锁', (() => {
+check('开局大厅必有可操作的主电闸，随机电子锁最多一间且不封出生路线', (() => {
   const locked = createGame(['insidious', 'iron_grasp', 'iron_grasp', 'sloppy_butcher'], undefined, '迈克尔·迈尔斯');
-  const room = Object.keys(locked.roomLocks)[0] as RoomId | undefined;
-  if (!room || !isLocked(locked, room)) return false;
-  const circuit = locked.powerCircuits.find((item) => item.affectedRooms.includes(room));
-  if (!circuit) return false;
-  circuit.enabled = false;
-  return !isLocked(locked, room);
+  const main = locked.powerCircuits.find((item) => item.id === 'main-floor');
+  const lockedRooms = Object.keys(locked.roomLocks).filter((room) => isLocked(locked, room)) as RoomId[];
+  if (!main || main.breakerRoom !== ENTRY_ROOM || isLocked(locked, ENTRY_ROOM) || lockedRooms.length > 1) return false;
+  if (!locked.log.some((line) => line.includes('电闸位置') && line.includes('出生大厅'))) return false;
+  if (lockedRooms.some((room) => !ROOM_MAP[ENTRY_ROOM].neighbors.includes(room) || !main.affectedRooms.includes(room))) return false;
+  const room = lockedRooms[0];
+  if (room) {
+    main.enabled = false;
+    if (isLocked(locked, room)) return false;
+  }
+  return true;
 })());
+const lockExitTest = createGame(STARTING_DECK);
+const lockExitRoom = ROOMS.find((room) => room.neighbors.some((neighbor) => !OBSTACLE_ROOMS.includes(neighbor)))!;
+const lockExitTarget = lockExitRoom.neighbors.find((neighbor) => !OBSTACLE_ROOMS.includes(neighbor))!;
+lockExitTest.playerRoom = lockExitRoom.id;
+lockExitTest.powerCircuits.forEach((circuit) => { circuit.enabled = false; });
+lockExitTest.powerCircuits[0].affectedRooms = [lockExitRoom.id];
+lockExitTest.powerCircuits[0].enabled = true;
+lockExitTest.roomLocks = { [lockExitRoom.id]: 3 };
+lockExitTest.barricades = [];
+lockExitTest.clearedObstacles = [...OBSTACLE_ROOMS];
+lockExitTest.energy = 5;
+check('电子锁：玩家即使身处被锁住的房间，也始终可以离开',
+  isLocked(lockExitTest, lockExitRoom.id)
+    && moveBlockReason(lockExitTest, lockExitTarget) === null
+    && canMoveTo(lockExitTest, lockExitTarget));
 const openingPopulation = newGame().survivorTotal;
 check('初始幸存者人数每局随机为 5–7 人，UI 使用本局实际总数', openingPopulation >= 5 && openingPopulation <= 7, `count=${openingPopulation}`);
 
