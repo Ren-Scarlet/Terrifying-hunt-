@@ -179,8 +179,8 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
     if (flasher.room !== state.playerRoom) flasher.room = state.playerRoom;
     host.interruptPlayer(state, `${flasher.name} 从旁边冲进来，手电筒正照着你的眼睛——这一刀落空了。`, flasher.id);
     if (target.hp > 0 && state.people.some((person) => person.id === target.id)) {
-      host.fleeAway(state, target);
       target.alert = 100;
+      host.runDecision(state, target);
       host.log(state, `${target.name} 毫发无伤地跟着跑出了屋子。`);
     }
     host.afterPlayerAction(state);
