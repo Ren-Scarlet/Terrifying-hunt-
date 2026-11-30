@@ -7,7 +7,7 @@
 import { type AlertBand, type FearBand, alertBand, fearBand } from './model';
 import { type ChaseState, canFlee } from './chase';
 import type { RoomId } from '../../types';
-import type { SurvivorArchetypeId } from './archetypes';
+import type { SurvivorArchetypeId } from '../../types';
 
 export type ActionKind =
   | 'idle'
