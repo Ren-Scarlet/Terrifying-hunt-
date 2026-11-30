@@ -866,7 +866,7 @@ function triggerHitFeedback(): void {
     overlay = document.createElement('div');
     overlay.className = 'hit-feedback-overlay';
     overlay.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(overlay);
+    app.appendChild(overlay);
   }
   app.classList.remove('hit-feedback-active');
   // 强制重启动画，连续命中也能逐次反馈。
@@ -876,7 +876,8 @@ function triggerHitFeedback(): void {
 }
 
 function feedbackIfHealthDropped(before: Map<string, number>, state: GameState): void {
-  if (state.people.some((person) => person.role !== 'police' && before.has(person.id) && person.hp < (before.get(person.id) ?? person.hp))) {
+  const after = new Map(state.people.map((person) => [person.id, person.hp]));
+  if ([...before].some(([id, hp]) => !after.has(id) || (after.get(id) ?? hp) < hp)) {
     triggerHitFeedback();
   }
 }

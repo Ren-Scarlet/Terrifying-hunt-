@@ -4438,11 +4438,11 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   100% { opacity: 0; }
 }
 @keyframes hit-screen-shake {
-  0%,100% { transform: translate3d(0,0,0); }
-  18% { transform: translate3d(-2px,1px,0); }
-  38% { transform: translate3d(2px,-1px,0); }
-  58% { transform: translate3d(-1px,-1px,0); }
-  78% { transform: translate3d(1px,1px,0); }
+  0%,100% { translate: 0 0; }
+  18% { translate: -2px 1px; }
+  38% { translate: 2px -1px; }
+  58% { translate: -1px -1px; }
+  78% { translate: 1px 1px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #app.hit-feedback-active .map-viewport { animation: none; }
