@@ -92,7 +92,7 @@ export function executeDownedPerson(host: NpcHost, state: GameState, targetId?: 
 export function qteExecutionBlockReason(host: NpcHost, state: GameState, targetId?: string): string {
   if (state.phase !== 'playing') return '现在不能处决';
   if (state.frenzy < FRENZY_QTE_THRESHOLD) {
-    return `嗜血值尚未达到第三阶段（${FRENZY_QTE_THRESHOLD}/100），暂时无法发动 QTE 处决。`;
+    return `嗜血值尚未达到第二阶段（${FRENZY_QTE_THRESHOLD}/100），暂时无法发动 QTE 处决。`;
   }
   if (state.carryPersonId === targetId) return '目标已经被抱起；请先放下或直接搬运到地点处决。';
   return executeBlockReason(host, state, targetId);
