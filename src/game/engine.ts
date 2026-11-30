@@ -598,7 +598,7 @@ function snapshotRooms(state: GameState): Map<string, RoomId> {
   return new Map(npcs(state).map((p) => [p.id, p.room]));
 }
 
-/** 脚印在多少次行动后淡出：统一 3 次行动。 */
+/** 脚印在多少次行动后淡出：基础 6 次，嗜血一阶段 8 次。 */
 export function trailActionWindow(state: GameState): number {
   return state.frenzy >= FRENZY_TIER1_THRESHOLD ? TRAIL_ACTION_WINDOW + 2 : TRAIL_ACTION_WINDOW;
 }
@@ -713,7 +713,7 @@ function afterPlayerAction(state: GameState): void {
   checkScourgeShrine(state);
   sameRoomKillerReact(state, !state.sadakoHidden && !state.nightfallActive && state.lastPlayerRoom === state.playerRoom);
   // 明亮房间里突然闯入杀手，会让在场幸存者立即进入强烈警戒；警戒达到逃跑档时由 NPC AI 接管。
-  if (state.playerRoom !== state.lastPlayerRoom && isRoomLit(state, state.playerRoom) && !playerIsHidden(state)) {
+  if (state.playerRoom !== state.lastPlayerRoom && isRoomLit(state, state.playerRoom) && !playerIsHidden(state) && !state.myersStalking) {
     const startled = npcs(state).filter((person) => person.hp > 0 && !person.hidden && person.room === state.playerRoom);
     startled.forEach((person) => {
       person.alert = clamp(person.alert + 65, 0, 100);

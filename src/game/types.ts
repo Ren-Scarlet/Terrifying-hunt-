@@ -499,7 +499,7 @@ export interface GameState {
   attackReady: boolean;
   /** 玩家已经做了几次行动：痕迹按这个计数衰减，而不是按回合 */
   trailClock: number;
-  /** 杀戮值 0–100：连续踩着脚印追会涨，满 50 后每回合多 2 行动点；见血或被击晕清零 */
+  /** 嗜血值 0–100：正确追踪、击杀与处决会增长；灯光与击晕会削减。 */
   frenzy: number;
   /** 连续踩中脚印的次数：断了就不算「持续追踪」 */
   frenzyStreak: number;

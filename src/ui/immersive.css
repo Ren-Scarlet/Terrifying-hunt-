@@ -4141,3 +4141,14 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
 #app.immersive-game .floorplan .footprint.frenzy-clear {
   filter: brightness(1.55) drop-shadow(0 0 5px rgba(255,70,45,.95));
 }
+
+#app.immersive-game .floorplan .room-people .map-person-wrap {
+  position: absolute !important;
+  transform: translate(-50%, -50%);
+}
+#app.immersive-game .floorplan .room-people .map-person-wrap > .person-chip {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  transform: none !important;
+}
