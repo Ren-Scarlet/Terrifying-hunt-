@@ -452,11 +452,12 @@ function cycleDisplaySetting(key: keyof DisplaySettings): void {
 function render(): void {
   const view = ui();
   // 菜单放角色选择曲；对局中有人被追时切换对应杀手的追逐 BGM。
+  const activeKiller = game?.killer ?? save.killer;
   const chaseTrack: import('./ui/audio').MusicTrack =
-    save.killer === '护士' ? 'nurseChase'
-      : save.killer === '迈克尔·迈尔斯' ? 'myersChase'
-        : save.killer === '贞子' ? 'sadakoChase'
-          : save.killer === '鬼面' ? 'ghostfaceChase'
+    activeKiller === '护士' ? 'nurseChase'
+      : activeKiller === '迈克尔·迈尔斯' ? 'myersChase'
+        : activeKiller === '贞子' ? 'sadakoChase'
+          : activeKiller === '鬼面' ? 'ghostfaceChase'
             : 'bgm';
   const keepChaseMusic = view.screen === 'game' && game?.phase === 'playing' && !!game?.chaseTargetId;
   // 结算画面停止追击曲与对局环境曲，不沿用上一局追击状态。
@@ -527,16 +528,14 @@ function render(): void {
   }
   if (pendingSadakoAttackEffect) {
     pendingSadakoAttackEffect = false;
-    const marker = app.querySelector<HTMLElement>('.player-marker');
-    if (marker) {
-      const effect = document.createElement('img');
-      effect.className = 'sadako-attack-effect';
-      effect.src = uiIcon('sadakoAttack');
-      effect.alt = '';
-      effect.setAttribute('aria-hidden', 'true');
-      marker.appendChild(effect);
-      window.setTimeout(() => effect.remove(), 560);
-    }
+    // 贞子攻击素材是全屏闪屏，不应被限制在地图上的杀手头像容器内。
+    const effect = document.createElement('img');
+    effect.className = 'sadako-attack-screen';
+    effect.src = uiIcon('sadakoAttack');
+    effect.alt = '';
+    effect.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(effect);
+    window.setTimeout(() => effect.remove(), 720);
   }
   const immersiveActive = Boolean(game && view.screen === 'game');
   app.classList.toggle('immersive-game', immersiveActive);
@@ -1877,14 +1876,15 @@ app.addEventListener('click', (event) => {
   clearHeldMovement();
   const action = target.dataset.action;
   if (!action) return;
+  // 浏览器要求先有用户交互才允许出声。沉浸式地图动作也必须解锁/恢复音频，
+  // 否则在移动追踪脚印时切入追逐曲，部分浏览器会继续保持静音。
+  unlockAudio();
+
   // 处决后 DOM 立刻重绘，双击的第二下容易落到刚出现的房间移动按钮上。
   if (action === 'move' && Date.now() - lastExecuteAt < 420) return;
 
   // 分数处决 QTE 已删除；所有处决走普通处决 / 地点处决。
   if (handleImmersiveAction(action)) return;
-
-  // 浏览器要求先有用户交互才允许出声
-  unlockAudio();
 
   // 主菜单按钮音：选角色框有专属音效，其余大厅按钮统一一个轻音
   if (ui().screen === 'menu' && !game && action !== 'mute') {
