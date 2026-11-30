@@ -267,18 +267,19 @@ export function executeDecision(host: NpcHost, state: GameState, person: Person,
   const ctx = buildContext(state, person);
   const decision = decide(ctx);
   if (!perform(host, state, person, decision.kind, ctx)) {
+    // 已经用完本回合逃跑预算的人，不再被回合末决策额外送出一格。
+    if (decision.kind === 'flee' && person.movesThisTurn >= REACT_MOVE_CAP && !ctx.sameRoomKiller) {
+      person.activity = '本回合已经跑出极限，停下来喘息';
     // 崩溃的人跑不动时会缩在角落，而不是若无其事地开始日常
-    if (person.fear >= 85 && decision.kind === 'flee') {
+    } else if (person.fear >= 85 && decision.kind === 'flee') {
       person.activity = '缩在墙角，止不住地发抖';
       return;
-    }
-    // 被堵在同一间屋、体力又见底时，仍然强行夺门而出；不能站着挨刀。
-    if (ctx.sameRoomKiller && decision.kind === 'flee' && person.movesThisTurn < REACT_MOVE_CAP && host.fleeAway(state, person, false, true)) {
+    // 被堵在同一间屋、体力又见底时，仍然强行夺门而出；这是贴脸遭遇的紧急逃生例外。
+    } else if (ctx.sameRoomKiller && decision.kind === 'flee' && host.fleeAway(state, person, false, true)) {
       person.movesThisTurn = Math.min(REACT_MOVE_CAP, person.movesThisTurn + 1);
       person.activity = '夺门而出';
       return;
-    }
-    if (!perform(host, state, person, 'move', ctx)) {
+    } else if (!perform(host, state, person, 'move', ctx)) {
       person.activity = '无处可去，只能待在原地';
     }
   }
