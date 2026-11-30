@@ -209,7 +209,8 @@ function doorMarkersHtml(state: GameState): string {
     if (!position) return '';
     const adjacent = state.playerRoom === room.id || state.playerRoom === neighborId;
     const targetRoom = state.playerRoom === room.id ? neighborId : state.playerRoom === neighborId ? room.id : null;
-    const locked = isLocked(state, room.id) || isLocked(state, neighborId);
+    // 玩家站在门的一侧时，只检查要进入的目标房间；当前房间上锁不应阻止玩家离开。
+    const locked = targetRoom ? isLocked(state, targetRoom) : (isLocked(state, room.id) || isLocked(state, neighborId));
     const barricaded = !!targetRoom && (state.barricades.includes(targetRoom) || (OBSTACLE_ROOMS.includes(targetRoom) && !state.clearedObstacles.includes(targetRoom) && !state.possessed));
     const canPass = !!targetRoom && !locked && canMoveTo(state, targetRoom);
     const shortOnAp = adjacent && !locked && !canPass;
