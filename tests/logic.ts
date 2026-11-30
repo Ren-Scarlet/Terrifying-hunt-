@@ -1789,6 +1789,7 @@ function caseQteExecution(): void {
     !executeQtePerson(locked, lockedTarget.id, true));
 
   const perfect = newGame();
+  perfect.powerCircuits.forEach((circuit) => { circuit.broken = true; });
   perfect.frenzy = 75;
   const perfectTarget = perfect.people.find((person) => person.role !== 'police')!;
   perfectTarget.room = perfect.playerRoom;
@@ -1803,6 +1804,7 @@ function caseQteExecution(): void {
     `scene=${perfect.executionScene?.kind} title=${perfect.executionScene?.title}`);
 
   const miss = newGame();
+  miss.powerCircuits.forEach((circuit) => { circuit.broken = true; });
   miss.frenzy = 75;
   const missTarget = miss.people.find((person) => person.role !== 'police')!;
   missTarget.room = miss.playerRoom;
