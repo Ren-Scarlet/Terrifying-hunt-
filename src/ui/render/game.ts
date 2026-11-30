@@ -372,10 +372,12 @@ function trailOverlay(state: GameState): string {
   // 默认只画「当前房间 + 相邻房间」的鞋印：既能看见脚下的痕迹，也能顺着门追到下一间；
   // 隔了两间以上的痕迹不再透墙显示（引擎里仍保留完整线索给杀戮/追击牌用）。
   const near = new Set<RoomId>([state.playerRoom, ...ROOM_MAP[state.playerRoom].neighbors]);
+  const activeTrailTarget = state.chaseTargetId ?? state.chaseCandidateId;
   const candidates = (state.trailRevealActions > 0
     ? visibleTrails(state)
     : visibleTrails(state).filter((t) => near.has(t.room) || near.has(t.to)))
     .filter((trail) => state.trailClock - trail.clock <= trailActionWindow(state))
+    .filter((trail) => !activeTrailTarget || trail.personId === activeTrailTarget)
     .sort((a, b) => b.clock - a.clock);
   const seenPaths = new Set<string>();
   const segs = candidates.filter((trail) => {
@@ -383,7 +385,7 @@ function trailOverlay(state: GameState): string {
     if (seenPaths.has(key)) return false;
     seenPaths.add(key);
     return true;
-  }).slice(0, 10);
+  }).slice(0, 4);
   if (!segs.length) return '';
   const centerOf = (id: RoomId) => {
     const r = ROOM_MAP[id].rect;
@@ -403,9 +405,11 @@ function trailOverlay(state: GameState): string {
       const y = a.y + uy * Math.min(len * 0.34, 7);
       // 鞋印默认脚趾朝上：旋转到「朝下一间屋」的方向
       const rot = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
-      const age = state.trailClock - t.clock;
-      const cls = `footprint age-${Math.min(3, age)}${t.blood ? ' blood' : ''}${age <= 0 ? ' fresh' : ''}${state.frenzy >= FRENZY_TIER1_THRESHOLD && (t.personId === state.chaseTargetId || t.personId === state.chaseCandidateId) ? ' frenzy-clear' : ''}`;
-      const opacity = Math.max(0.18, 1 - age * 0.24);
+      // 脚印在 NPC 行动后记录、玩家行动结算末尾时钟 +1；减去这 1 格，保证刚留下的脚印仍是 age-0 发光状态。
+      const age = Math.max(0, Math.min(3, state.trailClock - t.clock - 1));
+      const trackedTarget = t.personId === state.chaseTargetId || t.personId === state.chaseCandidateId;
+      const cls = `footprint age-${age}${t.blood ? ' blood' : ''}${age === 0 ? ' fresh' : ''}${age === 0 && trackedTarget && state.frenzy >= FRENZY_TIER1_THRESHOLD ? ' frenzy-clear' : ''}`;
+      const opacity = [0.98, 0.68, 0.40, 0.20][age];
       // 贴图 + 滤镜染红：遮罩方案在 WebP 上会整块消失，滤镜方案跨浏览器稳定。
       return `<img class="${cls}" src="${uiIcon('trail')}" alt="" aria-hidden="true" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--rot:${rot.toFixed(1)}deg;--trail-opacity:${opacity.toFixed(2)}">`;
     })
@@ -436,7 +440,7 @@ function killerBuffsHtml(state: GameState): string {
   } else if (state.frenzy >= FRENZY_THRESHOLD) {
     chips.push({ label: '嗜血 II · 每回合 +1 AP', hint: '第二阶段：每个新回合额外获得 1 点行动点。', tone: 'buff' });
   } else if (state.frenzy >= FRENZY_TIER1_THRESHOLD) {
-    chips.push({ label: '嗜血 I · 追踪本能', hint: '第一阶段：目标脚印更清晰，线索保留时间延长。', tone: 'buff' });
+    chips.push({ label: '嗜血 I · 追踪本能', hint: '第一阶段：当前追逐目标最新的脚印更醒目；脚印仍统一只保留最近 4 次行动。', tone: 'buff' });
   }
   if (state.bonusDamage > 0) {
     chips.push({ label: `下一刀 +${state.bonusDamage}`, hint: '下一次攻击额外造成伤害，挥刀或擦刀后失效。', tone: 'buff' });

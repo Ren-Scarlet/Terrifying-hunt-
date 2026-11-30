@@ -747,6 +747,11 @@ function sfxFromLogs(): void {
   else if (/咒怨达到 7 层/.test(head)) playSfx('curse7');
   else if (/踩中捕兽夹|捕兽夹.*咬|触发.*捕兽夹/.test(head)) playSfx('trapTrigger');
   else if (/电话突然响起|正在尝试报警|已经被报警|电话线/.test(head)) playSfx('phone');
+  else if (/发电机.*(?:破坏|砸毁|摧毁)|(?:破坏|砸毁|摧毁).*发电机/.test(head)) {
+    // 仓库没有专用发电机破坏素材：用通用重物破坏声 + 电流火花，不能误播任务完成音。
+    playSfx('smash');
+    window.setTimeout(() => playSfx('spark'), 150);
+  }
   else if (/砸毁|断电|控制箱|电闸/.test(head)) {
     playSfx('breaker');
     window.setTimeout(() => playSfx('spark'), 150);
@@ -764,7 +769,7 @@ function sfxFromLogs(): void {
   else if (/乌鸦被惊起|乌鸦扑棱|一阵乌鸦/.test(head)) playSfx('crow');
   else if (/翻出了|拾起|拿到了武器/.test(head)) playSfx('pickup');
   else if (/发现并破坏了|破坏了图腾/.test(head)) playSfx('smash');
-  else if (/发电机/.test(head)) playSfx('objective');
+
 }
 
 /** 本轮新发现的幸存者数量：用来决定「发现幸存者」提示音，并压掉同一拍的受惊尖叫。 */
@@ -1498,7 +1503,6 @@ function createGameActions(): ActionTable {
 
     'end-turn': () => {
       endTurn(currentGame());
-      playSfx('turnWarning');
       afterAction();
     },
 

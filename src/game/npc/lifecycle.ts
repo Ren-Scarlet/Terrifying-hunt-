@@ -241,7 +241,7 @@ export function executeCarriedPerson(host: NpcHost, state: GameState, methodId: 
   awardBlood(state, 'brutal', `特殊处决 · ${method.name}`, BLOOD.specialExecution, { key: `execution:special:${person.id}`, limit: 1 });
   awardBlood(state, 'brutal', `场景处决 · ${method.name}`, BLOOD.locationExecution, { key: `execution:location:${person.id}`, limit: 1 });
   markBloodEvent(state, 'execution:location');
-  killPerson(host, state, person);
+  killPerson(host, state, person, 'execution');
   if (!state.executionMethodsUsed.includes(method.id)) state.executionMethodsUsed.push(method.id);
   state.executionSiteUses ??= {};
   state.executionSiteUses[method.id] = siteUses + 1;

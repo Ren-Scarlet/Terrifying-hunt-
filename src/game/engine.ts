@@ -282,7 +282,7 @@ export const TRAIL_TURNS = 3;
  * 痕迹保留最近五次「玩家行动」（不是按回合），给玩家足够时间追踪路线。
  */
 /** 基础脚印寿命；嗜血一阶段会进一步延长。 */
-const TRAIL_ACTION_WINDOW = 6;
+const TRAIL_ACTION_WINDOW = 4;
 /** 天亮阶段：每 5 回合推进一次，共 4 个阶段。 */
 export const DAWN_PHASE_TURNS = 5;
 /** 天亮阶段不再额外增加全局警报。 */
@@ -598,9 +598,9 @@ function snapshotRooms(state: GameState): Map<string, RoomId> {
   return new Map(npcs(state).map((p) => [p.id, p.room]));
 }
 
-/** 脚印在多少次行动后淡出：基础 6 次，嗜血一阶段 8 次。 */
-export function trailActionWindow(state: GameState): number {
-  return state.frenzy >= FRENZY_TIER1_THRESHOLD ? TRAIL_ACTION_WINDOW + 2 : TRAIL_ACTION_WINDOW;
+/** 脚印统一保留最近 4 次玩家行动；嗜血阶段不再延长寿命，避免地图堆满线索。 */
+export function trailActionWindow(_state: GameState): number {
+  return TRAIL_ACTION_WINDOW;
 }
 
 /**

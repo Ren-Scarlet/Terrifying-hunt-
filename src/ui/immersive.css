@@ -1905,8 +1905,8 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
 
 /*
  * 脚印：贴图 + 滤镜染成红色，越新越红越亮。
- * age-0 最新：正红 + 呼吸光晕；age-1/2 逐渐变暗；age-3 只剩暗红余痕。
- * 行动窗口见 engine.ts 的 TRAIL_ACTION_WINDOW（3 次行动）。
+ * age-0 最新：正红 + 呼吸光晕；age-1 变暗；age-2 很暗；age-3 只剩微弱暗红余痕。
+ * 第 5 次行动后最旧脚印消失；行动窗口见 engine.ts 的 TRAIL_ACTION_WINDOW（4 次行动）。
  */
 #app.immersive-game .floorplan .footprint {
   display: block !important; position: absolute !important;
@@ -1942,6 +1942,16 @@ body.immersive-hunt::before, body.immersive-hunt::after { z-index: -1; }
   filter:
     brightness(0) invert(26%) sepia(95%) saturate(7000%) hue-rotate(348deg) brightness(1.5)
     drop-shadow(0 0 8px rgba(255, 10, 0, 1)) !important;
+}
+/* 血迹也遵守四步淡出，不允许 age-1/2/3 被 blood 样式重新点亮。 */
+#app.immersive-game .floorplan .footprint.age-1.blood {
+  filter: brightness(0) invert(24%) sepia(75%) saturate(3500%) hue-rotate(342deg) brightness(1.05) drop-shadow(0 0 3px rgba(190,40,22,.45)) !important;
+}
+#app.immersive-game .floorplan .footprint.age-2.blood {
+  filter: brightness(0) invert(19%) sepia(58%) saturate(2600%) hue-rotate(338deg) brightness(.78) !important;
+}
+#app.immersive-game .floorplan .footprint.age-3.blood {
+  filter: brightness(0) invert(13%) sepia(42%) saturate(1700%) hue-rotate(336deg) brightness(.55) !important;
 }
 @keyframes footprintPulse {
   0%, 100% {
