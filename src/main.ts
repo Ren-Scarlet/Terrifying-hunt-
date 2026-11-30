@@ -308,7 +308,6 @@ function playKillerAttackSound(state: GameState): void {
   if (state.killer === '护士') playSfx('nurseAttack');
   else if (state.killer === '迈克尔·迈尔斯') playSfx('myersAttack');
   else if (state.killer === '贞子') playSfx('sadakoAttack');
-  else playSfx('attack');
 }
 
 function clearHeldMovement(): void {
@@ -1201,6 +1200,7 @@ function createGameActions(): ActionTable {
       const ghosts = captureAttackGhosts();
       const victimIsSurvivor = game.people.some((person) => person.id === personId && person.role !== 'police');
       const hpBefore = snapshotSurvivorHp(game);
+      const energyBefore = game.energy;
       const hit = attack(game, personId);
       feedbackIfHealthDropped(hpBefore, game);
       if (hit) {
@@ -1209,7 +1209,7 @@ function createGameActions(): ActionTable {
         updateAttackGhostEscapeDirection(pendingMapAttackGhost, personId);
         if (victimIsSurvivor) playSurvivorHit(SURVIVOR_MAP[personId]?.gender ?? 'male');
       }
-      playKillerAttackSound(game);
+      if (game.energy < energyBefore) playKillerAttackSound(game);
       lastLogHead = game.log[0] ?? '';
       afterAction();
     },
@@ -1380,6 +1380,7 @@ function createGameActions(): ActionTable {
       const ghosts = captureAttackGhosts();
       const survivorIdsBefore = new Set(game.people.filter((person) => person.role !== 'police').map((person) => person.id));
       const hpBefore = snapshotSurvivorHp(game);
+      const energyBefore = game.energy;
       const hit = attack(game);
       feedbackIfHealthDropped(hpBefore, game);
       if (hit) {
@@ -1388,7 +1389,7 @@ function createGameActions(): ActionTable {
         if (pendingMapAttackTarget) updateAttackGhostEscapeDirection(pendingMapAttackGhost, pendingMapAttackTarget);
         if (pendingMapAttackTarget && survivorIdsBefore.has(pendingMapAttackTarget)) playSurvivorHit(SURVIVOR_MAP[pendingMapAttackTarget]?.gender ?? 'male');
       }
-      playKillerAttackSound(game);
+      if (game.energy < energyBefore) playKillerAttackSound(game);
       lastLogHead = game.log[0] ?? '';
       afterAction();
     },
