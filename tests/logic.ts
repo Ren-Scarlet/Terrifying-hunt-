@@ -125,13 +125,13 @@ import type { NpcHost } from '../src/game/npc/ai/host';
 let pass = 0;
 let fail = 0;
 
-check('开局大厅必有可操作的主电闸，随机电子锁最多一间且不封出生路线', (() => {
+check('主楼电闸随机布置、不在出生大厅剧透位置；随机电子锁最多一间且不封出生路线', (() => {
   const locked = createGame(['insidious', 'iron_grasp', 'iron_grasp', 'sloppy_butcher'], undefined, '迈克尔·迈尔斯');
   const main = locked.powerCircuits.find((item) => item.id === 'main-floor');
   const lockedRooms = Object.keys(locked.roomLocks).filter((room) => isLocked(locked, room)) as RoomId[];
-  if (!main || main.breakerRoom !== ENTRY_ROOM || isLocked(locked, ENTRY_ROOM) || lockedRooms.length > 1) return false;
-  if (!locked.log.some((line) => line.includes('电闸位置'))) return false;
-  if (lockedRooms.some((room) => !ROOM_MAP[ENTRY_ROOM].neighbors.includes(room) || !main.affectedRooms.includes(room))) return false;
+  if (!main || main.breakerRoom === ENTRY_ROOM || !main.affectedRooms.includes(main.breakerRoom) || isLocked(locked, ENTRY_ROOM) || lockedRooms.length > 1) return false;
+  if (locked.log.some((line) => line.includes('电闸位置') || line.includes('出生大厅'))) return false;
+  if (lockedRooms.some((room) => !ROOM_MAP[ENTRY_ROOM].neighbors.includes(room) || !main.affectedRooms.includes(room) || room === main.breakerRoom)) return false;
   const room = lockedRooms[0];
   if (room) {
     main.enabled = false;
@@ -2846,6 +2846,24 @@ check(
   '查看：点击按钮只进入选房模式，不自动选择或消耗 AP',
   beganLooking && lookTest.lookingAround && lookTest.energy === lookBefore && Object.keys(lookTest.scouted).length === 0,
 );
+const lockedLookTest = newGame();
+const lockedLookRoom = ROOM_MAP[lockedLookTest.playerRoom].neighbors[0];
+lockedLookTest.powerCircuits.forEach((circuit) => { circuit.enabled = false; });
+lockedLookTest.powerCircuits[0].affectedRooms = [lockedLookRoom];
+lockedLookTest.powerCircuits[0].enabled = true;
+lockedLookTest.roomLocks = { [lockedLookRoom]: 3 };
+const lockedLookVictim = lockedLookTest.people.find((person) => person.role !== 'police')!;
+lockedLookVictim.room = lockedLookRoom;
+lockedLookVictim.trackedTurns = 3;
+lookAround(lockedLookTest);
+const lockedLookAp = lockedLookTest.energy;
+const lockedLookResult = lookAtRoom(lockedLookTest, lockedLookRoom);
+check('查看：上锁房间被硬性拒绝，不扣 AP、不侦查、不触发查看结算',
+  !lockedLookResult && lockedLookTest.lookingAround && lockedLookTest.energy === lockedLookAp
+    && !lockedLookTest.scouted[lockedLookRoom]
+    && lockedLookTest.log[0].includes('电子门锁挡住了视线'));
+check('锁房视野：普通视野与追踪显形都不能穿透电子门锁',
+  !isRoomVisible(lockedLookTest, lockedLookRoom) && !isPersonVisible(lockedLookTest, lockedLookVictim));
 const selectedLookRoom = lookNeighbors[0];
 const invalidLook = lookAtRoom(lookTest, lookFarRoom);
 check('查看：不能选择两格外的房间', !invalidLook && lookTest.lookingAround && lookTest.energy === lookBefore);
