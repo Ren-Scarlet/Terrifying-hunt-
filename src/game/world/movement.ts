@@ -43,7 +43,7 @@ export function canMoveTo(state: GameState, room: RoomId): boolean {
   if (state.energy < cost) return false;
   if (state.barricades.includes(room)) return false;
   if (isObstacle(room) && !state.clearedObstacles.includes(room) && !state.possessed) return false;
-  // 电子锁只阻止进入目标房间；身处锁房时始终允许离开。
+  // 电子锁只阻止进入被锁住的房间；人在房间内始终可以离开，避免杀手被随机锁门永久困住。
   if (state.freeMove) return !isLocked(state, room);
   if (isLocked(state, room)) return false;
   return ROOM_MAP[state.playerRoom].neighbors.includes(room) || ROOM_MAP[room].neighbors.includes(state.playerRoom);
