@@ -6,7 +6,7 @@ name: Build and deploy GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, test/integrated-preview]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -98,7 +98,7 @@ jobs:
 
   deploy:
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main'
+      github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/test/integrated-preview')
     needs: build
     runs-on: ubuntu-latest
     permissions:
