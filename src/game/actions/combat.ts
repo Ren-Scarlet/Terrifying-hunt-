@@ -147,7 +147,10 @@ export function attack(host: NpcHost, state: GameState, targetId?: string, optio
     host.log(state, '鬼面发动攻击，夜幕隐匿解除。');
   }
   const target = host.findVictim(state, state.playerRoom, Infinity, false, targetId)!;
-  state.chaseTargetId = target.id;
+  // 攻击会结束当前脚印追踪，但不能直接把被砍的人设为正式追逐目标。
+  // 若幸存者因此逃跑，fleeAway 会把他登记为候选；玩家仍须跟对脚印才能开追逐音乐。
+  state.chaseTargetId = null;
+  state.chaseCandidateId = null;
   state.chaseTurns = 0;
   // 警觉以上的幸存者可能侧身闪开这一刀；闪避会消耗这次攻击，但目标不会掉血。
   if (target.hp > 0 && target.alert >= 40 && target.blockedTurns <= 0 && !target.watched
