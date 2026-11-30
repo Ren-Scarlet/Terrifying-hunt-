@@ -244,6 +244,15 @@ export function tickAllChase(state: GameState): void {
 
 }
 
+/** 强制击退仍然受追逐体力约束，只忽略「恐惧 100 不肯跑」这一项。 */
+export function forceFleePerson(host: NpcHost, state: GameState, person: Person): boolean {
+  const chase = chaseOf(state, person);
+  if (!canFlee(chase)) return false;
+  const moved = host.fleeAway(state, person, false, true);
+  if (moved) chaseStates.get(state)!.set(person.id, afterFlee(chase));
+  return moved;
+}
+
 /** 供界面/调试查看某个幸存者还剩多少追逐体力（默认满值）。 */
 export function chaseStaminaOf(state: GameState, personId: string): number {
   return chaseStates.get(state)?.get(personId)?.stamina ?? CHASE.maxStamina;
