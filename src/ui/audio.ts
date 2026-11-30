@@ -174,7 +174,7 @@ const BASE =
 const src = (file: string) => `${BASE}assets/audio/${file}`;
 
 const MUTE_KEY = 'th-audio-muted';
-let muted = localStorage.getItem(MUTE_KEY) === '1';
+let muted = typeof localStorage !== 'undefined' && localStorage.getItem(MUTE_KEY) === '1';
 let music: HTMLAudioElement | null = null;
 let musicTrack: MusicTrack | null = null;
 const musicMissing = new Set<MusicTrack>();
@@ -268,7 +268,7 @@ export function isMuted(): boolean {
 
 export function setMuted(value: boolean): void {
   muted = value;
-  localStorage.setItem(MUTE_KEY, value ? '1' : '0');
+  if (typeof localStorage !== 'undefined') localStorage.setItem(MUTE_KEY, value ? '1' : '0');
   if (value) {
     music?.pause();
   } else {
