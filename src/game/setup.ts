@@ -263,16 +263,22 @@ export function createGame(
     nurseMissesLeft: 1,
     deepWoundNextHit: false,
     powerCircuits: [
-      { id: 'main-floor', name: '主楼照明', breakerRoom: 'basement', affectedRooms: ['basement', 'hall', 'kitchen', 'dining', 'study'], broken: false, enabled: true },
+      // 主电闸固定在出生大厅：每局开场都能立即找到至少一个可操作的电闸。
+      { id: 'main-floor', name: '主楼照明', breakerRoom: 'hall', affectedRooms: ['basement', 'hall', 'kitchen', 'dining', 'study'], broken: false, enabled: true },
       { id: 'upper-floor', name: '二层照明', breakerRoom: 'workshop', affectedRooms: ['workshop', 'bedroom', 'nursery', 'guestroom', 'attic'], broken: false, enabled: true },
       { id: 'east-wing', name: '东翼照明', breakerRoom: 'conservatory', affectedRooms: ['conservatory', 'garage', 'balcony', 'foyer'], broken: false, enabled: true },
       { id: 'service-wing', name: '服务区照明', breakerRoom: 'laundry', affectedRooms: ['laundry', 'corridor', 'storage', 'wine', 'chapel', 'stairwell', 'bathroom', 'library'], broken: false, enabled: true },
     ],
   };
   // 少数幸存者开局会躲在上锁房间；断开对应区域电力可令电子门锁失效。
+  // 电子锁只作为少量支线阻碍：最多锁 1 间与出生大厅直接相邻的主楼房间。
+  // 不再把锁随机撒到其他电路区，避免玩家必须先找到远处电闸才能开始探索。
+  const mainCircuit = state.powerCircuits.find((circuit) => circuit.id === 'main-floor');
   const lockedHomes = shuffle([...new Set(state.people.map((person) => person.room))])
-    .filter((room) => room !== ENTRY_ROOM && room !== EXIT_ROOM && room !== state.playerRoom && ROOM_MAP[room].neighbors.length >= 2 && state.powerCircuits.some((circuit) => circuit.affectedRooms.includes(room) && !circuit.broken))
-    .slice(0, 2);
+    .filter((room) => room !== ENTRY_ROOM && room !== EXIT_ROOM && room !== state.playerRoom
+      && ROOM_MAP[ENTRY_ROOM].neighbors.includes(room)
+      && !!mainCircuit?.affectedRooms.includes(room))
+    .slice(0, 1);
   lockedHomes.forEach((room) => { state.roomLocks[room] = state.mission.turns; });
 
   // 场地固定设施只有电闸；照明由独立电闸控制，不再依赖发电机。
