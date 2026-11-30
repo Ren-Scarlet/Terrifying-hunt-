@@ -36,6 +36,23 @@ function check(name: string, ok: boolean, detail = ''): void {
 const game = createGame(STARTING_DECK, undefined, '设陷者');
 const person: Person = npcPeople(game)[0];
 
+// 每局人数按 5/6/7 动态抽取；指定目标仍保留固定配额。
+const populationSamples = Array.from({ length: 90 }, () => createGame(STARTING_DECK, undefined, '设陷者'));
+const populationSizes = populationSamples.map((sample) => sample.people.filter((p) => p.role !== 'police').length);
+check('每局动态生成 5–7 名幸存者', populationSizes.every((count) => count >= 5 && count <= 7),
+  `sizes=${[...new Set(populationSizes)].sort().join(',')}`);
+check('随机人数池能生成 5、6、7 人三种规模',
+  [5, 6, 7].every((count) => populationSizes.includes(count)),
+  `sizes=${[...new Set(populationSizes)].sort().join(',')}`);
+check('指定目标数量不因动态人数变化而丢失',
+  populationSamples.every((sample) => {
+    const markedCount = sample.mission.mode === 'free' ? 0
+      : (sample.mission.tasks ?? []).find((task) => !task.optional && task.kind === 'marked_kill')?.target ?? 0;
+    const markedPeople = sample.people.filter((p) => p.marked).length;
+    const targetPeople = sample.people.filter((p) => p.role === 'target').length;
+    return markedPeople === markedCount && targetPeople === markedCount + 2;
+  }));
+
 /* ---------------- 恐惧档位 ---------------- */
 
 const bandOf = (fear: number) => {
