@@ -48,7 +48,10 @@ function buildContext(state: GameState, person: Person): DecisionContext {
         return da - db || a.id.localeCompare(b.id);
       })[0]
     : undefined;
-  const hideTargetRoom = nearestRoom(person.room, cabinetRoomsFor(state), roomDistance);
+  const availableCabinets = cabinetRoomsFor(state).filter((room) =>
+    !state.corpseMarkers.some((body) => body.room === room && body.hidden),
+  );
+  const hideTargetRoom = nearestRoom(person.room, availableCabinets, roomDistance);
   const phoneTargetRoom = nearestRoom(person.room, state.phones.filter((room) => phoneWorks(state, room)), roomDistance);
   const noiseRoom = state.noiseRoom;
   const investigateRoom = noiseRoom
