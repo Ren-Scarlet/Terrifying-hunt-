@@ -1386,8 +1386,8 @@ function caseFrenzy(): void {
     .forEach((person) => { person.room = 'attic'; person.hidden = true; });
   attackChase.energy = 4;
   withRandomSource(() => 0.99, () => attack(attackChase, attackVictim.id));
-  check('追逐规则：对幸存者发动攻击立即进入正式追逐并切换追逐音乐状态',
-    attackChase.chaseTargetId === attackVictim.id && attackChase.chaseCandidateId === null,
+  check('追逐规则：攻击本身不启动正式追逐，必须跟随正确脚印',
+    attackChase.chaseTargetId === null,
     `target=${attackChase.chaseTargetId} candidate=${attackChase.chaseCandidateId}`);
 
   const candidateFlight = createGame(STARTING_DECK, undefined, '设陷者');

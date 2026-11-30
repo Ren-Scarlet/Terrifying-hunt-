@@ -4,6 +4,7 @@
  * 这是新旧 AI 的切换点——只替换"这一回合做什么"，回合结算、伤害、陷阱、
  * 对白仍然走原来的底层，所以切换风险最小。
  */
+import { REACT_MOVE_CAP } from '../../constants';
 import { roomDistance } from '../../navigation';
 import { roomName } from '../../missions';
 import { ROOM_MAP, ROOMS } from '../../rooms';
@@ -180,11 +181,14 @@ function walkTowardExit(state: GameState, person: Person): boolean {
 function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKind, ctx: DecisionContext): boolean {
   switch (kind) {
     case 'flee': {
+      // 即时反应与回合末决策共用同一移动预算，避免同一回合再额外逃一格。
+      if (person.movesThisTurn >= REACT_MOVE_CAP) return false;
       const chase = chaseOf(state, person);
       if (!canFlee(chase)) return false;
       // 崩溃的人会不顾一切地跑：旧逻辑里恐惧 100 会拒绝逃跑，这里显式放行
       const moved = host.fleeAway(state, person, false, person.fear >= 85);
       if (moved) {
+        person.movesThisTurn = Math.min(REACT_MOVE_CAP, person.movesThisTurn + 1);
         chaseStates.get(state)!.set(person.id, afterFlee(chase));
         if (person.fear >= 85) person.activity = '尖叫着乱跑，完全失去了方向';
       }
@@ -269,7 +273,8 @@ export function executeDecision(host: NpcHost, state: GameState, person: Person,
       return;
     }
     // 被堵在同一间屋、体力又见底时，仍然强行夺门而出；不能站着挨刀。
-    if (ctx.sameRoomKiller && decision.kind === 'flee' && host.fleeAway(state, person, false, true)) {
+    if (ctx.sameRoomKiller && decision.kind === 'flee' && person.movesThisTurn < REACT_MOVE_CAP && host.fleeAway(state, person, false, true)) {
+      person.movesThisTurn = Math.min(REACT_MOVE_CAP, person.movesThisTurn + 1);
       person.activity = '夺门而出';
       return;
     }
