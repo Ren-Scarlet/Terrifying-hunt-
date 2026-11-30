@@ -697,7 +697,8 @@ function afterPlayerAction(state: GameState): void {
   }
   if (state.chaseTargetId) {
     const target = state.people.find((person) => person.id === state.chaseTargetId);
-    if (!target || target.hp <= 0 || target.hidden || roomDistance(state.playerRoom, target.room) > 2) {
+    if (!target || target.hp <= 0 || target.hidden
+      || !visibleTrails(state).some((trail) => trail.personId === target.id)) {
       state.chaseTargetId = null;
       state.chaseTurns = 0;
     }
@@ -1069,6 +1070,8 @@ function updateFrenzy(state: GameState, from: RoomId, to: RoomId): void {
       state.chaseCandidateId = null;
       state.chaseTurns = 1;
       log(state, `【追逐开始】你沿着${state.people.find((person) => person.id === targetId)?.name ?? '幸存者'}留下的脚印追了上去！`);
+    } else {
+      state.chaseTurns += 1;
     }
     const before = state.frenzy;
     state.frenzyStreak += 1;
