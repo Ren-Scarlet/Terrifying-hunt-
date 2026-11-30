@@ -153,6 +153,15 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
     return { kind: 'idle', reason: 'broken_freeze' };
   }
 
+  // 被追：先放板/锁门/躲，再考虑硬跑。
+  if (ctx.chased) {
+    if (ctx.canBarricadeHere && canDo('barricade')) return { kind: 'barricade', reason: 'chased' };
+    if (ctx.canLockHere && canDo('lock')) return { kind: 'lock', reason: 'chased' };
+    if (ctx.canHideHere && canDo('hide')) return { kind: 'hide', reason: 'chased' };
+    if (canDo('flee') && canFlee(ctx.chase)) return { kind: 'flee', reason: 'chased' };
+    return { kind: 'idle', reason: 'chased_no_escape' };
+  }
+
   // 报警型：警戒进入"怀疑"后，就会主动找电话，不必等到完全确认杀手。
   if (archetype === 'alarmist' && band !== 'unaware') {
     if (ctx.phoneHere && canDo('call')) return { kind: 'call', reason: 'alarmist_call' };
@@ -162,15 +171,6 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
   // 好奇型：察觉异常后调查最近的动静；绝不主动走进杀手所在房间。
   if (archetype === 'curious' && band !== 'unaware' && ctx.investigateRoom && canDo('investigate')) {
     return { kind: 'investigate', reason: 'curious_investigate_noise' };
-  }
-
-  // 被追：先放板/锁门/躲，再考虑硬跑。
-  if (ctx.chased) {
-    if (ctx.canBarricadeHere && canDo('barricade')) return { kind: 'barricade', reason: 'chased' };
-    if (ctx.canLockHere && canDo('lock')) return { kind: 'lock', reason: 'chased' };
-    if (ctx.canHideHere && canDo('hide')) return { kind: 'hide', reason: 'chased' };
-    if (canDo('flee') && canFlee(ctx.chase)) return { kind: 'flee', reason: 'chased' };
-    return { kind: 'idle', reason: 'chased_no_escape' };
   }
 
   // 未被追逐且恐惧未失控时，负责修电闸的幸存者会优先赶去恢复供电。

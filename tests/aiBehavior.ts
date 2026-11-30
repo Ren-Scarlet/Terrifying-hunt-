@@ -138,6 +138,10 @@ check('报警型：怀疑阶段不能绕过能力表直接报警',
   decide(ctx({ archetypeId: 'alarmist', alert: 12, phoneHere: true })).kind !== 'call');
 check('好奇型：怀疑阶段会调查可疑动静',
   decide(ctx({ archetypeId: 'curious', alert: 12, investigateRoom: 'kitchen' as RoomId })).kind === 'investigate');
+check('报警型：正式逃跑时不再优先寻找电话',
+  decide(ctx({ archetypeId: 'alarmist', alert: 80, chased: true, phoneHere: true, phoneTargetRoom: 'kitchen' as RoomId })).kind === 'flee');
+check('好奇型：正式逃跑时不再转身调查噪音',
+  decide(ctx({ archetypeId: 'curious', alert: 80, chased: true, investigateRoom: 'kitchen' as RoomId })).kind === 'flee');
 check('谨慎型保留通用日常行为',
   decide(ctx({ archetypeId: 'steady' })).kind === 'move');
 check('所有人格：玩家贴脸时优先逃命',
