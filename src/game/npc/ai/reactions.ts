@@ -57,8 +57,7 @@ export function sameRoomKillerReact(host: NpcHost, state: GameState, armed: bool
     const survivorBlind = (effects.blind ?? 0) > 0 || (effects.oblivious ?? 0) > 0 || !isRoomLit(state, person.room);
     if (!survivorBlind) {
       person.alert = clamp(Math.max(person.alert, 70), 0, 100);
-      if ((person.startleTurns ?? 0) > 0) { person.activity = '被门口的动静惊到，愣在原地'; continue; }
-      person.activity = '被你堵在屋里，正拼命往外跑';
+      person.activity = '看见杀手后立刻寻找脱身路线';
     } else {
       person.alert = clamp(person.alert + 6, 0, 100);
     }
