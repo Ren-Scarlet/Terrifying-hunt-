@@ -108,7 +108,7 @@ export function endTurn(host: NpcHost, state: GameState): void {
   state.turn += 1;
   host.applyDawnPressure(state, dawnBefore);
   host.triggerEnvironmentalEvent(state);
-  // 嗜血二阶段：每回合额外获得 1 AP，但绝不替玩家走第二步
+  // 嗜血一阶段：每回合额外获得 1 AP，但绝不替玩家走第二步
   const frenzyBonus = state.frenzy >= FRENZY_THRESHOLD ? FRENZY_AP_BONUS : 0;
   state.energy = Math.max(
     1,
