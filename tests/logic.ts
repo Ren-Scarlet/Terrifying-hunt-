@@ -104,7 +104,7 @@ import {
 } from '../src/game/accessories';
 import { blinkRangeOf, hatchetMax, modifierSummary, modifierValue, possessCost } from '../src/game/modifiers';
 import { exportTuning, importTuning, resetTuning, setAddonModValue } from '../src/game/tuning';
-import { renderAccessoryLoadout } from '../src/ui/render/menus';
+import { renderAccessoryLoadout, shopPrice } from '../src/ui/render/menus';
 import { HUNTING_GROUNDS } from '../src/game/maps';
 import type { GameState, RoomId, SaveData } from '../src/game/types';
 import { createSeededRandom, random, withRandomSource } from '../src/game/random';
@@ -2291,6 +2291,12 @@ function caseOriginalShopCards(): void {
       played && s.energy === 1 && s.skipDrawNextTurn === true && s.exhaustPile.some((c) => c.defId === 'endurance'),
       `energy=${s.energy} skip=${s.skipDrawNextTurn}`);
   }
+  // 原创卡使用 dbdwiki 裁切的官方图标
+  check('原创商店卡：7 张卡都有 dbdwiki 裁切的图标',
+    ['dark_eyes', 'relentless', 'blood_track', 'light_eye', 'artisan', 'endurance', 'panic_blink']
+      .every((id) => cardImage(id)?.endsWith(`/perks/${id}.png`) === true));
+  check('商店：所有卡牌统一 50000 血点解锁',
+    [0, 1, 2].every((cost) => shopPrice(cost) === 50000));
 }
 
 caseOriginalShopCards();

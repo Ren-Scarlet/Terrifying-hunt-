@@ -245,8 +245,7 @@ function escapeCell(text) {
 
 function unlockLabel(card) {
   if (!card.unlocked) {
-    const price = 20 + (Number(card.cost) || 0) * 15;
-    return `未解锁（商店 ${price} 血点）`;
+    return '未解锁（商店 50000 血点）';
   }
   if (card.pool === 'killer') return `已解锁（${card.killerOnly ?? '专属'}专属）`;
   if (card.pool === 'shop') return '已解锁（商店）';

@@ -256,8 +256,9 @@ export function renderGuide(): string {
   `;
 }
 
-export function shopPrice(cardCost: number): number {
-  return 20 + cardCost * 15;
+/** 商店解锁价：所有卡牌统一 50000 血点。 */
+export function shopPrice(_cardCost: number): number {
+  return 50000;
 }
 
 export function renderShop(save: SaveData): string {

@@ -46,6 +46,14 @@ CARD_PERKS = {
     "trapper_panic": "unnerving_presence",           # 恐慌降临
     "trapper_brutal_strength": "brutal_strength",    # 所向无敌
     "trapper_euphoria": "agitation",                 # 欣喜若狂
+    # ---- 作者原创商店卡：取官方同名或语义最接近的图鉴图标 ----
+    "dark_eyes": "shadowborn",                      # 暗夜之睛
+    "relentless": "predator",                       # 穷追不舍
+    "blood_track": "bloodhound",                    # 血气追踪
+    "light_eye": "lightborn",                       # 光明之眼
+    "artisan": "tinkerer",                          # 工匠
+    "endurance": "enduring",                        # 耐力持久
+    "panic_blink": "unnerving_presence",            # 恐慌降临·暗袭（与设陷者专属共用图鉴图标）
 }
 
 # 力量配件 id -> 图鉴图标文件名（loadout 图集里的 addon:IconAddon_xxx.png）。
