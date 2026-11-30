@@ -263,18 +263,20 @@ export function createGame(
     nurseMissesLeft: 1,
     deepWoundNextHit: false,
     powerCircuits: [
-      // 主电闸固定在出生大厅：每局开场都能立即找到并操作。
-      { id: 'main-floor', name: '主楼照明', breakerRoom: 'hall', affectedRooms: ['basement', 'hall', 'kitchen', 'dining', 'study'], broken: false, enabled: true },
+      // 主电闸固定在出生大厅：每局开场都能立即找到至少一个可操作的电闸。
+      { id: 'main-floor', name: '主楼照明', breakerRoom: randomOf(['basement', 'kitchen', 'dining', 'study'] as RoomId[]), affectedRooms: ['basement', 'hall', 'kitchen', 'dining', 'study'], broken: false, enabled: true },
       { id: 'upper-floor', name: '二层照明', breakerRoom: 'workshop', affectedRooms: ['workshop', 'bedroom', 'nursery', 'guestroom', 'attic'], broken: false, enabled: true },
       { id: 'east-wing', name: '东翼照明', breakerRoom: 'conservatory', affectedRooms: ['conservatory', 'garage', 'balcony', 'foyer'], broken: false, enabled: true },
       { id: 'service-wing', name: '服务区照明', breakerRoom: 'laundry', affectedRooms: ['laundry', 'corridor', 'storage', 'wine', 'chapel', 'stairwell', 'bathroom', 'library'], broken: false, enabled: true },
     ],
   };
+  // 少数幸存者开局会躲在上锁房间；断开对应区域电力可令电子门锁失效。
   // 电子锁只作为少量支线阻碍：最多锁 1 间与出生大厅直接相邻的主楼房间。
-  // 不把锁随机撒到远处区域，避免玩家必须先找到不可达的电闸才能开始探索。
+  // 不再把锁随机撒到其他电路区，避免玩家必须先找到远处电闸才能开始探索。
   const mainCircuit = state.powerCircuits.find((circuit) => circuit.id === 'main-floor');
   const lockedHomes = shuffle([...new Set(state.people.map((person) => person.room))])
-    .filter((room) => room !== ENTRY_ROOM && room !== EXIT_ROOM
+    .filter((room) => room !== ENTRY_ROOM && room !== EXIT_ROOM && room !== state.playerRoom
+      && room !== mainCircuit?.breakerRoom
       && ROOM_MAP[ENTRY_ROOM].neighbors.includes(room)
       && !!mainCircuit?.affectedRooms.includes(room))
     .slice(0, 1);
@@ -282,6 +284,7 @@ export function createGame(
 
   // 场地固定设施只有电闸；照明由独立电闸控制，不再依赖发电机。
   const breakerRooms = state.powerCircuits.map((circuit) => circuit.breakerRoom);
+  log(state, '主楼、二层、东翼与服务区均有独立电闸；探索房间寻找控制箱。');
 
 
   // 道具箱：每局 2 个，幸存者可翻出修理箱 / 手电筒 / 医疗箱，杀手可以砸毁。
@@ -300,7 +303,6 @@ export function createGame(
   drawCards(state, 5);
   log(state, `猎场：${ground.name} · ${ground.ruleName}：${ground.ruleDescription}`);
   log(state, `契约已接取：${activeMission.title}`);
-  log(state, `电闸位置：${state.powerCircuits.map((circuit) => `${ROOM_MAP[circuit.breakerRoom].name}（${circuit.name}）`).join('、')}。主楼电闸就在出生大厅。`);
   if (lockedHomes.length) log(state, `有 ${lockedHomes.length} 间住屋从内部上锁。封锁房门会阻挡通行与视线；切断对应区域电力可使电子门锁失效，或在门外强行破门。`);
   if (sacrifice) log(state, `血祭品已标记：${sacrifice.name}。献祭击杀可额外获得 ${BLOOD.sacrificeKill} 血点。`);
   log(state, `你以「${killerId}」的身份行动。每回合 ${startingEnergy} 点行动点：走路、挥刀、出牌、搜索柜子都从这里扣。`);
