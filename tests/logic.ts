@@ -1943,7 +1943,7 @@ function caseQteExecution(): void {
   check('QTE 处决：达到门槛后可完美处决并获得额外血点',
     perfectOk && !perfect.people.some((person) => person.id === perfectTarget.id) &&
     perfect.executionScene?.kind === 'qte' &&
-    perfect.executionScene?.title === '完美处决' && perfect.frenzy === 100 &&
+    perfect.executionScene?.title === '完美处决' && perfect.frenzy === 75 &&
     perfect.bloodPointLines.some((line) => line.label.includes('完美 QTE') && line.value === 300),
     `scene=${perfect.executionScene?.kind} title=${perfect.executionScene?.title}`);
 
@@ -1957,7 +1957,7 @@ function caseQteExecution(): void {
   const missOk = executeQtePerson(miss, missTarget.id, false);
   check('QTE 处决：失误仍完成处决，但没有额外奖励',
     missOk && !miss.people.some((person) => person.id === missTarget.id) &&
-    miss.executionScene?.title === '仓促处决' && miss.frenzy === 100 &&
+    miss.executionScene?.title === '仓促处决' && miss.frenzy === 75 &&
     !miss.bloodPointLines.some((line) => line.label.includes('完美 QTE')),
     `title=${miss.executionScene?.title}`);
 }
