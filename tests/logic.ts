@@ -2914,9 +2914,17 @@ check('苦涩低语：出牌后会等待下一次人类死亡，再触发全场�
 {
   const broken = newGame();
   const victim = broken.people.find((p) => p.role !== 'police')!;
+  broken.people = [victim];
+  victim.room = broken.playerRoom;
   victim.fear = 100;
   victim.alert = 90;
   victim.activity = '';
+  victim.startleTurns = 0;
+  victim.hidden = false;
+  victim.blockedTurns = 0;
+  broken.phones = [];
+  broken.escapeRooms = [];
+  broken.totems = [];
   withRandomSource(() => 0.9, () => endTurn(broken));
   check('恐惧崩溃：失去目的，只会僵住、乱跑或喊叫', /瘫软|乱跑|缩在墙角|喊|跑|电话|柜子/.test(victim.activity), `activity=${victim.activity}`);
 }
