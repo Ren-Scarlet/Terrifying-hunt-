@@ -326,6 +326,24 @@ export function playSfx(name: SfxName, volume?: number): void {
   void a.play().catch(() => {});
 }
 
+/** 柜子搜索的两段音效严格串行：先开柜，再在第一段结束后播放翻找声。 */
+export function playCabinetSearch(): void {
+  if (muted) return;
+  const playPart = (name: 'cabinet' | 'cabinetAfter', after?: () => void): void => {
+    if (muted) return;
+    if (missing.has(name)) { after?.(); return; }
+    const audio = new Audio(src(SFX_FILES[name]));
+    audio.volume = VOLUME[name] ?? 0.65;
+    if (after) audio.addEventListener('ended', after, { once: true });
+    audio.addEventListener('error', () => {
+      missing.add(name);
+      after?.();
+    }, { once: true });
+    void audio.play().catch(() => {});
+  };
+  playPart('cabinet', () => playPart('cabinetAfter'));
+}
+
 /**
  * 脚步：三条录音随机轮换，连续移动时听不出重复。
  * 之前 step 指向不存在的 step.mp3，所以移动一直是静音的。
