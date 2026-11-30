@@ -2,13 +2,12 @@
  * 幸存者的行为决策：给定"他现在的处境"，选出这一回合做的一件事。
  *
  * 纯函数：不读全局、不写状态、不掷随机（需要概率时由外部传入 roll）。
- * 规则来自第一章 1.2 / 1.3 / 1.4：
- *   - 警戒档决定"允许出现哪些动作"（单调：高一档只多不少）。
- *   - 恐惧档决定"做不做得成"（不新增动作类型）。
- *   - 顺序：逃生 > 被攻击/贴脸逃 > 救援 > 治疗 > 防御 > 报警 > 拆图腾 > 观察/移动。
+ * 警戒/恐惧决定生存能力，人格只改变少数关键行为的优先级。
  */
 import { type AlertBand, type FearBand, alertBand, fearBand } from './model';
 import { type ChaseState, canFlee } from './chase';
+import type { RoomId } from '../../types';
+import type { SurvivorArchetypeId } from './archetypes';
 
 export type ActionKind =
   | 'idle'
@@ -16,6 +15,9 @@ export type ActionKind =
   | 'move'
   | 'flee'
   | 'hide'
+  | 'seek_hide'
+  | 'seek_phone'
+  | 'investigate'
   | 'lock'
   | 'barricade'
   | 'call'
@@ -30,6 +32,11 @@ export type ActionKind =
 export interface DecisionContext {
   alert: number;
   fear: number;
+  archetypeId?: SurvivorArchetypeId;
+  currentRoom?: RoomId;
+  hideTargetRoom?: RoomId | null;
+  phoneTargetRoom?: RoomId | null;
+  investigateRoom?: RoomId | null;
   /** 控制状态：不是 normal 就什么都不做 */
   control: 'normal' | 'stunned' | 'downed' | 'carried' | 'pinned';
   /** 玩家就在同一间屋 */
@@ -73,13 +80,12 @@ export const CAPABILITIES: Record<AlertBand, ActionKind[]> = {
 /**
  * 恐惧对"执行质量"的影响：
  *   - 恐惧：锁门、放板失效（会去试，但做不成；这里直接判定为不可用）。
- *   - 崩溃：报警也失败，且逃走有概率原地不动。
- *   - 冷静/不安：不限制。
+ *   - 崩溃：报警与躲藏也失效，逃跑有概率原地不动。
  */
 export function actionAllowed(kind: ActionKind, fear: FearBand): boolean {
   if (fear === 'afraid') return kind !== 'lock' && kind !== 'barricade';
   if (fear === 'broken') {
-    return kind !== 'lock' && kind !== 'barricade' && kind !== 'call' && kind !== 'hide';
+    return kind !== 'lock' && kind !== 'barricade' && kind !== 'call' && kind !== 'hide' && kind !== 'seek_hide' && kind !== 'seek_phone';
   }
   return true;
 }
@@ -102,6 +108,7 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
   const band = alertBand(ctx.alert);
   const fear = fearBand(ctx.fear);
   const canDo = (kind: ActionKind) => can(ctx, band, fear, kind);
+  const archetype = ctx.archetypeId ?? 'steady';
 
   // 已经站在逃生点、门也开着：先跑
   if (ctx.atExit && ctx.gateOpen && canDo('escape')) {
@@ -117,7 +124,7 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
     return { kind: 'idle', reason: 'out_of_stamina' };
   }
 
-  // 玩家贴脸：不管警戒到没到档，先跑；跑不动才找掩体/放板。
+  // 玩家贴脸：所有人格都会先处理眼前的直接威胁。
   if (ctx.sameRoomKiller) {
     if (fear === 'broken' && roll() < BROKEN_FREEZE_CHANCE) {
       return { kind: 'idle', reason: 'broken_freeze' };
@@ -128,18 +135,35 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
     return { kind: 'flee', reason: 'cornered' };
   }
 
-  // 救援/治疗：任何警戒档都会做，救人优先于自己的事
+  // 救援/治疗仍是全体幸存者的共同底线，不会被人格偏好覆盖。
   if (ctx.allyDownedHere && canDo('rescue')) return { kind: 'rescue', reason: 'ally_downed' };
   if (ctx.allyInjuredHere && canDo('heal')) return { kind: 'heal', reason: 'ally_injured' };
 
-  // 崩溃：不一定还认得路，但会本能地想跑；也可能当场腿软
+  // 逃避型：恐惧 60–84 时主动寻找柜子。柜子不可用时不会凭空消失。
+  if (archetype === 'avoidant' && fear === 'afraid' && actionAllowed('hide', fear)) {
+    if (ctx.canHideHere) return { kind: 'hide', reason: 'avoidant_fear_hide' };
+    if (ctx.hideTargetRoom) return { kind: 'seek_hide', reason: 'avoidant_seek_cabinet' };
+  }
+
+  // 崩溃：不一定还认得路，但会本能地想跑；也可能当场腿软。
   if (fear === 'broken') {
     if (roll() < BROKEN_FREEZE_CHANCE) return { kind: 'idle', reason: 'broken_freeze' };
     if (canDo('flee') && canFlee(ctx.chase)) return { kind: 'flee', reason: 'broken' };
     return { kind: 'idle', reason: 'broken_freeze' };
   }
 
-  // 被追：先放板/锁门/躲，再考虑硬跑
+  // 报警型：警戒进入"怀疑"后，就会主动找电话，不必等到完全确认杀手。
+  if (archetype === 'alarmist' && band !== 'unaware' && actionAllowed('call', fear)) {
+    if (ctx.phoneHere) return { kind: 'call', reason: 'alarmist_call' };
+    if (ctx.phoneTargetRoom) return { kind: 'seek_phone', reason: 'alarmist_seek_phone' };
+  }
+
+  // 好奇型：察觉异常后调查最近的动静；绝不主动走进杀手所在房间。
+  if (archetype === 'curious' && band !== 'unaware' && ctx.investigateRoom) {
+    return { kind: 'investigate', reason: 'curious_investigate_noise' };
+  }
+
+  // 被追：先放板/锁门/躲，再考虑硬跑。
   if (ctx.chased) {
     if (ctx.canBarricadeHere && canDo('barricade')) return { kind: 'barricade', reason: 'chased' };
     if (ctx.canLockHere && canDo('lock')) return { kind: 'lock', reason: 'chased' };
@@ -151,22 +175,14 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
   // 未被追逐且恐惧未失控时，负责修电闸的幸存者会优先赶去恢复供电。
   if (ctx.repairAvailable && !ctx.chased && ctx.fear < 60 && canDo('repair')) return { kind: 'repair', reason: 'repair_breaker' };
 
-  // 报警：警觉以上、且人就在电话旁
+  // 通用报警：警觉以上、且人就在电话旁。
   if (ctx.phoneHere && canDo('call')) return { kind: 'call', reason: 'phone' };
 
-  // 拆图腾：怀疑以上
   if (ctx.totemHere && canDo('totem')) return { kind: 'totem', reason: 'totem' };
-
-  // 贞子的电视：怀疑以上会关掉它，并取走录像带
   if (ctx.tvHere && canDo('tv')) return { kind: 'tv', reason: 'tv' };
 
-  // 门开了就往出口走（不是慌乱也会走，但优先级低于报警）
   if (ctx.gateOpen && canDo('escape')) return { kind: 'escape', reason: 'gate_open' };
-
-  // 怀疑：停下来观察
   if (band === 'suspicious') return { kind: 'observe', reason: 'suspicious' };
-
-  // 慌乱：边跑边喊（传播信息）
   if (band === 'panicked') return { kind: 'shout', reason: 'panicked' };
 
   return { kind: 'move', reason: 'daily' };
