@@ -487,6 +487,8 @@ function forwardRoom(state: GameState): RoomId | null {
 export function isRoomVisible(state: GameState, room: RoomId): boolean {
   // 玩家只能看见当前房间与朝向前方的相邻房间；刚离开的房间不再保留在视野中。
   // watchedRoom 仅供能力/追踪逻辑记录，不代表玩家仍能看见身后。
+  // 上锁房间隔绝视线；只有玩家已经身处其中时，才允许看见室内。
+  if (room !== state.playerRoom && isLocked(state, room)) return false;
   if (room === state.playerRoom || room === forwardRoom(state)) return true;
   return (state.scouted[room] ?? 0) > 0;
 }
@@ -498,6 +500,8 @@ export function isRoomExplored(state: GameState, room: RoomId): boolean {
 
 /** 这个人现在是否在玩家视野里 */
 export function isPersonVisible(state: GameState, person: Person): boolean {
+  // 追踪标记与能力显形也不能穿透电子门锁。
+  if (person.room !== state.playerRoom && isLocked(state, person.room)) return false;
   if (person.hidden) return person.trackedTurns > 0;
   if (person.trackedTurns > 0) return true;
   return isRoomVisible(state, person.room);
