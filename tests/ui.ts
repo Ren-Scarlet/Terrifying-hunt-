@@ -56,6 +56,11 @@ check('现场动态：幸存者拆除图腾会进入醒目的重要事件栏',
   eventMarkup.includes('重要事件') && eventMarkup.includes('图腾已被幸存者拆毁') && eventMarkup.includes('map-event critical'));
 check('现场动态：幸存者治疗完成会进入重要事件栏',
   eventMarkup.includes('治疗完成') && eventMarkup.includes('map-event critical'));
+check('现场动态：面板使用可点击的原生收起/展开控件',
+  eventMarkup.includes('<details class="map-event-feed" open') &&
+    eventMarkup.includes('<summary class="map-event-feed-title">') &&
+    eventMarkup.includes('map-event-feed-toggle'));
+
 eventState.hexNoedActive = true;
 eventState.alarm = 100;
 eventState.totems = ['attic'];
