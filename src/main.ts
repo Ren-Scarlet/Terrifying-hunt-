@@ -209,6 +209,7 @@ function showLatestExecutionScene(): void {
   bubble.classList.add('execution-scene-caption');
   if (app.classList.contains('mobile-game-active')) bubble.classList.add('execution-scene-caption-mobile');
   app.appendChild(bubble);
+  if (event.kind === 'special') playSfx('executionSite');
   window.setTimeout(() => overlay.remove(), 4600);
   window.setTimeout(() => bubble.remove(), 4600);
 }
@@ -1212,7 +1213,6 @@ function createGameActions(): ActionTable {
     'execute-special': ({ target }) => {
       lastExecuteAt = Date.now();
       const game = currentGame();
-      playSfx('executionSite');
       const method = target.dataset.method as ExecutionMethodId | undefined;
       const carriedId = game.carryPersonId;
       const carried = carriedId ? game.people.find((person) => person.id === carriedId) : undefined;
@@ -1382,8 +1382,14 @@ function createGameActions(): ActionTable {
     sabotage: () => {
       if (sabotageSiteItem(currentGame())) {
         const game = currentGame();
-        pushHuntAlert(game.log[0] ?? '设施已被破坏', 'warn');
-        playSfx('sabotage');
+        const message = game.log[0] ?? '设施已被破坏';
+        pushHuntAlert(message, 'warn');
+        if (/电闸|控制箱|断电/.test(message)) {
+          playSfx('breaker');
+          window.setTimeout(() => playSfx('spark'), 150);
+        } else {
+          playSfx('smash');
+        }
       }
       afterAction();
     },
