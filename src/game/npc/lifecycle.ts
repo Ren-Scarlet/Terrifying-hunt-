@@ -177,8 +177,10 @@ export function damagePerson(host: NpcHost, state: GameState, person: Person, am
   // 不再直接调用底层位移，否则护士截击后仍会被强制跑出两格。
   for (let i = 0; i < PANIC_HOPS_ON_HIT; i++) {
     const beforeRoom = person.room;
-    host.runDecision(state, person);
-    if (person.room === beforeRoom) break;
+    const moved = forceFlee
+      ? host.forceFlee(state, person)
+      : (host.runDecision(state, person), person.room !== beforeRoom);
+    if (!moved || person.room === beforeRoom) break;
     person.movesThisTurn += 1;
   }
 }
