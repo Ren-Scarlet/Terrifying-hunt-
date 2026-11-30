@@ -254,17 +254,17 @@ function mapEventFeedHtml(state: GameState): string {
     });
 
   if (!recent.length && !heard.length) {
-    return '<div class="map-event-feed quiet" aria-live="polite"><span class="map-event-feed-title">现场动态 · 即时情报</span><div class="map-event">暂时没有可辨认的新动静。安静不代表这里没有人。</div></div>';
+    return '<details class="map-event-feed quiet" open aria-label="现场动态"><summary class="map-event-feed-title">现场动态 · 即时情报 <span class="map-event-feed-toggle">收起</span></summary><div class="map-event">暂时没有可辨认的新动静。安静不代表这里没有人。</div></details>';
   }
-  return `<div class="map-event-feed" aria-live="polite">
-    <span class="map-event-feed-title">现场动态 · 即时情报</span>
+  return `<details class="map-event-feed" open aria-label="现场动态" aria-live="polite">
+    <summary class="map-event-feed-title">现场动态 · 即时情报 <span class="map-event-feed-toggle">收起</span></summary>
     ${heard.join('')}
     ${recent.map((line, index) => {
       const isCritical = critical.test(line);
       const content = escape(line.replace(/^\\[第 \\d+ 回合\\]\\s*/, ''));
       return `<div class="map-event ${isCritical ? 'critical' : ''} ${index === recent.length - 1 ? 'latest' : ''}"><span class="map-event-kind">${isCritical ? '重要事件' : '现场记录'}</span><span>${content}</span></div>`;
     }).join('')}
-  </div>`;
+  </details>`;
 }
 
 function powerButtonHtml(state: GameState, killer: KillerProfile): string {
