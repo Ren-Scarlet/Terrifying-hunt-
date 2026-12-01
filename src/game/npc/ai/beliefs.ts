@@ -85,6 +85,19 @@ function remember(
     return existing;
   }
 
+  // 新的直接目击会推翻同一主体在其他房间的旧位置判断，但不删除旧证据。
+  for (const previous of list) {
+    if (previous.subjectId !== next.subjectId || previous.room === next.room) continue;
+    if (source === 'sight' || source === 'corpse' || source === 'residue') {
+      previous.confidence = Math.min(previous.confidence, 28);
+      previous.mayBeWrong = true;
+      previous.contradictedBy = next.id;
+    } else if (source === 'rumor' || source === 'sound' || source === 'inference') {
+      previous.mayBeWrong = true;
+      next.mayBeWrong = true;
+      next.contradictedBy = previous.id;
+    }
+  }
   list.push(next);
   list.sort((a, b) => b.updatedTurn - a.updatedTurn || b.confidence - a.confidence);
   if (list.length > MAX_MEMORIES_PER_CATEGORY) list.length = MAX_MEMORIES_PER_CATEGORY;
@@ -133,6 +146,26 @@ export function rememberKillerSighting(
   });
 }
 
+/** 按人格与回合种子模拟听觉误判；不掷全局随机，便于复现和测试。 */
+export function interpretSoundRoom(
+  person: Person,
+  listenerRoom: RoomId,
+  actualRoom: RoomId,
+  turn: number,
+  adjacentRooms: readonly RoomId[],
+): RoomId {
+  if (listenerRoom === actualRoom) return actualRoom;
+  const errorRate = person.archetypeId === 'alarmist' ? 0.38
+    : person.archetypeId === 'avoidant' ? 0.30
+      : person.archetypeId === 'curious' ? 0.08 : 0.18;
+  const seed = [...person.id].reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, turn + 11);
+  const roll = (seed % 100) / 100;
+  if (roll >= errorRate) return actualRoom;
+  const alternatives = adjacentRooms.filter((room) => room !== actualRoom);
+  if (!alternatives.length) return actualRoom;
+  return alternatives[seed % alternatives.length];
+}
+
 export function rememberSound(person: Person, room: RoomId, turn: number, label = '附近传来可疑声音'): void {
   remember(person, {
     category: 'event',
@@ -140,7 +173,7 @@ export function rememberSound(person: Person, room: RoomId, turn: number, label 
     event: 'sound',
     label,
     source: 'sound',
-    confidence: BASE_CONFIDENCE.sound,
+    confidence: BASE_CONFIDENCE.sound + (person.archetypeId === 'curious' ? 8 : person.archetypeId === 'steady' ? 4 : person.archetypeId === 'avoidant' ? -6 : -2),
     mayBeWrong: true,
     turn,
   });
