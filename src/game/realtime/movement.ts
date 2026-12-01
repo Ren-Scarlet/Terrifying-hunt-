@@ -66,7 +66,14 @@ function canEnter(state: GameState, room: RoomId): boolean {
 }
 
 /** 连续坐标移动；跨过相邻房间的门洞时更新正式 GameState.playerRoom。 */
-export function movePlayerRealtime(state: GameState, dx: number, dy: number, deltaSeconds: number): RealtimePlayerPose {
+export function facePlayerRealtime(state: GameState, angle: number): RealtimePlayerPose {
+  const current = getRealtimePlayerPose(state);
+  current.facing = angle;
+  state.playerFacing = { x: Math.cos(angle), y: Math.sin(angle) };
+  return current;
+}
+
+export function movePlayerRealtime(state: GameState, dx: number, dy: number, deltaSeconds: number, speedMultiplier = 1): RealtimePlayerPose {
   const current = getRealtimePlayerPose(state);
   if (state.phase !== 'playing' || state.lookingAround || state.nurseBlinkTargeting || state.huntressAiming || state.auraTargeting) return current;
   const length = Math.hypot(dx, dy);
@@ -74,11 +81,9 @@ export function movePlayerRealtime(state: GameState, dx: number, dy: number, del
 
   const nx = dx / length;
   const ny = dy / length;
-  current.facing = Math.atan2(ny, nx);
-  state.playerFacing = { x: nx, y: ny };
-
+  // 朝向由鼠标独立控制；移动方向与面朝方向可以不同。
   // 先在连续世界坐标中移动。房间边界之外只有相邻房间的门洞可通过。
-  const speed = 15.5; // 地图百分比 / 秒
+  const speed = 15.5 * Math.max(0.35, Math.min(1.65, speedMultiplier)); // 地图百分比 / 秒
   const step = Math.min(0.05, Math.max(0, deltaSeconds)) * speed;
   const room = ROOM_MAP[state.playerRoom];
   const r = room.rect;
