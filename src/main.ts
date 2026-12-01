@@ -732,6 +732,21 @@ function flash(cls: 'hit-kill' | 'hit-alert'): void {
   window.setTimeout(() => document.body.classList.remove(cls), 520);
 }
 
+/** 手电筒致盲：低亮度柔光覆盖层，避免刺眼的纯白闪屏。 */
+let flashlightBlindTimer = 0;
+function triggerFlashlightBlindFeedback(): void {
+  document.body.querySelector('.flashlight-blind-overlay')?.remove();
+  const overlay = document.createElement('div');
+  overlay.className = 'flashlight-blind-overlay';
+  overlay.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(overlay);
+  if (flashlightBlindTimer) window.clearTimeout(flashlightBlindTimer);
+  flashlightBlindTimer = window.setTimeout(() => {
+    overlay.remove();
+    flashlightBlindTimer = 0;
+  }, 820);
+}
+
 /** 从行动日志中的真实人物姓名查回角色资料，按固定性别选择对应音轨。 */
 function playVoice(head: string, kind: 'Hurt' | 'Hit' | 'Scream' | 'Startle'): void {
   const survivor = Object.values(SURVIVOR_MAP).find((person) => head.includes(person.name));
@@ -758,6 +773,7 @@ function sfxFromLogs(): void {
   const head = game.log[0] ?? '';
   if (head === lastLogHead) return;
   lastLogHead = head;
+  if (/手电筒正照着你的眼睛/.test(head)) triggerFlashlightBlindFeedback();
   if (/你处决了|特殊处决[：【]/.test(head)) {
     playSfx('execute');
     window.setTimeout(() => playSfx('wipe'), 260);
