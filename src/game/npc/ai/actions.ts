@@ -33,9 +33,10 @@ export function chaseRouteHint(state: GameState, person: Person): { destination:
   if (state.chaseTargetId !== person.id || person.hp <= 0 || person.hidden) return null;
   const destination = fleeTargets.get(state)?.get(person.id) ?? person.escapeTargetRoom ?? null;
   if (!destination || destination === person.room) return null;
-  const avoid = [state.playerRoom, ...(person.lastFleeRoom ? [person.lastFleeRoom] : [])];
+  const knownThreatRoom = believedThreatRoom(person, 60);
+  const avoid = [...(knownThreatRoom ? [knownThreatRoom] : []), ...(person.lastFleeRoom ? [person.lastFleeRoom] : [])];
   const nextRoom = nextStepToward(state, person.room, destination, avoid)
-    ?? nextStepToward(state, person.room, destination, [state.playerRoom]);
+    ?? nextStepToward(state, person.room, destination, knownThreatRoom ? [knownThreatRoom] : []);
   return nextRoom ? { destination, nextRoom } : null;
 }
 
@@ -211,7 +212,7 @@ export function shout(host: NpcHost, state: GameState, person: Person, base = 18
         p.alert = clamp(p.alert + base, 0, 100);
         p.lastHeardFrom = person.name;
         p.lastHeardRoom = person.room;
-        recordReport(p, person.room, state.turn, person.id);
+        recordReport(p, person.room, state.turn, person.id, Math.max(24, Math.min(72, 48 + (person.alert >= 75 ? 8 : 0) + Math.min(8, Math.floor(state.alarm / 20)) - (p.fear >= 85 ? 12 : p.fear >= 60 ? 6 : 0))));
         p.lastHeardTurn = state.turn;
         host.log(state, `${p.name} 听见喊声，警觉升到 ${p.alert}/100。`);
       }
@@ -224,7 +225,7 @@ export function shout(host: NpcHost, state: GameState, person: Person, base = 18
         p.lastHeardFrom = person.name;
         p.lastHeardRoom = person.room;
         p.lastHeardTurn = state.turn;
-        recordReport(p, person.room, state.turn, person.id);
+        recordReport(p, person.room, state.turn, person.id, Math.max(18, Math.min(60, 36 + (person.alert >= 75 ? 6 : 0) + Math.min(6, Math.floor(state.alarm / 25)) - (p.fear >= 85 ? 12 : p.fear >= 60 ? 6 : 0))));
       });
   });
   // 喊叫只传播个人警觉，不再直接增加全局警报。
