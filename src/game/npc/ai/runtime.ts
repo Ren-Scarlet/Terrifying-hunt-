@@ -61,7 +61,10 @@ function buildContext(state: GameState, person: Person): DecisionContext {
   );
   const phoneTargetRoom = nearestRoom(person.room, workingPhoneRooms, roomDistance);
   const latestLead = [...belief.events]
-    .filter((event) => (event.kind === 'noise' || event.kind === 'report') && event.confidence >= 20)
+    .filter((event) =>
+      (event.kind === 'noise' || (event.kind === 'report' && event.turn < state.turn))
+      && event.confidence >= 20,
+    )
     .sort((a, b) => b.turn - a.turn)[0];
   const investigateRoom = latestLead
     && latestLead.room !== person.room
