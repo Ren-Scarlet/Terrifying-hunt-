@@ -191,14 +191,27 @@ function update(dt){
   const sees=canSee(n);
   if(sees){n.state='alert';n.timer=4;n.lastSeen={x:player.x,y:player.y};n.pathTimer=0;detected=true;alert=100}
   else if(n.state==='alert'){n.timer-=dt;if(n.timer<=0){n.state='investigate';n.timer=5;n.investigateAt=n.lastSeen||{x:n.x,y:n.y};n.pathTimer=0}}
-  if(n.state==='routine'||n.state==='investigate'){
-   if(noise>25&&noiseAt&&dist(n,noiseAt)<330&&!sees){if(n.state!=='investigate'||!n.investigateAt||dist(n.investigateAt,noiseAt)>55){n.state='investigate';n.timer=4;n.investigateAt={x:noiseAt.x,y:noiseAt.y};n.pathTimer=0}}
-   const target=n.state==='investigate'?(n.investigateAt||n.lastSeen||n.way[n.wp]):n.way[n.wp];
-   const d=dist(n,target);
-   if(d<18){if(n.state==='investigate'){n.timer-=dt;if(n.timer<=0){n.state='routine';n.investigateAt=null;n.pathTimer=0}}else{n.wp=(n.wp+1)%n.way.length;n.pathTimer=0}}
-   else moveNpcToward(n,target,dt);
+  if((n.state==='routine'||n.state==='investigate'||n.state==='search')&&noise>25&&noiseAt&&dist(n,noiseAt)<330&&!sees){
+   if(n.state!=='investigate'||!n.investigateAt||dist(n.investigateAt,noiseAt)>55){
+    n.state='investigate';n.timer=8;n.investigateAt={x:noiseAt.x,y:noiseAt.y};n.pathTimer=0;n.wait=0;
+   }
+  }
+  if(n.state==='routine'){
+   if(n.wait>0){n.wait-=dt}
+   else{
+    const target=n.way[n.wp],d=dist(n,target);
+    if(d<18){n.wp=(n.wp+1)%n.way.length;n.pathTimer=0;n.wait=.7+((n.wp+n.id.length)%4)*.35;}
+    else moveNpcToward(n,target,dt);
+   }
+  }else if(n.state==='investigate'){
+   const target=n.investigateAt||n.lastSeen||{x:n.x,y:n.y};
+   if(dist(n,target)<22){n.state='search';n.timer=3.8;n.path=[];n.pathTimer=0;}
+   else moveNpcToward(n,target,dt,1.08);
+  }else if(n.state==='search'){
+   n.timer-=dt;n.angle+=dt*1.65;
+   if(n.timer<=0){n.state='routine';n.investigateAt=null;n.pathTimer=0;n.wait=.5;}
   }else if(n.state==='alert'){
-   const target=n.lastSeen||{x:player.x,y:player.y};
+   const target=n.lastSeen||{x:n.x,y:n.y};
    moveNpcToward(n,target,dt,1.3);
   }
  }
@@ -227,7 +240,7 @@ function draw(){
  /* NPC 视野 */
  for(const n of npcs){if(!n.alive)continue;ctx.save();ctx.translate(n.x,n.y);ctx.rotate(n.angle);ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,285,-.39*Math.PI,.39*Math.PI);ctx.closePath();ctx.fillStyle=n.state==='alert'?'#b43e3230':'#d7c99b12';ctx.fill();ctx.restore()}
  /* 人物 */
- for(const n of npcs){if(!n.alive)continue;ctx.save();ctx.translate(n.x,n.y);ctx.rotate(n.angle);ctx.fillStyle='#090b0b';ctx.beginPath();ctx.ellipse(0,5,13,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=n.target?'#a88d65':'#768c8a';ctx.beginPath();ctx.arc(0,0,n.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e4dfd1';ctx.fillRect(4,-3,9,5);ctx.restore();if(n.target){ctx.fillStyle='#dfc58f';ctx.font='12px sans-serif';ctx.fillText('目标',n.x-14,n.y-23)}}
+ for(const n of npcs){if(!n.alive)continue;ctx.save();ctx.translate(n.x,n.y);ctx.rotate(n.angle);ctx.fillStyle='#090b0b';ctx.beginPath();ctx.ellipse(0,5,13,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=n.target?'#a88d65':'#768c8a';ctx.beginPath();ctx.arc(0,0,n.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e4dfd1';ctx.fillRect(4,-3,9,5);ctx.restore();if(n.target){ctx.fillStyle='#dfc58f';ctx.font='12px sans-serif';ctx.fillText('目标',n.x-14,n.y-23)}else if(n.state==='alert'||n.state==='investigate'||n.state==='search'){ctx.fillStyle=n.state==='alert'?'#e16d5e':'#d7c99b';ctx.font='11px sans-serif';ctx.fillText(n.state==='alert'?'警戒':n.state==='investigate'?'调查':'搜索',n.x-14,n.y-22)}}
  if(!player.hidden){ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.fillStyle='#080a0a';ctx.beginPath();ctx.ellipse(0,5,15,10,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#b9b8ad';ctx.beginPath();ctx.arc(0,0,player.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d6c29a';ctx.fillRect(5,-3,17,6);ctx.restore()}
  ctx.restore();
  /* 黑暗遮罩与玩家可视圈 */
