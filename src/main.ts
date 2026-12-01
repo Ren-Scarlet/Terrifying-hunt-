@@ -1,4 +1,5 @@
 import './style.css';
+import { getRealtimePlayerPose, movePlayerRealtime, resetRealtimePlayerPose } from './game/realtime/movement';
 import './ui/immersive.css';
 import './ui/mobile-shell.css';
 import { applyMobileGameLayout } from './ui/mobile-layout';
@@ -161,8 +162,9 @@ type AttackGhost = { roomId: string; element: HTMLElement; left: number; top: nu
 let pendingMapAttackTarget: string | null = null;
 let pendingSadakoAttackEffect = false;
 let pendingMapAttackGhost: AttackGhost | null = null;
-let heldMoveKey: string | null = null;
-let heldMoveTimer = 0;
+let heldMoveKeys = new Set<string>();
+let realtimeMoveFrame = 0;
+let realtimeMoveLast = 0;
 let pendingMapWalk = false;
 let lastShownExecutionSeq = 0;
 
@@ -313,53 +315,40 @@ function playKillerAttackSound(state: GameState): void {
 }
 
 function clearHeldMovement(): void {
-  heldMoveKey = null;
-  if (heldMoveTimer) window.clearTimeout(heldMoveTimer);
-  heldMoveTimer = 0;
+  heldMoveKeys.clear();
+  if (realtimeMoveFrame) window.cancelAnimationFrame(realtimeMoveFrame);
+  realtimeMoveFrame = 0;
+  realtimeMoveLast = 0;
 }
 
-function nextRoomInDirection(key: string): RoomId | null {
-  if (!game) return null;
-  const direction = key === 'w' ? { x: 0, y: -1 } : key === 's' ? { x: 0, y: 1 } : key === 'a' ? { x: -1, y: 0 } : { x: 1, y: 0 };
-  const current = ROOM_MAP[game.playerRoom].rect;
-  const cx = current.left + current.width / 2;
-  const cy = current.top + current.height / 2;
-  const candidates = ROOM_MAP[game.playerRoom].neighbors.map((id) => {
-    const rect = ROOM_MAP[id].rect;
-    const dx = rect.left + rect.width / 2 - cx;
-    const dy = rect.top + rect.height / 2 - cy;
-    const length = Math.hypot(dx, dy) || 1;
-    return { id, score: (dx / length) * direction.x + (dy / length) * direction.y };
-  }).sort((a, b) => b.score - a.score);
-  return candidates[0] && candidates[0].score > 0.25 ? candidates[0].id : null;
-}
-
-function performHeldMovement(key: string): boolean {
-  if (!game || !inGame() || game.phase !== 'playing') return false;
-  if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting) return false;
-  if (game.hand.length > 6) return false;
-  const nextRoom = nextRoomInDirection(key);
+function realtimeMovementFrame(now: number): void {
+  if (!game || !inGame() || game.phase !== 'playing' || heldMoveKeys.size === 0) {
+    clearHeldMovement();
+    return;
+  }
+  const elapsed = realtimeMoveLast ? Math.min(0.05, (now - realtimeMoveLast) / 1000) : 0;
+  realtimeMoveLast = now;
+  const dx = (heldMoveKeys.has('d') ? 1 : 0) - (heldMoveKeys.has('a') ? 1 : 0);
+  const dy = (heldMoveKeys.has('s') ? 1 : 0) - (heldMoveKeys.has('w') ? 1 : 0);
   const previousRoom = game.playerRoom;
-  if (!nextRoom || !movePlayer(game, nextRoom)) return false;
-  noteRoomEntry(previousRoom);
-  pendingMapWalk = true;
-  playStep();
-  afterAction();
-  return true;
+  const pose = movePlayerRealtime(game, dx, dy, elapsed);
+  const marker = app.querySelector<HTMLElement>('.player-marker');
+  if (marker) {
+    marker.style.left = pose.x + '%';
+    marker.style.top = pose.y + '%';
+  }
+  scene?.setPlayerPose(pose.x, pose.y, pose.facing);
+  if (game.playerRoom !== previousRoom) {
+    playStep();
+    render();
+  }
+  realtimeMoveFrame = window.requestAnimationFrame(realtimeMovementFrame);
 }
 
-function scheduleHeldMovement(key: string): void {
-  if (heldMoveKey !== key) return;
-  heldMoveTimer = window.setTimeout(() => {
-    heldMoveTimer = 0;
-    if (heldMoveKey !== key) return;
-    if (!performHeldMovement(key)) {
-      clearHeldMovement();
-      return;
-    }
-    // 一次按键对应一次跨门行动；按住时持续重复，每一步仍单独结算行动点与幸存者反应。
-    scheduleHeldMovement(key);
-  }, 520);
+function startRealtimeMovement(): void {
+  if (realtimeMoveFrame) return;
+  realtimeMoveLast = 0;
+  realtimeMoveFrame = window.requestAnimationFrame(realtimeMovementFrame);
 }
 
 function renderMarkupPreservingMap(html: string): void {
@@ -1983,18 +1972,13 @@ window.addEventListener('keydown', (event) => {
   if (!['w', 'a', 's', 'd'].includes(key)) return;
   if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting) return;
   event.preventDefault();
-  if (heldMoveKey === key) return;
-  clearHeldMovement();
-  heldMoveKey = key;
-  if (!performHeldMovement(key)) {
-    clearHeldMovement();
-    return;
-  }
-  scheduleHeldMovement(key);
+  heldMoveKeys.add(key);
+  startRealtimeMovement();
 });
 
 window.addEventListener('keyup', (event) => {
-  if (event.key.toLowerCase() === heldMoveKey) clearHeldMovement();
+  heldMoveKeys.delete(event.key.toLowerCase());
+  if (heldMoveKeys.size === 0) clearHeldMovement();
 });
 window.addEventListener('blur', clearHeldMovement);
 // 窗口尺寸变化时底部动作条高度会变，杀手面板的位置跟着重新量一次。
