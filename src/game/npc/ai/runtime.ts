@@ -20,6 +20,7 @@ import type { NpcHost } from './host';
 import { canPlaceBarricade } from './predicates';
 import { nearestRoom, survivorArchetypeOf } from './archetypes';
 import { dailyRoutineFor } from './routines';
+import { ensureNpcBelief, believedThreatRoom } from './belief';
 
 /** 每个幸存者的追逐体力（按 id 记，避免往存档结构里加字段） */
 const chaseStates = new WeakMap<GameState, Map<string, ChaseState>>();
@@ -37,11 +38,12 @@ function chaseOf(state: GameState, person: Person): ChaseState {
 
 function buildContext(state: GameState, person: Person): DecisionContext {
   const here = peopleInRoom(state, person.room);
+  const belief = ensureNpcBelief(person);
   const chase = chaseOf(state, person);
   const brokenCircuits = state.powerCircuits.filter((circuit) => circuit.broken);
   const repairer = brokenCircuits.length
     ? npcs(state)
-      .filter((candidate) => candidate.hp > 0 && !candidate.hidden && candidate.alert < 75 && candidate.fear < 60 && candidate.blockedTurns <= 0 && candidate.room !== state.playerRoom && state.chaseTargetId !== candidate.id)
+      .filter((candidate) => candidate.hp > 0 && !candidate.hidden && candidate.alert < 75 && candidate.fear < 60 && candidate.blockedTurns <= 0 && believedThreatRoom(candidate, 60) !== candidate.room && state.chaseTargetId !== candidate.id)
       .sort((a, b) => {
         const da = Math.min(...brokenCircuits.map((circuit) => roomDistance(a.room, circuit.breakerRoom)));
         const db = Math.min(...brokenCircuits.map((circuit) => roomDistance(b.room, circuit.breakerRoom)));
@@ -58,13 +60,14 @@ function buildContext(state: GameState, person: Person): DecisionContext {
     && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
   );
   const phoneTargetRoom = nearestRoom(person.room, workingPhoneRooms, roomDistance);
-  const noiseRoom = state.noiseRoom;
-  const investigateRoom = noiseRoom
-    && noiseRoom !== person.room
-    && noiseRoom !== state.playerRoom
-    && roomDistance(person.room, noiseRoom) <= 2
-    && nextStepToward(state, person.room, noiseRoom, [state.playerRoom]) !== null
-      ? noiseRoom
+  const latestLead = [...belief.events]
+    .filter((event) => (event.kind === 'noise' || event.kind === 'report') && event.confidence >= 20)
+    .sort((a, b) => b.turn - a.turn)[0];
+  const investigateRoom = latestLead
+    && latestLead.room !== person.room
+    && roomDistance(person.room, latestLead.room) <= 2
+    && nextStepToward(state, person.room, latestLead.room, []) !== null
+      ? latestLead.room
       : null;
 
   return {
@@ -76,7 +79,7 @@ function buildContext(state: GameState, person: Person): DecisionContext {
     phoneTargetRoom,
     investigateRoom,
     control: person.hp <= 0 ? 'downed' : person.blockedTurns > 0 ? 'stunned' : 'normal',
-    sameRoomKiller: person.room === state.playerRoom,
+    sameRoomKiller: believedThreatRoom(person, 60) === person.room,
     justAttacked: state.lastAttackedId === person.id && person.alert >= 100,
     startled: (person.startleTurns ?? 0) > 0,
     // 候选目标也仍处于逃跑阶段；只有 chaseTargetId 控制追逐音乐与正式追踪奖励。
