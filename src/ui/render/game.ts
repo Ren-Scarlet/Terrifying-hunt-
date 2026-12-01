@@ -1,4 +1,5 @@
 import { CARD_MAP } from '../../game/cards';
+import { getRealtimePlayerPose } from '../../game/realtime/movement';
 import { ALERT_LABEL, FEAR_LABEL, alertBand, fearBand } from '../../game/npc/ai/model';
 import { SURVIVOR_ARCHETYPES, survivorArchetypeOf } from '../../game/npc/ai/archetypes';
 import { dailyRoutineFor, routinePhaseForTurn } from '../../game/npc/ai/routines';
@@ -722,8 +723,8 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     `;
   }).join('');
 
-  const currentRect = ROOM_MAP[state.playerRoom].rect;
-  const markerStyle = `left:${currentRect.left + currentRect.width / 2}%;top:${currentRect.top + currentRect.height / 2}%`;
+  const playerPose = getRealtimePlayerPose(state);
+  const markerStyle = `left:${playerPose.x}%;top:${playerPose.y}%`;
   const carriedPortrait = state.carryPersonId ? state.people.find((person) => person.id === state.carryPersonId) : null;
   const playerMarker = `
     <div class="player-marker" style="${markerStyle}" title="你在这里：${escape(killer.owner)}">
