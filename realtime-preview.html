@@ -69,37 +69,55 @@ function say(t){ui.toast.textContent=t;ui.toast.style.opacity=1;toastTimer=2.2}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 function blocked(x,y,r){for(const o of obstacles){const cx=clamp(x,o.x,o.x+o.w),cy=clamp(y,o.y,o.y+o.h);if((x-cx)**2+(y-cy)**2<r*r)return true}return false}
-function moveBody(b,dx,dy){if(!blocked(b.x+dx,b.y,b.r))b.x+=dx;if(!blocked(b.x,b.y+dy,b.r))b.y+=dy}
+function moveBody(b,dx,dy){
+ // 分段移动，避免单帧跨过碰撞边缘；遇到拐角时允许沿障碍表面滑动。
+ const length=Math.hypot(dx,dy),steps=Math.max(1,Math.ceil(length/3));
+ const sx=dx/steps,sy=dy/steps;
+ for(let i=0;i<steps;i++){
+  let moved=false;
+  if(!blocked(b.x+sx,b.y+sy,b.r)){b.x+=sx;b.y+=sy;moved=true}
+  else{
+   if(Math.abs(sx)>0.0001&&!blocked(b.x+sx,b.y,b.r)){b.x+=sx;moved=true}
+   if(Math.abs(sy)>0.0001&&!blocked(b.x,b.y+sy,b.r)){b.y+=sy;moved=true}
+  }
+  if(!moved)break;
+ }
+}
 function segmentBlocked(a,b){const d=dist(a,b),steps=Math.ceil(d/12);for(let i=1;i<steps;i++){const t=i/steps,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;for(const o of [...walls,...furniture]){if(x>o.x&&x<o.x+o.w&&y>o.y&&y<o.y+o.h)return true}}return false}
 function angleDiff(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b))}
 /* A* 网格寻路：小网格 + 按 NPC 半径扩张障碍，确保路线真的能走。 */
-const NAV=18, NAV_COLS=Math.ceil(W/NAV), NAV_ROWS=Math.ceil(H/NAV);
+const NAV=12, NAV_COLS=Math.ceil(W/NAV), NAV_ROWS=Math.ceil(H/NAV);
 function navCell(x,y){return {x:clamp(Math.floor(x/NAV),0,NAV_COLS-1),y:clamp(Math.floor(y/NAV),0,NAV_ROWS-1)}}
 function navCenter(c){return {x:c.x*NAV+NAV/2,y:c.y*NAV+NAV/2}}
 function navKey(x,y){return y*NAV_COLS+x}
 function navFree(x,y,radius){
  if(x<0||y<0||x>=NAV_COLS||y>=NAV_ROWS)return false;
  const p=navCenter({x,y});
- return !blocked(p.x,p.y,radius+3);
+ return !blocked(p.x,p.y,radius+1);
 }
 function navLineClear(a,b,radius){
  const d=dist(a,b),steps=Math.max(1,Math.ceil(d/6));
- for(let i=0;i<=steps;i++){const t=i/steps;if(blocked(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,radius+2))return false}
+ for(let i=0;i<=steps;i++){const t=i/steps;if(blocked(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,radius+1))return false}
  return true;
 }
 function findPath(from,to,radius=12){
  const start=navCell(from.x,from.y),rawGoal=navCell(to.x,to.y);
  const free=(x,y)=>navFree(x,y,radius);
  // 起点/终点所在格若被家具边缘占据，寻找最近可通行格。
- function nearestFree(origin){
-  if(free(origin.x,origin.y))return origin;
-  for(let ring=1;ring<=8;ring++)for(let oy=-ring;oy<=ring;oy++)for(let ox=-ring;ox<=ring;ox++){
+ function nearestFree(origin,anchor=null){
+  const candidates=[];
+  for(let ring=0;ring<=10;ring++)for(let oy=-ring;oy<=ring;oy++)for(let ox=-ring;ox<=ring;ox++){
    if(Math.max(Math.abs(ox),Math.abs(oy))!==ring)continue;
-   if(free(origin.x+ox,origin.y+oy))return {x:origin.x+ox,y:origin.y+oy};
+   const x=origin.x+ox,y=origin.y+oy;if(!free(x,y))continue;
+   const center=navCenter({x,y});
+   if(anchor&&!navLineClear(anchor,center,radius))continue;
+   candidates.push({x,y,score:Math.hypot(ox,oy)});
   }
-  return null;
+  candidates.sort((a,b)=>a.score-b.score);
+  return candidates.length?{x:candidates[0].x,y:candidates[0].y}:null;
  }
- const safeStart=nearestFree(start),goal=nearestFree(rawGoal);
+ // 起点附近的网格必须能从 NPC 当前身体位置直接抵达，不能只找一个“看起来空着”的格子。
+ const safeStart=nearestFree(start,from),goal=nearestFree(rawGoal);
  if(!safeStart||!goal)return [];
  if(safeStart.x===goal.x&&safeStart.y===goal.y)return navLineClear(from,to,radius)?[to]:[];
  const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
