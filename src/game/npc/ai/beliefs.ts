@@ -251,7 +251,7 @@ export function shareRecentBeliefs(
 
 export function decayBeliefs(person: Person, turn: number): void {
   const state = ensure(person);
-  for (const category of ['location', 'danger', 'events'] as const) {
+  for (const category of ['location', 'danger', 'event'] as const) {
     const list = bucket(state, category);
     const kept = list.filter((memory) =>
       turn - memory.updatedTurn <= 8 && confidenceAt(memory, turn) >= 8,
