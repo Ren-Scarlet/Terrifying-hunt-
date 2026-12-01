@@ -3,6 +3,7 @@ import {
   createSurvivorBeliefs,
   decayBeliefs,
   deliverBeliefMessages,
+  interpretSoundRoom,
   rememberDangerResidue,
   rememberCorpse,
   rememberKillerSighting,
@@ -53,6 +54,28 @@ check('传闻不会在发送当回合瞬间到达', deliverBeliefMessages(b, 1) 
 check('相邻房间传闻延迟两回合送达', deliverBeliefMessages(b, 3) >= 1 && strongestKillerLocation(b, 3)?.source === 'rumor');
 check('传闻可信度低于原始目击', (strongestKillerLocation(b, 3)?.confidence ?? 100) < (strongestKillerLocation(a, 3)?.confidence ?? 0));
 check('传闻标记允许误判', strongestKillerLocation(b, 3)?.mayBeWrong === true);
+check('新目击会降低旧位置判断可信度并留下矛盾记录', (() => {
+  const observer = person('G', 'hall');
+  rememberKillerSighting(observer, 'kitchen', 1, 'sight');
+  rememberKillerSighting(observer, 'basement', 2, 'sight');
+  const old = observer.beliefs?.location.find(memory => memory.room === 'kitchen');
+  return strongestKillerLocation(observer, 2)?.room === 'basement'
+    && !!old?.contradictedBy
+    && old.confidence <= 28;
+})());
+check('不同人格会产生不同的听觉误判概率', (() => {
+  let alarmistErrors = 0;
+  let curiousErrors = 0;
+  for (let index = 0; index < 200; index += 1) {
+    const alarmist = person(`alarm-${index}`, 'hall');
+    const curious = person(`curious-${index}`, 'hall');
+    alarmist.archetypeId = 'alarmist';
+    curious.archetypeId = 'curious';
+    if (interpretSoundRoom(alarmist, 'hall', 'kitchen', 4, ['kitchen', 'bedroom']) !== 'kitchen') alarmistErrors += 1;
+    if (interpretSoundRoom(curious, 'hall', 'kitchen', 4, ['kitchen', 'bedroom']) !== 'kitchen') curiousErrors += 1;
+  }
+  return alarmistErrors > curiousErrors;
+})());
 check('危险痕迹只证明地点有过危险，不会伪造杀手实时位置', (() => {
   const witness = person('E', 'attic');
   rememberDangerResidue(witness, 'basement', 1, '血迹与拖拽痕迹');
