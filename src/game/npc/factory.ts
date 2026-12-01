@@ -8,6 +8,7 @@ import {
   createSurvivorArchetypeRoster,
 } from './ai/archetypes';
 import type { Mission, Person, PersonRole, RoomId, SurvivorArchetypeId } from '../types';
+import { createNpcBelief } from './ai/belief';
 
 export const ACTIVITIES = [
   '在翻找抽屉',
@@ -29,6 +30,7 @@ function makePerson(
 ): Person {
   const person: Person = {
     id: s.id,
+    belief: createNpcBelief(),
     name: s.name,
     role,
     room,
