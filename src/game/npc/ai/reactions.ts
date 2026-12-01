@@ -161,8 +161,6 @@ export function npcWitnessEvent(host: NpcHost,
 
   // 先由现场目击者发出声音，再让他们各自采取行动；邻近房间只能获得转述信息。
   host.shout(state, witnesses[0], event === 'murder' ? 28 : 22);
-  shareRecentBeliefs(state.people, witnesses[0], state.turn, roomDistance);
-
   for (const witness of witnesses) {
     const alertFloor = event === 'murder' ? 88 : event === 'abduction' ? 78 : 70;
     const fearGain = event === 'murder' ? 42 : event === 'abduction' ? 30 : 24;
@@ -201,6 +199,7 @@ export function npcWitnessEvent(host: NpcHost,
     }
   }
 
+  shareRecentBeliefs(state.people, witnesses[0], state.turn, roomDistance);
   host.log(state, `【NPC目击】${witnesses.map((person) => person.name).join('、')}${eventLabel}，立即作出反应。`);
   return witnesses.length;
 }
