@@ -144,8 +144,20 @@ function makeRoute(from: RoomId, to: RoomId, id: string): Array<{ x: number; y: 
   if (path.length <= 1) return [];
   const route: Array<{ x: number; y: number; room: RoomId }> = [];
   for (let i = 0; i < path.length - 1; i++) {
-    const door = doorPoint(path[i], path[i + 1], id);
-    route.push({ ...door, room: path[i + 1] });
+    const fromRoom = path[i];
+    const toRoom = path[i + 1];
+    const door = doorPoint(fromRoom, toRoom, id);
+    const fromCenter = roomPoint(fromRoom, id);
+    const toCenter = roomPoint(toRoom, id);
+    const dx = toCenter.x - fromCenter.x;
+    const dy = toCenter.y - fromCenter.y;
+    const length = Math.max(0.001, Math.hypot(dx, dy));
+    const nx = dx / length;
+    const ny = dy / length;
+    // 先在本房间内走到门前，再穿过门洞，最后进入新房间，避免边界碰撞把 NPC 卡在门口。
+    route.push({ x: door.x - nx * 0.65, y: door.y - ny * 0.65, room: fromRoom });
+    route.push({ ...door, room: toRoom });
+    route.push({ x: door.x + nx * 0.65, y: door.y + ny * 0.65, room: toRoom });
   }
   route.push({ ...roomPoint(to, id), room: to });
   return route;
@@ -196,9 +208,15 @@ export function advanceRealtimeNpcMovement(state: GameState, deltaSeconds: numbe
         remaining -= distance;
         motion.waypoint++;
       } else {
-        const moved = moveNpcAroundProps(motion.room, motion.x, motion.y, point.x, point.y, remaining);
-        motion.x = moved.x;
-        motion.y = moved.y;
+        if (point.room !== motion.room) {
+          // 门洞穿越阶段不套用房间边界碰撞；前后两侧的室内路段仍正常绕开家具。
+          motion.x += ((point.x - motion.x) / distance) * remaining;
+          motion.y += ((point.y - motion.y) / distance) * remaining;
+        } else {
+          const moved = moveNpcAroundProps(motion.room, motion.x, motion.y, point.x, point.y, remaining);
+          motion.x = moved.x;
+          motion.y = moved.y;
+        }
         remaining = 0;
       }
     }
