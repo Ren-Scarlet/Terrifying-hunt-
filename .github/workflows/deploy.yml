@@ -1,3 +1,4 @@
+# Realtime preview deployment workflow
 # 正式站、整合测试版与独立手机预览共用 Pages 部署。
 # 根目录始终来自 main；/preview/ 固定来自 test/integrated-preview；
 # 每次更新本部署配置都会重新检查并发布整合测试分支的最新内容。
