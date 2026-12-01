@@ -246,12 +246,42 @@ export type SurvivorStatus = 'blind' | 'undetectable' | 'danger' | 'deepWound' |
 /** 本局开局固定分配的幸存者人格；旧存档缺失时按谨慎型兼容。 */
 export type SurvivorArchetypeId = 'avoidant' | 'alarmist' | 'curious' | 'steady';
 
+export type NpcBeliefSource = 'sight' | 'noise' | 'report' | 'corpse' | 'supernatural';
+
+export interface NpcBeliefEvent {
+  kind: 'sighting' | 'noise' | 'report' | 'corpse' | 'power';
+  room: RoomId;
+  turn: number;
+  confidence: number;
+  sourceId?: string;
+}
+
+export interface NpcPendingReport {
+  room: RoomId;
+  availableTurn: number;
+  confidence: number;
+  sourceId?: string;
+}
+
+/** NPC 自己掌握的有限情报；不能直接等同于真实世界状态。 */
+export interface NpcBelief {
+  killerRoom: RoomId | null;
+  confidence: number;
+  source: NpcBeliefSource | null;
+  updatedTurn: number;
+  dangerRooms: Array<{ room: RoomId; confidence: number; lastSeenTurn: number }>;
+  events: NpcBeliefEvent[];
+  pendingReports: NpcPendingReport[];
+}
+
 export interface Person {
   id: string;
   name: string;
   role: PersonRole;
   /** 每局固定的人格身份，保存在对局数据中；未定义代表旧存档默认谨慎型。 */
   archetypeId?: SurvivorArchetypeId;
+  /** 每名 NPC 独立的危险认知与事件记忆；旧局缺失时由 AI 运行时补建。 */
+  belief?: NpcBelief;
   room: RoomId;
   /** 4 = 健康；累计受到 2 点伤害进入受伤，累计 4 点伤害倒地 */
   hp: number;
