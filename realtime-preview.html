@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>暗夜杀机 · 实时潜入测试</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,"Microsoft YaHei",sans-serif;background:#080a0c;color:#e8e5dc}
+*{box-sizing:border-box}body{margin:0;background:#080a0c;overflow:hidden}
+#game{display:block;width:100vw;height:100vh;cursor:crosshair}
+#top{position:fixed;left:18px;top:16px;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
+.panel{background:#101419e8;border:1px solid #343a3d;border-radius:8px;padding:10px 13px;box-shadow:0 8px 30px #0008}
+#mission{min-width:220px}#mission b{display:block;font-size:14px;letter-spacing:.08em;color:#d7c9a8;margin-bottom:4px}
+#mission span{font-size:12px;color:#b4b9b7}
+#status{font-size:12px;min-width:142px}#status strong{display:block;font-size:15px;margin-bottom:4px}
+#noise{height:5px;background:#333;border-radius:8px;overflow:hidden;margin-top:7px;width:125px}
+#noise i{display:block;height:100%;width:0;background:#c28b4a;transition:width .08s}
+#hint{position:fixed;right:18px;top:16px;width:220px;font-size:12px;line-height:1.7;color:#b7b9b5}
+#controls{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#101419e8;border:1px solid #343a3d;border-radius:8px;padding:8px 14px;color:#c4c8c5;font-size:12px;white-space:nowrap}
+#toast{position:fixed;left:50%;top:23%;transform:translate(-50%,-50%);padding:10px 18px;border:1px solid #806c4b;border-radius:6px;background:#17140feF;color:#f0dfbb;font-size:14px;opacity:0;transition:opacity .18s;pointer-events:none}
+#end{position:fixed;inset:0;display:none;place-items:center;background:#050607dd;text-align:center}
+#end .panel{max-width:420px;padding:28px}#end h1{font-size:26px;color:#e4d2ac}#end p{color:#b9c0bc;line-height:1.7}button{background:#9a7545;color:#fff;border:0;border-radius:5px;padding:9px 16px;font-weight:700;cursor:pointer}
+@media(max-width:650px){#hint{display:none}#top{left:8px;top:8px;gap:5px}.panel{padding:8px}#mission{min-width:165px}#controls{font-size:10px;bottom:8px;max-width:96vw;white-space:normal;text-align:center}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="top">
+ <div class="panel" id="mission"><b>夜班住宅 · 清除目标</b><span id="objective">找到并处理目标，然后从西侧出口离开。</span></div>
+ <div class="panel" id="status"><strong id="state">未被发现</strong><span id="stance">移动：正常</span><div id="noise"><i id="noiseFill"></i></div><span style="color:#858d8b">噪音强度</span></div>
+</div>
+<div id="hint" class="panel">任务提示<br>目标会按自己的路线活动。<br>观察他们的视线和行动规律，利用墙壁遮挡接近。<br>快速移动会发出声音，附近的人会前来调查。</div>
+<div id="controls">WASD 移动　·　鼠标转向　·　Shift 冲刺　·　Ctrl 蹲伏　·　F 偷袭　·　E 互动 / 撤离　·　R 重开</div>
+<div id="toast"></div>
+<div id="end"><div class="panel"><h1 id="endTitle">任务完成</h1><p id="endText"></p><button onclick="location.reload()">重新开始</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const ui={state:document.getElementById('state'),stance:document.getElementById('stance'),noise:document.getElementById('noiseFill'),objective:document.getElementById('objective'),toast:document.getElementById('toast'),end:document.getElementById('end'),endTitle:document.getElementById('endTitle'),endText:document.getElementById('endText')};
+const W=1800,H=1180,keys=new Set(),walls=[],furniture=[],hides=[{x:250,y:260,w:56,h:70,label:'衣柜'},{x:1480,y:870,w:72,h:58,label:'储物柜'}];
+const rect=(x,y,w,h)=>({x,y,w,h});
+const wall=(x,y,w,h)=>walls.push(rect(x,y,w,h));
+const prop=(x,y,w,h,name)=>furniture.push({...rect(x,y,w,h),name});
+/* 外墙与隔墙：门洞留空，房间是一整张连续可走的地图。 */
+wall(0,0,W,28);wall(0,H-28,W,28);wall(0,0,28,H);wall(W-28,0,28,H);
+wall(560,28,24,270);wall(560,390,24,270);wall(560,750,24,402);
+wall(1120,28,24,230);wall(1120,350,24,280);wall(1120,720,24,432);
+wall(28,420,210,24);wall(330,420,230,24);wall(584,420,210,24);wall(885,420,235,24);wall(1144,420,240,24);wall(1480,420,292,24);
+wall(28,790,210,24);wall(330,790,230,24);wall(584,790,210,24);wall(885,790,235,24);wall(1144,790,240,24);wall(1480,790,292,24);
+/* 固定家具与可躲藏点 */
+prop(170,150,190,48,'餐桌');prop(390,180,44,170,'书架');prop(690,120,220,55,'沙发');prop(930,170,52,170,'柜台');
+prop(180,560,230,48,'工作台');prop(690,540,180,58,'餐桌');prop(900,590,52,130,'冰箱');
+prop(1280,140,220,50,'床');prop(1450,560,60,190,'衣柜');prop(1280,900,220,48,'长桌');
+const obstacles=[...walls,...furniture];
+const player={x:180,y:1010,r:13,angle:-Math.PI/2,hidden:false,alive:true};
+const npcs=[
+ {id:'target',name:'目标·林',x:1390,y:250,r:13,angle:Math.PI,way:[{x:1390,y:250},{x:1600,y:260},{x:1590,y:350},{x:1330,y:350}],wp:1,speed:55,state:'routine',timer:0,target:true,alive:true},
+ {id:'guard1',name:'巡逻者',x:850,y:300,r:12,angle:0,way:[{x:850,y:300},{x:1000,y:300},{x:1000,y:370},{x:760,y:370}],wp:1,speed:48,state:'routine',timer:0,alive:true},
+ {id:'guard2',name:'住户',x:390,y:650,r:12,angle:0,way:[{x:390,y:650},{x:490,y:650},{x:490,y:710},{x:330,y:710}],wp:1,speed:36,state:'routine',timer:0,alive:true}
+];
+let camera={x:0,y:0},mouse={x:innerWidth/2,y:innerHeight/2},last=performance.now(),noise=0,noiseAt=null,alert=0,detected=false,missionDone=false,carrying=false,toastTimer=0,gameOver=false;
+function resize(){const d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*d);canvas.height=Math.round(innerHeight*d);ctx.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',resize);resize();
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys.add(k);if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(k==='r')location.reload();if(k==='f')attack();if(k==='e')interact()});
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+canvas.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+function say(t){ui.toast.textContent=t;ui.toast.style.opacity=1;toastTimer=2.2}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function blocked(x,y,r){for(const o of obstacles){const cx=clamp(x,o.x,o.x+o.w),cy=clamp(y,o.y,o.y+o.h);if((x-cx)**2+(y-cy)**2<r*r)return true}return false}
+function moveBody(b,dx,dy){if(!blocked(b.x+dx,b.y,b.r))b.x+=dx;if(!blocked(b.x,b.y+dy,b.r))b.y+=dy}
+function segmentBlocked(a,b){const d=dist(a,b),steps=Math.ceil(d/12);for(let i=1;i<steps;i++){const t=i/steps,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;for(const o of walls){if(x>o.x&&x<o.x+o.w&&y>o.y&&y<o.y+o.h)return true}}return false}
+function angleDiff(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b))}
+function canSee(n){if(!n.alive||player.hidden)return false;const dx=player.x-n.x,dy=player.y-n.y,d=Math.hypot(dx,dy);if(d> (player.crouch?145:285))return false;const a=Math.atan2(dy,dx);if(Math.abs(angleDiff(a,n.angle))>Math.PI*.39)return false;return !segmentBlocked(n,player)}
+function emitNoise(power){noise=Math.max(noise,power);noiseAt={x:player.x,y:player.y};}
+function attack(){if(gameOver||player.hidden)return;const n=npcs.filter(n=>n.alive&&dist(n,player)<48).sort((a,b)=>dist(a,player)-dist(b,player))[0];if(!n){say('没有可攻击的目标');return}const toPlayer=Math.atan2(player.y-n.y,player.x-n.x);if(Math.abs(angleDiff(toPlayer,n.angle))<1.45){say('对方正看着你，无法偷袭！');emitNoise(85);return}n.alive=false;if(n.target){missionDone=true;ui.objective.textContent='目标已处理。前往西侧出口撤离。';say('目标已处理，离开现场！')}else{say('巡逻者被放倒了');}emitNoise(95)}
+function interact(){if(gameOver)return;if(player.hidden){player.hidden=false;say('你离开了藏身处');return}const h=hides.find(o=>dist({x:o.x+o.w/2,y:o.y+o.h/2},player)<68);if(h){player.hidden=true;player.x=h.x+h.w/2;player.y=h.y+h.h/2;say('你藏进了'+h.label);return}if(missionDone&&player.x<120&&player.y>900){finish(true);return}say(missionDone?'从西侧出口离开（靠近左下角出口按 E）':'先找到目标。靠近衣柜可按 E 躲藏。')}
+function finish(ok){gameOver=true;ui.end.style.display='grid';ui.endTitle.textContent=ok?'任务完成':'任务失败';ui.endText.textContent=ok?'你处理了目标并成功撤离。':'你被发现了，任务失败。'}
+function update(dt){
+ if(gameOver)return;
+ const crouch=keys.has('control'),sprint=keys.has('shift')&&!crouch&&!player.hidden;player.crouch=crouch;
+ let dx=(keys.has('d')?1:0)-(keys.has('a')?1:0),dy=(keys.has('s')?1:0)-(keys.has('w')?1:0);const mag=Math.hypot(dx,dy)||1;dx/=mag;dy/=mag;
+ if(!player.hidden&&(dx||dy)){const speed=crouch?82:sprint?235:145;moveBody(player,dx*speed*dt,dy*speed*dt);if(sprint)emitNoise(75);else if(!crouch)emitNoise(12)}
+ const viewX=innerWidth/2,viewY=innerHeight/2;const wx=mouse.x-viewX+camera.x,wy=mouse.y-viewY+camera.y;if(!player.hidden)player.angle=Math.atan2(wy-player.y,wx-player.x);
+ noise=Math.max(0,noise-28*dt);
+ for(const n of npcs){if(!n.alive)continue;
+  const sees=canSee(n);
+  if(sees){n.state='alert';n.timer=4;detected=true;alert=100}
+  else if(n.state==='alert'){n.timer-=dt;if(n.timer<=0)n.state='investigate'}
+  if(n.state==='routine'||n.state==='investigate'){
+   let target=n.state==='investigate'&&noiseAt?noiseAt:n.way[n.wp];
+   const d=dist(n,target);if(d<12){if(n.state==='investigate'){n.state='routine';n.timer=0}else n.wp=(n.wp+1)%n.way.length}
+   else{const a=Math.atan2(target.y-n.y,target.x-n.x);n.angle=a;moveBody(n,Math.cos(a)*n.speed*dt,Math.sin(a)*n.speed*dt)}
+   if(noise>25&&noiseAt&&dist(n,noiseAt)<330&&!sees){n.state='investigate';n.timer=3}
+  }else if(n.state==='alert'){
+   const a=Math.atan2(player.y-n.y,player.x-n.x);n.angle=a;moveBody(n,Math.cos(a)*n.speed*1.25*dt,Math.sin(a)*n.speed*1.25*dt);
+  }
+ }
+ const aliveAlert=npcs.some(n=>n.alive&&n.state==='alert');if(!aliveAlert){detected=false;alert=Math.max(0,alert-25*dt)}
+ if(aliveAlert&&npcs.some(n=>n.alive&&dist(n,player)<32))finish(false);
+ const desiredX=clamp(player.x-innerWidth/2,0,W-innerWidth),desiredY=clamp(player.y-innerHeight/2,0,H-innerHeight);camera.x+=(desiredX-camera.x)*Math.min(1,dt*7);camera.y+=(desiredY-camera.y)*Math.min(1,dt*7);
+ ui.state.textContent=detected?'有人发现了你！':'未被发现';ui.state.style.color=detected?'#e16d5e':'#d9dfd8';ui.stance.textContent=player.hidden?'藏匿中':crouch?'移动：蹲伏':sprint?'移动：冲刺':'移动：正常';ui.noise.style.width=Math.round(noise)+'%';
+ if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)ui.toast.style.opacity=0}
+}
+function draw(){
+ const vw=innerWidth,vh=innerHeight;ctx.clearRect(0,0,vw,vh);ctx.save();ctx.translate(-camera.x,-camera.y);
+ ctx.fillStyle='#171b1a';ctx.fillRect(0,0,W,H);
+ /* 地面区域 */
+ for(let y=28;y<H-28;y+=48)for(let x=28;x<W-28;x+=48){ctx.fillStyle=((x+y)/48)%2?'#252a27':'#222724';ctx.fillRect(x,y,47,47)}
+ ctx.fillStyle='#303632';ctx.fillRect(28,28,W-56,H-56);
+ /* 区域地毯 */
+ ctx.fillStyle='#34302a';ctx.fillRect(70,65,450,320);ctx.fillStyle='#292f30';ctx.fillRect(610,65,470,320);ctx.fillStyle='#34302a';ctx.fillRect(1180,65,550,320);
+ ctx.fillStyle='#292f30';ctx.fillRect(70,460,450,300);ctx.fillStyle='#34302a';ctx.fillRect(610,460,470,300);ctx.fillStyle='#292f30';ctx.fillRect(1180,460,550,300);
+ ctx.fillStyle='#4b463d';ctx.fillRect(70,830,450,290);ctx.fillStyle='#292f30';ctx.fillRect(610,830,470,290);ctx.fillStyle='#34302a';ctx.fillRect(1180,830,550,290);
+ ctx.strokeStyle='#565d58';ctx.lineWidth=24;ctx.strokeRect(28,28,W-56,H-56);
+ ctx.lineWidth=7;ctx.strokeStyle='#59605a';for(const o of walls){ctx.fillStyle='#515953';ctx.fillRect(o.x,o.y,o.w,o.h);ctx.strokeRect(o.x,o.y,o.w,o.h)}
+ for(const p of furniture){ctx.fillStyle='#151a19';ctx.fillRect(p.x+5,p.y+7,p.w,p.h);ctx.fillStyle='#685b49';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.strokeStyle='#9a8769';ctx.lineWidth=2;ctx.strokeRect(p.x,p.y,p.w,p.h);ctx.fillStyle='#c8b99a';ctx.font='11px sans-serif';ctx.fillText(p.name,p.x+6,p.y+p.h/2+4)}
+ for(const h of hides){ctx.fillStyle='#4d594e';ctx.fillRect(h.x,h.y,h.w,h.h);ctx.strokeStyle='#8c9a82';ctx.strokeRect(h.x,h.y,h.w,h.h);ctx.fillStyle='#d2d8cb';ctx.font='11px sans-serif';ctx.fillText('藏身处',h.x,h.y-7)}
+ /* 出口 */
+ ctx.fillStyle=missionDone?'#4c9a72':'#6b463d';ctx.fillRect(30,930,42,110);ctx.fillStyle='#eee';ctx.font='12px sans-serif';ctx.fillText('出口',80,990);
+ /* NPC 视野 */
+ for(const n of npcs){if(!n.alive)continue;ctx.save();ctx.translate(n.x,n.y);ctx.rotate(n.angle);ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,285,-.39*Math.PI,.39*Math.PI);ctx.closePath();ctx.fillStyle=n.state==='alert'?'#b43e3230':'#d7c99b12';ctx.fill();ctx.restore()}
+ /* 人物 */
+ for(const n of npcs){if(!n.alive)continue;ctx.save();ctx.translate(n.x,n.y);ctx.rotate(n.angle);ctx.fillStyle='#090b0b';ctx.beginPath();ctx.ellipse(0,5,13,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=n.target?'#a88d65':'#768c8a';ctx.beginPath();ctx.arc(0,0,n.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e4dfd1';ctx.fillRect(4,-3,9,5);ctx.restore();if(n.target){ctx.fillStyle='#dfc58f';ctx.font='12px sans-serif';ctx.fillText('目标',n.x-14,n.y-23)}}
+ if(!player.hidden){ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.fillStyle='#080a0a';ctx.beginPath();ctx.ellipse(0,5,15,10,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#b9b8ad';ctx.beginPath();ctx.arc(0,0,player.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d6c29a';ctx.fillRect(5,-3,17,6);ctx.restore()}
+ ctx.restore();
+ /* 黑暗遮罩与玩家可视圈 */
+ ctx.fillStyle='#030506b8';ctx.fillRect(0,0,vw,vh);const px=player.x-camera.x,py=player.y-camera.y;
+ const light=ctx.createRadialGradient(px,py,35,px,py,player.crouch?240:320);light.addColorStop(0,'#ffffff18');light.addColorStop(1,'#00000000');ctx.globalCompositeOperation='destination-out';ctx.fillStyle=light;ctx.beginPath();ctx.arc(px,py,player.crouch?240:320,0,Math.PI*2);ctx.fill();ctx.globalCompositeOperation='source-over';
+ ctx.fillStyle='#e9e4d1';ctx.font='12px sans-serif';ctx.fillText(player.hidden?'藏身中':missionDone?'前往出口':'处理目标',vw-125,vh-32);
+}
+function frame(now){const dt=Math.min((now-last)/1000,.04);last=now;update(dt);draw();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
