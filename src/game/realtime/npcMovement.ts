@@ -66,8 +66,8 @@ function findRoomWalkPath(roomId: RoomId, from: { x: number; y: number }, to: { 
     y: rect.top + Math.min(rect.height - 0.2, y * cell + cell / 2),
   });
   const cellOf = (p: { x: number; y: number }) => ({
-    x: Math.max(0, Math.min(cols - 1, Math.floor((p.x - rect.left) / cell)),
-    y: Math.max(0, Math.min(rows - 1, Math.floor((p.y - rect.top) / cell)),
+    x: Math.max(0, Math.min(cols - 1, Math.floor((p.x - rect.left) / cell))),
+    y: Math.max(0, Math.min(rows - 1, Math.floor((p.y - rect.top) / cell))),
   });
   const free = (x: number, y: number): boolean => {
     if (x < 0 || y < 0 || x >= cols || y >= rows) return false;
