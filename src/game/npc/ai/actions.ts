@@ -172,7 +172,7 @@ export function fleeAway(
   person.lastFleeRoom = fromId;
   person.room = destination;
   person.alert = Math.max(0, person.alert - 12);
-  const routeWasBlocked = state.chaseTargetId === person.id && previousPredictedNext === threatRoom;
+  const routeWasBlocked = state.chaseTargetId === person.id && threatRoom !== null && previousPredictedNext === threatRoom;
   person.activity = routeWasBlocked
     ? `发现前路被堵，改道逃往${roomName(strategicTarget ?? destination)}`
     : strategicTarget
