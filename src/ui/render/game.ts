@@ -2,6 +2,7 @@ import { CARD_MAP } from '../../game/cards';
 import { ALERT_LABEL, FEAR_LABEL, alertBand, fearBand } from '../../game/npc/ai/model';
 import { SURVIVOR_ARCHETYPES, survivorArchetypeOf } from '../../game/npc/ai/archetypes';
 import { dailyRoutineFor, routinePhaseForTurn } from '../../game/npc/ai/routines';
+import { strongestDangerBelief, strongestKillerLocation } from '../../game/npc/ai/beliefs';
 import { chaseRouteHint } from '../../game/npc/ai/actions';
 import { characterImage, POWER_RARITY_BG, uiIcon } from '../../game/assetMap';
 import {
@@ -772,7 +773,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
   const npcLabPanel = npcLabEnabled ? `
     <section class="panel intel-subpanel" style="margin:0 0 12px;border:1px solid rgba(220,170,95,.75);background:rgba(18,15,14,.98);padding:14px">
       <div class="panel-heading"><h2>NPC 实况实验室</h2><span>开发测试 · 全员数据</span></div>
-      <p style="font-size:12px;line-height:1.6;color:#e0d0b8;margin:6px 0 10px">这里显示所有幸存者的真实状态，包含迷雾外与躲藏者。人格决定日常偏好；警戒/恐惧升高时，求生反应会覆盖日常计划。</p>
+      <p style="font-size:12px;line-height:1.6;color:#e0d0b8;margin:6px 0 10px">这里显示所有幸存者的真实状态，包含迷雾外与躲藏者。下方会分别显示每个人自己的位置判断、危险判断和近期记忆；传闻不会自动变成亲眼所见。</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
         ${(['avoidant','alarmist','curious','steady'] as const).map(id => `<span style="padding:5px 8px;border:1px solid rgba(210,175,125,.35);border-radius:6px;font-size:12px">${SURVIVOR_ARCHETYPES[id].name}：<b>${npcLabCounts[id] ?? 0}</b></span>`).join('')}
         <span style="padding:5px 8px;border:1px solid rgba(210,175,125,.35);border-radius:6px;font-size:12px">本局幸存者：<b>${npcLabPeople.length} 人</b></span>
@@ -787,6 +788,10 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
           const archetypeId = survivorArchetypeOf(p);
           const archetype = SURVIVOR_ARCHETYPES[archetypeId];
           const routine = dailyRoutineFor(archetypeId, state.turn);
+          const locationBelief = strongestKillerLocation(p, state.turn);
+          const dangerBelief = strongestDangerBelief(p, state.turn);
+          const recentBeliefs = (p.beliefs?.events ?? []).slice().sort((a, b) => b.updatedTurn - a.updatedTurn).slice(0, 2);
+          const sourceLabel = (source: string) => ({ sight: '亲眼目击', sound: '声音线索', corpse: '发现尸体', rumor: '他人传闻', inference: '个人推测' }[source] ?? source);
           const stateLabel = p.hp <= 0 ? '倒地' : p.hidden ? '躲藏中' : p.escapeProgress > 0 ? '正在逃生' : '行动中';
           const explanation = p.hp <= 0 ? '倒地状态：等待救援或流血结算。'
             : p.hidden ? '躲藏状态：暂时留在柜中，警戒会逐渐下降。'
@@ -799,6 +804,11 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
             <div style="font-size:11px;color:#c4b49f;margin:4px 0">${escape(archetype.description)}</div>
             <div style="font-size:12px;line-height:1.65">真实位置：${escape(roomName(p.room))}　生命：${p.hp}/4<br>警戒：${p.alert}/100　恐惧：${p.fear}/100　${p.armed ? '持有武器' : '未持武器'}<br>当前行为：<b>${escape(p.activity || '暂无')}</b></div>
             <div style="font-size:11px;line-height:1.55;color:#e5cfa8;margin-top:5px"><b>行为解释：</b>${escape(explanation)}</div>
+            <div style="font-size:11px;line-height:1.6;color:#c6d8d0;margin-top:6px;border-top:1px solid rgba(180,200,185,.2);padding-top:5px">
+              <b>个人信念：</b>位置判断：${locationBelief ? `${escape(roomName(locationBelief.room))}（${locationBelief.confidence}% · ${sourceLabel(locationBelief.source)}）` : '未知'}<br>
+              危险判断：${dangerBelief ? `${escape(roomName(dangerBelief.room))}（${dangerBelief.confidence}% · ${sourceLabel(dangerBelief.source)}）` : '暂无明确危险地点'}<br>
+              近期记忆：${recentBeliefs.length ? recentBeliefs.map(memory => `${escape(memory.label)}（${sourceLabel(memory.source)}）`).join('；') : '暂无'}
+            </div>
             ${p.lastFleeRoom ? `<div style="font-size:11px;color:#b9aa96;margin-top:3px">上次逃离房间：${escape(roomName(p.lastFleeRoom))}</div>` : ''}
           </article>`;
         }).join('')}
