@@ -264,6 +264,8 @@ export interface SurvivorBelief {
   hops: number;
   sharedTurn?: number;
   mayBeWrong?: boolean;
+  /** 被哪条新证据推翻；旧记忆保留供回溯。 */
+  contradictedBy?: string;
 }
 
 /** 延迟送达的私有传闻；发送者和接收者都不会直接修改客观世界状态。 */
