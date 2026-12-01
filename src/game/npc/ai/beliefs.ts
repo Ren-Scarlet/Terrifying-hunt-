@@ -1,0 +1,296 @@
+/**
+ * 幸存者独立信念系统。
+ *
+ * 记忆属于单个 Person，不存在全局共享的“NPC 已知事实”。
+ * 目击、声音、尸体与传闻使用不同可信度；传闻只能通过喊叫/交流传播，
+ * 每传播一跳都会衰减，并允许误判。警戒、恐惧、全局警报不在本模块修改。
+ */
+import type { Person, RoomId, SurvivorBelief, SurvivorBeliefState } from '../../types';
+
+export type BeliefObservationSource = 'sight' | 'sound' | 'corpse' | 'rumor' | 'inference';
+
+const BASE_CONFIDENCE: Record<BeliefObservationSource, number> = {
+  sight: 100,
+  corpse: 88,
+  sound: 42,
+  rumor: 55,
+  inference: 30,
+};
+
+const MAX_MEMORIES_PER_CATEGORY = 12;
+
+export function createSurvivorBeliefs(): SurvivorBeliefState {
+  return { location: [], danger: [], events: [] };
+}
+
+function bucket(state: SurvivorBeliefState, category: SurvivorBelief['category']): SurvivorBelief[] {
+  if (category === 'location') return state.location;
+  if (category === 'danger') return state.danger;
+  return state.events;
+}
+
+function ensure(person: Person): SurvivorBeliefState {
+  person.beliefs ??= createSurvivorBeliefs();
+  return person.beliefs;
+}
+
+function confidenceAt(memory: SurvivorBelief, turn: number): number {
+  const age = Math.max(0, turn - memory.updatedTurn);
+  const sourceRate = memory.source === 'rumor' ? 13
+    : memory.source === 'sound' ? 11
+      : memory.source === 'inference' ? 14
+        : memory.category === 'location' ? 17 : 8;
+  return Math.max(0, memory.confidence - age * sourceRate);
+}
+
+function remember(
+  person: Person,
+  input: Omit<SurvivorBelief, 'id' | 'confidence' | 'createdTurn' | 'updatedTurn' | 'hops'> & {
+    confidence?: number;
+    turn: number;
+  },
+): SurvivorBelief {
+  const state = ensure(person);
+  const list = bucket(state, input.category);
+  const id = `${input.category}:${input.subjectId ?? input.event}:${input.room}:${input.event}`;
+  const existing = list.find((entry) => entry.id === id);
+  const source = input.source;
+  const next: SurvivorBelief = {
+    id,
+    category: input.category,
+    subjectId: input.subjectId,
+    room: input.room,
+    event: input.event,
+    label: input.label,
+    source,
+    confidence: Math.max(0, Math.min(100, input.confidence ?? BASE_CONFIDENCE[source])),
+    createdTurn: existing?.createdTurn ?? input.turn,
+    updatedTurn: input.turn,
+    hops: existing?.hops ?? 0,
+    mayBeWrong: input.mayBeWrong ?? (source === 'sound' || source === 'rumor' || source === 'inference'),
+  };
+
+  if (existing) {
+    // 新证据可以修正旧判断；低可信度传闻不能冲掉亲眼目击。
+    const oldConfidence = confidenceAt(existing, input.turn);
+    if (source === 'sight' || source === 'corpse' || next.confidence >= oldConfidence) {
+      Object.assign(existing, next);
+      return existing;
+    }
+    existing.updatedTurn = input.turn;
+    existing.confidence = oldConfidence;
+    return existing;
+  }
+
+  list.push(next);
+  list.sort((a, b) => b.updatedTurn - a.updatedTurn || b.confidence - a.confidence);
+  if (list.length > MAX_MEMORIES_PER_CATEGORY) list.length = MAX_MEMORIES_PER_CATEGORY;
+  return next;
+}
+
+export function rememberKillerSighting(
+  person: Person,
+  room: RoomId,
+  turn: number,
+  source: 'sight' | 'sound' = 'sight',
+): void {
+  const confidence = BASE_CONFIDENCE[source];
+  remember(person, {
+    category: 'location',
+    subjectId: 'killer',
+    room,
+    event: 'killer_last_seen',
+    label: source === 'sight' ? '亲眼看见杀手' : '听见疑似杀手的动静',
+    source,
+    confidence,
+    mayBeWrong: source !== 'sight',
+    turn,
+  });
+  remember(person, {
+    category: 'danger',
+    subjectId: 'killer',
+    room,
+    event: 'killer_activity',
+    label: source === 'sight' ? '确认杀手出现过的危险地点' : '疑似有危险动静的地点',
+    source,
+    confidence: Math.max(20, confidence - (source === 'sight' ? 0 : 8)),
+    mayBeWrong: source !== 'sight',
+    turn,
+  });
+  remember(person, {
+    category: 'event',
+    subjectId: 'killer',
+    room,
+    event: source === 'sight' ? 'saw_killer' : 'heard_suspicious_noise',
+    label: source === 'sight' ? '目击杀手' : '听见可疑声音',
+    source,
+    confidence,
+    mayBeWrong: source !== 'sight',
+    turn,
+  });
+}
+
+export function rememberSound(person: Person, room: RoomId, turn: number, label = '附近传来可疑声音'): void {
+  remember(person, {
+    category: 'event',
+    room,
+    event: 'sound',
+    label,
+    source: 'sound',
+    confidence: BASE_CONFIDENCE.sound,
+    mayBeWrong: true,
+    turn,
+  });
+  remember(person, {
+    category: 'danger',
+    room,
+    event: 'possible_danger',
+    label: '声音来源附近可能有危险',
+    source: 'sound',
+    confidence: 34,
+    mayBeWrong: true,
+    turn,
+  });
+}
+
+export function rememberCorpse(person: Person, room: RoomId, turn: number, bodyId: string): void {
+  remember(person, {
+    category: 'event',
+    subjectId: bodyId,
+    room,
+    event: 'corpse_found',
+    label: '亲眼发现尸体',
+    source: 'corpse',
+    confidence: BASE_CONFIDENCE.corpse,
+    mayBeWrong: false,
+    turn,
+  });
+  remember(person, {
+    category: 'danger',
+    subjectId: bodyId,
+    room,
+    event: 'corpse_danger',
+    label: '发现尸体的房间很危险',
+    source: 'corpse',
+    confidence: BASE_CONFIDENCE.corpse,
+    mayBeWrong: false,
+    turn,
+  });
+}
+
+export function rememberWitnessedEvent(
+  person: Person,
+  room: RoomId,
+  turn: number,
+  event: string,
+  subjectId: string,
+  label: string,
+): void {
+  remember(person, {
+    category: 'event',
+    subjectId,
+    room,
+    event,
+    label,
+    source: 'sight',
+    confidence: BASE_CONFIDENCE.sight,
+    mayBeWrong: false,
+    turn,
+  });
+  rememberKillerSighting(person, room, turn, 'sight');
+}
+
+function receiveRumor(person: Person, memory: SurvivorBelief, turn: number): void {
+  if (memory.hops >= 2) return;
+  remember(person, {
+    category: memory.category,
+    subjectId: memory.subjectId,
+    room: memory.room,
+    event: memory.event,
+    label: `听说：${memory.label}`,
+    source: 'rumor',
+    confidence: Math.round(confidenceAt(memory, turn) * 0.62),
+    mayBeWrong: true,
+    turn,
+  });
+  const received = bucket(ensure(person), memory.category).find((entry) =>
+    entry.id === `${memory.category}:${memory.subjectId ?? memory.event}:${memory.room}:${memory.event}`,
+  );
+  if (received) received.hops = memory.hops + 1;
+}
+
+/**
+ * 只有主动喊叫/交流时才传播记忆；只传给同屋或相邻房间的人。
+ * 不会在一次事件发生时把消息瞬间广播给全地图。
+ */
+export function shareRecentBeliefs(
+  people: readonly Person[],
+  speaker: Person,
+  turn: number,
+  distance: (from: RoomId, to: RoomId) => number,
+): number {
+  const state = ensure(speaker);
+  const memories = [...state.location, ...state.danger, ...state.events]
+    .filter((memory) => memory.sharedTurn !== turn && memory.hops < 2 && turn - memory.updatedTurn <= 2)
+    .sort((a, b) => confidenceAt(b, turn) - confidenceAt(a, turn))
+    .slice(0, 3);
+  if (!memories.length) return 0;
+
+  const listeners = people.filter((person) =>
+    person.id !== speaker.id &&
+    person.hp > 0 &&
+    !person.hidden &&
+    distance(speaker.room, person.room) <= 1,
+  );
+  for (const memory of memories) memory.sharedTurn = turn;
+  for (const listener of listeners) {
+    for (const memory of memories) receiveRumor(listener, memory, turn);
+  }
+  return listeners.length;
+}
+
+export function decayBeliefs(person: Person, turn: number): void {
+  const state = ensure(person);
+  for (const category of ['location', 'danger', 'events'] as const) {
+    const list = bucket(state, category);
+    const kept = list.filter((memory) =>
+      turn - memory.updatedTurn <= 8 && confidenceAt(memory, turn) >= 8,
+    );
+    list.splice(0, list.length, ...kept);
+  }
+}
+
+export function strongestKillerLocation(person: Person, turn: number): (SurvivorBelief & { confidence: number }) | null {
+  const candidates = (person.beliefs?.location ?? [])
+    .filter((memory) => memory.subjectId === 'killer')
+    .map((memory) => ({ ...memory, confidence: confidenceAt(memory, turn) }))
+    .filter((memory) => memory.confidence >= 15)
+    .sort((a, b) => b.confidence - a.confidence || b.updatedTurn - a.updatedTurn);
+  return candidates[0] ?? null;
+}
+
+export function strongestDangerBelief(person: Person, turn: number): (SurvivorBelief & { confidence: number }) | null {
+  const candidates = (person.beliefs?.danger ?? [])
+    .map((memory) => ({ ...memory, confidence: confidenceAt(memory, turn) }))
+    .filter((memory) => memory.confidence >= 15)
+    .sort((a, b) => b.confidence - a.confidence || b.updatedTurn - a.updatedTurn);
+  return candidates[0] ?? null;
+}
+
+export function bestInvestigationRoom(
+  person: Person,
+  turn: number,
+  currentRoom: RoomId,
+  distance: (from: RoomId, to: RoomId) => number,
+): RoomId | null {
+  const candidates = (person.beliefs?.events ?? [])
+    .filter((memory) => ['sound', 'heard_suspicious_noise', 'corpse_found'].includes(memory.event))
+    .map((memory) => ({ room: memory.room, confidence: confidenceAt(memory, turn), updatedTurn: memory.updatedTurn }))
+    .filter((memory) => memory.room !== currentRoom && memory.confidence >= 20 && turn - memory.updatedTurn <= 3)
+    .sort((a, b) =>
+      (b.confidence - distance(currentRoom, b.room) * 9) -
+      (a.confidence - distance(currentRoom, a.room) * 9) ||
+      b.updatedTurn - a.updatedTurn,
+    );
+  return candidates[0]?.room ?? null;
+}
