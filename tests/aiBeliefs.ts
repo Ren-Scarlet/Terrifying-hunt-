@@ -47,7 +47,9 @@ check('喊叫只把信息传给同屋/相邻房间', shareRecentBeliefs([a, b, c
   && strongestKillerLocation(c, 1) === null);
 check('传闻可信度低于原始目击', (strongestKillerLocation(b, 1)?.confidence ?? 100) < (strongestKillerLocation(a, 1)?.confidence ?? 0));
 check('传闻标记允许误判', strongestKillerLocation(b, 1)?.mayBeWrong === true);
-check('好奇型可调查自己听到的声音来源', bestInvestigationRoom(b, 1, 'corridor', () => 1) === 'garage');
+const soundOnly = person('D', 'hall');
+rememberSound(soundOnly, 'garage', 1);
+check('好奇型可调查自己听到的声音来源', bestInvestigationRoom(soundOnly, 1, 'hall', () => 1) === 'garage');
 check('位置记忆会随时间衰减', (strongestKillerLocation(a, 4)?.confidence ?? 100) < (strongestKillerLocation(a, 1)?.confidence ?? 0));
 decayBeliefs(a, 20);
 check('过期记忆会被清理', strongestKillerLocation(a, 20) === null);
