@@ -716,7 +716,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
     `;
   }).join('');
 
-  const realtimeNpcLayer = `<div class="realtime-npc-layer">${state.people.filter((person) => person.hp > 0 && !person.hidden).map((person) => {
+  const realtimeNpcLayer = `<div class="realtime-npc-layer">${state.people.filter((person) => !(person.hp <= 0 && person.room === state.playerRoom && !state.carryPersonId) && !person.hidden).map((person) => {
     const position = getRealtimeNpcPosition(person);
     const visible = isRoomVisible(state, position.room) && !(isLocked(state, position.room) && state.playerRoom !== position.room);
     if (!visible) return '';
