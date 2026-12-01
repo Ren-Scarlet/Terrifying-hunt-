@@ -702,6 +702,8 @@ function syncScene(): void {
     return;
   }
   scene = mountFloorplanScene(host, game);
+  const pose = getRealtimePlayerPose(game);
+  scene.setPlayerPose(pose.x, pose.y, pose.facing);
 
   document.body.classList.toggle('danger', game.wanted >= 7);
 }
