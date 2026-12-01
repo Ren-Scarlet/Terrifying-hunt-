@@ -1,5 +1,6 @@
 import { ROOM_EDGE_GAP_TOLERANCE, ROOM_MAP } from '../rooms';
 import { isLocked, isObstacle } from '../world/roomState';
+import { PROPS, type Prop } from '../../ui/scene/config';
 import type { GameState, RoomId } from '../types';
 
 export interface RealtimePlayerPose {
@@ -28,6 +29,33 @@ export function getRealtimePlayerPose(state: GameState): RealtimePlayerPose {
     poseState = state;
   }
   return pose;
+}
+
+const PLAYER_RADIUS = 0.58;
+const SOLID_PROPS = new Set<Prop['k']>([
+  'bed', 'wardrobe', 'desk', 'chair', 'shelf', 'counter', 'fridge', 'stove',
+  'table', 'fireplace', 'stairs', 'car', 'boiler', 'pipes', 'crate', 'tree',
+  'bush', 'fence', 'tires', 'bench', 'sheet',
+]);
+
+/** 使用场景实际绘制的 PROPS 数据计算碰撞，画面与碰撞不会各自维护一套家具坐标。 */
+function canOccupy(roomId: RoomId, x: number, y: number): boolean {
+  const room = ROOM_MAP[roomId].rect;
+  for (const prop of PROPS[roomId] ?? []) {
+    if (!SOLID_PROPS.has(prop.k)) continue;
+    const angle = ((prop.rot ?? 0) * Math.PI) / 180;
+    const halfW = (Math.abs(Math.cos(angle)) * prop.w + Math.abs(Math.sin(angle)) * prop.h) * room.width / 2;
+    const halfH = (Math.abs(Math.sin(angle)) * prop.w + Math.abs(Math.cos(angle)) * prop.h) * room.height / 2;
+    const centerX = room.left + prop.x * room.width;
+    const centerY = room.top + prop.y * room.height;
+    if (
+      x + PLAYER_RADIUS > centerX - halfW &&
+      x - PLAYER_RADIUS < centerX + halfW &&
+      y + PLAYER_RADIUS > centerY - halfH &&
+      y - PLAYER_RADIUS < centerY + halfH
+    ) return false;
+  }
+  return true;
 }
 
 function canEnter(state: GameState, room: RoomId): boolean {
@@ -102,16 +130,33 @@ export function movePlayerRealtime(state: GameState, dx: number, dy: number, del
     current.room = crossed;
     if (!state.explored.includes(crossed)) state.explored.push(crossed);
     // 把角色放在新房间入口内侧，避免一帧后又被边界弹回。
+    let entryX: number;
+    let entryY: number;
     if (Math.abs(nx) > Math.abs(ny)) {
-      current.x = nx > 0 ? nr.left + 0.55 : nr.left + nr.width - 0.55;
-      current.y = clamp(nextY, nr.top + 0.7, nr.top + nr.height - 0.7);
+      entryX = nx > 0 ? nr.left + 0.55 : nr.left + nr.width - 0.55;
+      entryY = clamp(nextY, nr.top + 0.7, nr.top + nr.height - 0.7);
     } else {
-      current.x = clamp(nextX, nr.left + 0.7, nr.left + nr.width - 0.7);
-      current.y = ny > 0 ? nr.top + 0.55 : nr.top + nr.height - 0.55;
+      entryX = clamp(nextX, nr.left + 0.7, nr.left + nr.width - 0.7);
+      entryY = ny > 0 ? nr.top + 0.55 : nr.top + nr.height - 0.55;
+    }
+    if (canOccupy(crossed, entryX, entryY)) {
+      current.x = entryX;
+      current.y = entryY;
+    } else {
+      state.playerRoom = previous;
+      state.lastPlayerRoom = '';
+      current.room = previous;
+      current.x = clamp(current.x, left, right);
+      current.y = clamp(current.y, top, bottom);
     }
   } else {
-    current.x = clamp(nextX, left, right);
-    current.y = clamp(nextY, top, bottom);
+    const candidateX = clamp(nextX, left, right);
+    const candidateY = clamp(nextY, top, bottom);
+    // 分轴检测：撞到家具时仍可沿家具边缘滑动，不会整个人卡死。
+    const movedX = canOccupy(state.playerRoom, candidateX, current.y);
+    if (movedX) current.x = candidateX;
+    const movedY = canOccupy(state.playerRoom, current.x, candidateY);
+    if (movedY) current.y = candidateY;
   }
   return current;
 }
