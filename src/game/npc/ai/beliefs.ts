@@ -214,7 +214,7 @@ function receiveRumor(person: Person, memory: SurvivorBelief, turn: number): voi
     event: memory.event,
     label: `听说：${memory.label}`,
     source: 'rumor',
-    confidence: Math.round(confidenceAt(memory, turn) * 0.62),
+    confidence: Math.round(confidenceAt(memory, turn) * 0.62 * (person.archetypeId === 'alarmist' ? 1.12 : person.archetypeId === 'steady' ? 0.88 : person.archetypeId === 'curious' ? 1.06 : 0.94)),
     mayBeWrong: true,
     turn,
   });
@@ -257,12 +257,13 @@ export function shareRecentBeliefs(
     for (const memory of memories) {
       const id = `${speaker.id}:${turn}:${memory.id}`;
       if (inbox.some((message) => message.id === id)) continue;
+      const distanceToListener = distance(speaker.room, listener.room);
       inbox.push({
         id,
         fromId: speaker.id,
         belief: { ...memory },
-        deliverTurn: turn + 1,
-        expiresTurn: turn + 3,
+        deliverTurn: turn + (distanceToListener === 0 ? 1 : 2),
+        expiresTurn: turn + (distanceToListener === 0 ? 3 : 4),
       });
     }
   }
@@ -281,6 +282,12 @@ export function deliverBeliefMessages(person: Person, turn: number): number {
       continue;
     }
     receiveRumor(person, message.belief, turn);
+    if (message.belief.category === 'event' && ['attack', 'murder', 'abduction'].includes(message.belief.event)) {
+      const fear = message.belief.event === 'murder' ? 14 : message.belief.event === 'abduction' ? 10 : 7;
+      const alert = message.belief.event === 'murder' ? 18 : 12;
+      person.fear = Math.min(100, person.fear + fear);
+      person.alert = Math.min(100, person.alert + alert);
+    }
     delivered += 1;
   }
   inbox.splice(0, inbox.length, ...pending);
