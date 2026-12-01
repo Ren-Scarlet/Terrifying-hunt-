@@ -1,0 +1,56 @@
+import {
+  bestInvestigationRoom,
+  createSurvivorBeliefs,
+  decayBeliefs,
+  rememberCorpse,
+  rememberKillerSighting,
+  rememberSound,
+  shareRecentBeliefs,
+  strongestDangerBelief,
+  strongestKillerLocation,
+} from '../src/game/npc/ai/beliefs';
+import type { Person, RoomId } from '../src/game/types';
+
+let pass = 0;
+let fail = 0;
+function check(name: string, ok: boolean): void {
+  if (ok) { pass += 1; console.log(`  ok   ${name}`); }
+  else { fail += 1; console.log(`  FAIL ${name}`); }
+}
+function person(id: string, room: RoomId): Person {
+  return { id, name: id, role: 'civilian', room, hp: 4, marked: false, bloodSacrifice: false,
+    alert: 0, fear: 0, dialogue: '', activity: '', blockedTurns: 0, bleed: 0, downedTurns: 0,
+    escapeProgress: 0, callTurns: 0, hidden: false, armed: false, item: null, itemUses: 0,
+    curse: 0, hasTape: false, sneaky: false, watchValue: 0, watched: false, trackedTurns: 0,
+    lastSeenRoom: room, lastSeenTurn: 0, movesThisTurn: 0, beliefs: createSurvivorBeliefs() };
+}
+
+const a = person('A', 'hall');
+const b = person('B', 'corridor');
+const c = person('C', 'basement');
+rememberKillerSighting(a, 'kitchen', 1, 'sight');
+check('亲眼目击会形成独立的杀手位置记忆', strongestKillerLocation(a, 1)?.room === 'kitchen');
+check('同一事件不会自动写入其他幸存者的大脑', strongestKillerLocation(b, 1) === null);
+check('亲眼目击会形成危险地点认知', strongestDangerBelief(a, 1)?.room === 'kitchen');
+check('声音只形成低可信度判断', (() => {
+  rememberSound(b, 'garage', 1);
+  const belief = strongestDangerBelief(b, 1);
+  return belief?.room === 'garage' && belief.confidence < 60 && belief.mayBeWrong === true;
+})());
+check('尸体形成独立事件记忆与危险地点记忆', (() => {
+  rememberCorpse(c, 'basement', 1, 'body-1');
+  return c.beliefs?.events.some((entry) => entry.event === 'corpse_found')
+    && strongestDangerBelief(c, 1)?.room === 'basement';
+})());
+check('喊叫只把信息传给同屋/相邻房间', shareRecentBeliefs([a, b, c], a, 1, (x, y) => x === y ? 0 : (x === 'hall' && y === 'corridor' ? 1 : 4)) === 1
+  && strongestKillerLocation(b, 1)?.source === 'rumor'
+  && strongestKillerLocation(c, 1) === null);
+check('传闻可信度低于原始目击', (strongestKillerLocation(b, 1)?.confidence ?? 100) < (strongestKillerLocation(a, 1)?.confidence ?? 0));
+check('传闻标记允许误判', strongestKillerLocation(b, 1)?.mayBeWrong === true);
+check('好奇型可调查自己听到的声音来源', bestInvestigationRoom(b, 1, 'corridor', () => 1) === 'garage');
+check('位置记忆会随时间衰减', (strongestKillerLocation(a, 4)?.confidence ?? 100) < (strongestKillerLocation(a, 1)?.confidence ?? 0));
+decayBeliefs(a, 20);
+check('过期记忆会被清理', strongestKillerLocation(a, 20) === null);
+
+console.log(`\n信念系统 ${pass} 通过 / ${fail} 失败`);
+if (fail > 0) process.exitCode = 1;
