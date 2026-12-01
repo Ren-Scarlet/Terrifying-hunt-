@@ -7,11 +7,12 @@
  */
 import type { Person, RoomId, SurvivorBelief, SurvivorBeliefState } from '../../types';
 
-export type BeliefObservationSource = 'sight' | 'sound' | 'corpse' | 'rumor' | 'inference';
+export type BeliefObservationSource = 'sight' | 'sound' | 'corpse' | 'residue' | 'rumor' | 'inference';
 
 const BASE_CONFIDENCE: Record<BeliefObservationSource, number> = {
   sight: 100,
   corpse: 88,
+  residue: 68,
   sound: 42,
   rumor: 55,
   inference: 30,
@@ -20,7 +21,7 @@ const BASE_CONFIDENCE: Record<BeliefObservationSource, number> = {
 const MAX_MEMORIES_PER_CATEGORY = 12;
 
 export function createSurvivorBeliefs(): SurvivorBeliefState {
-  return { location: [], danger: [], events: [] };
+  return { location: [], danger: [], events: [], inbox: [] };
 }
 
 function bucket(state: SurvivorBeliefState, category: SurvivorBelief['category']): SurvivorBelief[] {
@@ -31,6 +32,7 @@ function bucket(state: SurvivorBeliefState, category: SurvivorBelief['category']
 
 function ensure(person: Person): SurvivorBeliefState {
   person.beliefs ??= createSurvivorBeliefs();
+  person.beliefs.inbox ??= [];
   return person.beliefs;
 }
 
@@ -38,7 +40,8 @@ function confidenceAt(memory: SurvivorBelief, turn: number): number {
   const age = Math.max(0, turn - memory.updatedTurn);
   const sourceRate = memory.source === 'rumor' ? 13
     : memory.source === 'sound' ? 11
-      : memory.source === 'inference' ? 14
+      : memory.source === 'residue' ? 9
+        : memory.source === 'inference' ? 14
         : memory.category === 'location' ? 17 : 8;
   return Math.max(0, memory.confidence - age * sourceRate);
 }
@@ -176,6 +179,8 @@ export function rememberCorpse(person: Person, room: RoomId, turn: number, bodyI
     mayBeWrong: false,
     turn,
   });
+
+  rememberDangerResidue(person, room, turn, `尸体与拖拽痕迹：${bodyId}`, bodyId);
 }
 
 export function rememberWitnessedEvent(
@@ -202,7 +207,7 @@ export function rememberWitnessedEvent(
 
 function receiveRumor(person: Person, memory: SurvivorBelief, turn: number): void {
   if (memory.hops >= 2) return;
-  remember(person, {
+  const received = remember(person, {
     category: memory.category,
     subjectId: memory.subjectId,
     room: memory.room,
@@ -213,15 +218,19 @@ function receiveRumor(person: Person, memory: SurvivorBelief, turn: number): voi
     mayBeWrong: true,
     turn,
   });
-  const received = bucket(ensure(person), memory.category).find((entry) =>
-    entry.id === `${memory.category}:${memory.subjectId ?? memory.event}:${memory.room}:${memory.event}`,
-  );
-  if (received) received.hops = memory.hops + 1;
+  received.hops = memory.hops + 1;
 }
 
-/**
- * 只有主动喊叫/交流时才传播记忆；只传给同屋或相邻房间的人。
- * 不会在一次事件发生时把消息瞬间广播给全地图。
+/** 现场留下的血迹、拖痕或异常痕迹：只能证明这里发生过危险，不能证明杀手仍在。 */
+export function rememberDangerResidue(
+  person: Person,
+  room: RoomId,
+  turn: number,
+  label = '发现可疑痕迹',
+  subjectId?: string,
+): void/**
+ * 喊叫只建立私有消息队列；消息至少下一回合才会送达，不会瞬间全图广播。
+ * 接收者必须在同屋或相邻房间且没有躲藏。
  */
 export function shareRecentBeliefs(
   people: readonly Person[],
@@ -244,9 +253,38 @@ export function shareRecentBeliefs(
   );
   for (const memory of memories) memory.sharedTurn = turn;
   for (const listener of listeners) {
-    for (const memory of memories) receiveRumor(listener, memory, turn);
+    const inbox = ensure(listener).inbox;
+    for (const memory of memories) {
+      const id = `${speaker.id}:${turn}:${memory.id}`;
+      if (inbox.some((message) => message.id === id)) continue;
+      inbox.push({
+        id,
+        fromId: speaker.id,
+        belief: { ...memory },
+        deliverTurn: turn + 1,
+        expiresTurn: turn + 3,
+      });
+    }
   }
   return listeners.length;
+}
+
+/** NPC 阶段开始时投递到期消息；过期、重复和超过两跳的消息不会被接受。 */
+export function deliverBeliefMessages(person: Person, turn: number): number {
+  const inbox = ensure(person).inbox;
+  let delivered = 0;
+  const pending = [];
+  for (const message of inbox) {
+    if (message.expiresTurn < turn) continue;
+    if (message.deliverTurn > turn) {
+      pending.push(message);
+      continue;
+    }
+    receiveRumor(person, message.belief, turn);
+    delivered += 1;
+  }
+  inbox.splice(0, inbox.length, ...pending);
+  return delivered;
 }
 
 export function decayBeliefs(person: Person, turn: number): void {
