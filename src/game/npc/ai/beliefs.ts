@@ -228,7 +228,32 @@ export function rememberDangerResidue(
   turn: number,
   label = '发现可疑痕迹',
   subjectId?: string,
-): void/**
+): void {
+  remember(person, {
+    category: 'danger',
+    subjectId,
+    room,
+    event: 'danger_residue',
+    label,
+    source: 'residue',
+    confidence: BASE_CONFIDENCE.residue,
+    mayBeWrong: true,
+    turn,
+  });
+  remember(person, {
+    category: 'event',
+    subjectId,
+    room,
+    event: 'residue_found',
+    label,
+    source: 'residue',
+    confidence: BASE_CONFIDENCE.residue,
+    mayBeWrong: true,
+    turn,
+  });
+}
+
+/**
  * 喊叫只建立私有消息队列；消息至少下一回合才会送达，不会瞬间全图广播。
  * 接收者必须在同屋或相邻房间且没有躲藏。
  */
