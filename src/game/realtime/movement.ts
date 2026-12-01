@@ -114,14 +114,14 @@ export function movePlayerRealtime(state: GameState, dx: number, dy: number, del
     if (horizontal && nextY >= doorBandY && nextY <= doorBandY2) {
       const movingRight = nr.left > r.left;
       const edge = movingRight ? r.left + r.width : r.left;
-      if ((movingRight && nx > 0 && nextX >= edge + gap) || (!movingRight && nx < 0 && nextX <= edge - gap)) {
+      if ((movingRight && nx > 0 && nextX >= edge - gap) || (!movingRight && nx < 0 && nextX <= edge + gap)) {
         if (canEnter(state, neighborId)) crossed = neighborId;
       }
     }
     if (vertical && nextX >= doorBandX && nextX <= doorBandX2) {
       const movingDown = nr.top > r.top;
       const edge = movingDown ? r.top + r.height : r.top;
-      if ((movingDown && ny > 0 && nextY >= edge + gap) || (!movingDown && ny < 0 && nextY <= edge - gap)) {
+      if ((movingDown && ny > 0 && nextY >= edge - gap) || (!movingDown && ny < 0 && nextY <= edge + gap)) {
         if (canEnter(state, neighborId)) crossed = neighborId;
       }
     }
