@@ -272,6 +272,8 @@ export interface NpcBelief {
   dangerRooms: Array<{ room: RoomId; confidence: number; lastSeenTurn: number }>;
   events: NpcBeliefEvent[];
   pendingReports: NpcPendingReport[];
+  /** 已处理到的动静时钟，避免同一声响被重复听见。 */
+  lastNoiseClock: number;
 }
 
 export interface Person {
