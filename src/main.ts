@@ -1979,7 +1979,7 @@ window.addEventListener('keydown', (event) => {
 
 window.addEventListener('keyup', (event) => {
   heldMoveKeys.delete(event.key.toLowerCase());
-  if (heldMoveKeys.size === 0) clearHeldMovement();
+  if (!['w', 'a', 's', 'd'].some((key) => heldMoveKeys.has(key))) clearHeldMovement();
 });
 window.addEventListener('blur', clearHeldMovement);
 
