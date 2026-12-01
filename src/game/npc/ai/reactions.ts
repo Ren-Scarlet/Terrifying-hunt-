@@ -88,10 +88,12 @@ export function npcReact(host: NpcHost, state: GameState): void {
     const cannotSense = (effects.undetectable ?? 0) > 0 || (effects.oblivious ?? 0) > 0 || (effects.blind ?? 0) > 0 || !isRoomLit(state, person.room);
     if (cannotSense) continue;
 
-    // 相邻房间只把玩家的动静当作“小幅声响”，不应凭空看见玩家或直接进入逃跑。
-    const distanceToPlayer = roomDistance(person.room, state.playerRoom);
-    if (distanceToPlayer === 1) {
-      rememberSound(person, state.noiseRoom ?? state.playerRoom, state.turn);
+    // 只根据本次真实噪声源判断听觉范围；不能因为玩家在相邻房间，就把任意 noiseRoom 错认成玩家位置。
+    const soundRoom = state.noiseRoom;
+    const soundDistance = soundRoom ? roomDistance(person.room, soundRoom) : Number.POSITIVE_INFINITY;
+    if (soundRoom && soundDistance <= 1) {
+      const soundLabel = soundDistance === 0 ? '同一房间传来清晰动静' : '相邻房间传来模糊动静';
+      rememberSound(person, soundRoom, state.turn, soundLabel);
       if (person.alert < 12) {
         applyAlertEvent(person, 'noise_adjacent');
         person.activity = '听见附近有动静，停下来观察';
