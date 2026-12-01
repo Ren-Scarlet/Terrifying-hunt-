@@ -1091,6 +1091,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
           ${state.huntressAiming ? '<div class="look-prompt hatchet-prompt" role="status"><b>狩猎飞斧瞄准中</b><span>点击地图上可见的站立幸存者。飞斧只能命中当前房间或正前方直线房间内的目标；无法投出的原因会显示在现场反馈中。</span></div>' : ''}
           ${state.barricades.length ? `<div class="look-prompt barricade-prompt" role="status"><b>幸存者放下了木板</b><span>${state.barricades.map((room) => roomName(room)).join('、')}：地图上的橙色高亮标记就是被封住的入口。靠近该房间后点击「破坏木板 · 1 AP」即可通行。</span></div>` : ''}
           ${state.auraTargeting ? '<div class="look-prompt aura-prompt" role="status"><b>恶灵低语 · 必须选择房间</b><span>点击地图任意房间（包括你当前所在的房间）。卡牌已经打出，不能取消或回退。</span></div>' : ''}
+          <div class="realtime-controls-hint" aria-label="实时移动操作">WASD 移动 · 鼠标转向 · Shift 奔跑 · Ctrl 潜行</div>
           <div class="map-viewport">
             <div class="floorplan" style="--ar:${layoutAspectNum().toFixed(4)};aspect-ratio:${layoutAspect()}">
               ${rooms}
