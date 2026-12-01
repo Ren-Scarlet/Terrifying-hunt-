@@ -70,7 +70,7 @@ function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 function blocked(x,y,r){for(const o of obstacles){const cx=clamp(x,o.x,o.x+o.w),cy=clamp(y,o.y,o.y+o.h);if((x-cx)**2+(y-cy)**2<r*r)return true}return false}
 function moveBody(b,dx,dy){if(!blocked(b.x+dx,b.y,b.r))b.x+=dx;if(!blocked(b.x,b.y+dy,b.r))b.y+=dy}
-function segmentBlocked(a,b){const d=dist(a,b),steps=Math.ceil(d/12);for(let i=1;i<steps;i++){const t=i/steps,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;for(const o of walls){if(x>o.x&&x<o.x+o.w&&y>o.y&&y<o.y+o.h)return true}}return false}
+function segmentBlocked(a,b){const d=dist(a,b),steps=Math.ceil(d/12);for(let i=1;i<steps;i++){const t=i/steps,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;for(const o of [...walls,...furniture]){if(x>o.x&&x<o.x+o.w&&y>o.y&&y<o.y+o.h)return true}}return false}
 function angleDiff(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b))}
 function canSee(n){if(!n.alive||player.hidden)return false;const dx=player.x-n.x,dy=player.y-n.y,d=Math.hypot(dx,dy);if(d> (player.crouch?145:285))return false;const a=Math.atan2(dy,dx);if(Math.abs(angleDiff(a,n.angle))>Math.PI*.39)return false;return !segmentBlocked(n,player)}
 function emitNoise(power){noise=Math.max(noise,power);noiseAt={x:player.x,y:player.y};}
