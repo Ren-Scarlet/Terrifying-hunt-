@@ -13,7 +13,7 @@ import type { GameState, Person } from '../../types';
 import { isLocked, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
 import { applyAlertEvent, applyFearEvent, decayFear, isSafe } from './model';
 import type { NpcHost } from './host';
-import { advanceNpcBelief, recordDangerRoom } from './belief';
+import { advanceNpcBelief, recordDangerRoom, beliefDistanceToThreat, believedThreatRoom } from './belief';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -65,7 +65,8 @@ export function npcTurn(host: NpcHost, state: GameState): void {
         .sort((a, b) => roomDistance(person.room, b) - roomDistance(person.room, a));
       const target = targets[0];
       if (target && target !== person.room) {
-        const step = nextStepToward(state, person.room, target, [state.playerRoom]);
+        const knownThreatRoom = believedThreatRoom(person, 35);
+        const step = nextStepToward(state, person.room, target, knownThreatRoom ? [knownThreatRoom] : []);
         if (step) {
           person.room = step;
           person.activity = `带着录像带前往${roomName(target)}的电视`;
@@ -101,7 +102,7 @@ export function npcTurn(host: NpcHost, state: GameState): void {
       const lit = isRoomLit(state, person.room);
       if (!lit) applyFearEvent(person, 'darkness');
       const safe = isSafe({
-        distance: roomDistance(person.room, state.playerRoom),
+        distance: beliefDistanceToThreat(person),
         chased: state.chaseTargetId === person.id || state.chaseCandidateId === person.id,
         lit,
       });
