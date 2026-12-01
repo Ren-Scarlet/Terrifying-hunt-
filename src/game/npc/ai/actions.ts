@@ -58,11 +58,12 @@ function fleeTargetFor(state: GameState, person: Person, threatRoom: RoomId | nu
       && !isLocked(state, room) && canStand(state, room)
       && !state.barricades.includes(room)
       && nextStepToward(state, person.room, room, threatRoom ? [threatRoom] : []) !== null)
-    .sort((a, b) =>
-      threatRoom ? roomDistance(b, threatRoom) - roomDistance(a, threatRoom) : roomDistance(person.room, a) - roomDistance(person.room, b)
-      || roomDistance(person.room, a) - roomDistance(person.room, b)
-      || a.localeCompare(b),
-    );
+    .sort((a, b) => {
+      const threatDistance = threatRoom
+        ? roomDistance(b, threatRoom) - roomDistance(a, threatRoom)
+        : roomDistance(person.room, a) - roomDistance(person.room, b);
+      return threatDistance || roomDistance(person.room, a) - roomDistance(person.room, b) || a.localeCompare(b);
+    });
 
   const selected = candidates[0] ?? null;
   if (selected) targets.set(person.id, selected);
@@ -160,10 +161,12 @@ export function fleeAway(
   if (!destination) {
     const forwardOptions = options.filter((room) => room !== person.lastFleeRoom);
     const candidates = forwardOptions.length ? forwardOptions : options;
-    destination = [...candidates].sort((a, b) =>
-      threatRoom ? roomDistance(b, threatRoom) - roomDistance(a, threatRoom) : roomDistance(person.room, a) - roomDistance(person.room, b) ||
-      a.localeCompare(b),
-    )[0];
+    destination = [...candidates].sort((a, b) => {
+      const threatDistance = threatRoom
+        ? roomDistance(b, threatRoom) - roomDistance(a, threatRoom)
+        : roomDistance(person.room, a) - roomDistance(person.room, b);
+      return threatDistance || a.localeCompare(b);
+    })[0];
   }
   if (!destination) return false;
   person.lastFleeRoom = fromId;
@@ -181,8 +184,8 @@ export function fleeAway(
   let nextSteps = fleeNextSteps.get(state);
   if (!nextSteps) { nextSteps = new Map<string, RoomId>(); fleeNextSteps.set(state, nextSteps); }
   const nextAfterMove = strategicTarget
-    ? nextStepToward(state, person.room, strategicTarget, [state.playerRoom, fromId])
-      ?? nextStepToward(state, person.room, strategicTarget, [state.playerRoom])
+    ? nextStepToward(state, person.room, strategicTarget, [...(threatRoom ? [threatRoom] : []), fromId])
+      ?? nextStepToward(state, person.room, strategicTarget, threatRoom ? [threatRoom] : [])
     : null;
   if (nextAfterMove) nextSteps.set(person.id, nextAfterMove);
   else nextSteps.delete(person.id);
