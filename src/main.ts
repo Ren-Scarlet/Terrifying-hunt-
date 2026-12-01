@@ -340,6 +340,7 @@ function realtimeMovementFrame(now: number): void {
   }
   scene?.setPlayerPose(pose.x, pose.y, pose.facing);
   if (game.playerRoom !== previousRoom) {
+    onRealtimePlayerEnter(game);
     playStep();
     render();
   }
