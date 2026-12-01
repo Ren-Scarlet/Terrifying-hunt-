@@ -352,6 +352,8 @@ export interface Person {
   lastWitnessedEventClock?: number;
   /** 已经看见过尸体的房间，避免反复受惊 */
   seenCorpseRooms?: RoomId[];
+  /** 已经调查过的血迹/拖痕 ID，避免每回合重复刷新同一条残留记忆。 */
+  seenResidueIds?: string[];
   /** 最近一次听到谁呼喊；用于后续区分亲眼所见与他人告知。 */
   lastHeardFrom?: string;
   lastHeardRoom?: RoomId;
