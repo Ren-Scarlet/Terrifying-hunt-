@@ -15,7 +15,7 @@ import type { GameState, Person, RoomId } from '../../types';
 import { isLocked, isObstacle, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
 import type { NpcHost } from './host';
 import { applyAlertEvent } from './model';
-import { recordNoise, recordSighting, recordSupernaturalSense } from './belief';
+import { recordNoise, recordSighting, recordSupernaturalSense, ensureNpcBelief } from './belief';
 import { ambushActive, effectiveFearRadius, playerIsHidden, wantsToLeave } from './predicates';
 
 /** 幸存者亲眼目击的事件类型 */
@@ -84,18 +84,28 @@ export function npcReact(host: NpcHost, state: GameState): void {
     if (person.blockedTurns > 0 || state.pinnedPeople.includes(person.id)) continue;
     if ((person.startleTurns ?? 0) > 0) continue;
     const effects = person.statusEffects ?? {};
-    const cannotSense = (effects.undetectable ?? 0) > 0 || (effects.oblivious ?? 0) > 0 || (effects.blind ?? 0) > 0 || !isRoomLit(state, person.room);
-    if (cannotSense) continue;
-
-    // 相邻房间只把玩家的动静当作“小幅声响”，不应凭空看见玩家或直接进入逃跑。
-    const distanceToPlayer = roomDistance(person.room, state.playerRoom);
-    if (distanceToPlayer === 1) {
-      recordNoise(person, state.playerRoom, state.turn, 42);
-      if (person.alert < 12) {
-        applyAlertEvent(person, 'noise_adjacent');
-        person.activity = '听见附近有动静，停下来观察';
+    // 听觉与视线分开：黑暗、失明不会让 NPC 失聪；每人只处理自己尚未听过的最新动静。
+    const belief = ensureNpcBelief(person);
+    if ((effects.oblivious ?? 0) <= 0) {
+      const heard = [...state.disturbances]
+        .filter((event) => event.clock > belief.lastNoiseClock && state.turn - event.turn <= 1
+          && event.room !== person.room && roomDistance(person.room, event.room) <= 2)
+        .sort((a, b) => b.clock - a.clock)[0];
+      if (heard) {
+        const distance = roomDistance(person.room, heard.room);
+        const fearPenalty = person.fear >= 85 ? 12 : person.fear >= 60 ? 6 : 0;
+        const focusBonus = person.alert >= 75 ? 8 : 0;
+        const confidence = Math.max(12, Math.min(58, (distance === 1 ? 48 : 30) + focusBonus - fearPenalty));
+        recordNoise(person, heard.room, state.turn, confidence, heard.clock);
+        if (distance === 1 && person.alert < 12) {
+          applyAlertEvent(person, 'noise_adjacent');
+          person.activity = '听见附近有动静，停下来观察';
+        }
       }
     }
+    const cannotSee = (effects.undetectable ?? 0) > 0 || (effects.oblivious ?? 0) > 0
+      || (effects.blind ?? 0) > 0 || !isRoomLit(state, person.room);
+    if (cannotSee) continue;
 
     // 同房间的目击者也要有动作：刚被砍的那个人本回合已经反应过，不重复。
     // 只依据持久认知阶段判断是否进入恐慌；不能用进门刚增加的 alert 反过来触发即时逃跑。
