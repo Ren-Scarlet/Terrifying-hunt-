@@ -97,6 +97,7 @@ export function npcReact(host: NpcHost, state: GameState): void {
         const focusBonus = person.alert >= 75 ? 8 : 0;
         const confidence = Math.max(12, Math.min(58, (distance === 1 ? 48 : 30) + focusBonus - fearPenalty));
         recordNoise(person, heard.room, state.turn, confidence, heard.clock);
+        person.activity = distance === 1 ? '听见隔壁传来动静，记住声音方向' : '听见远处有动静，暂时无法确认来源';
         if (distance === 1 && person.alert < 12) {
           applyAlertEvent(person, 'noise_adjacent');
           person.activity = '听见附近有动静，停下来观察';
