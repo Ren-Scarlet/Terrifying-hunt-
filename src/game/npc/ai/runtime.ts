@@ -19,6 +19,7 @@ import type { NpcHost } from './host';
 import { canPlaceBarricade } from './predicates';
 import { nearestRoom, survivorArchetypeOf } from './archetypes';
 import { dailyRoutineFor } from './routines';
+import { bestInvestigationRoom, strongestDangerBelief, strongestKillerLocation } from './beliefs';
 
 /** 每个幸存者的追逐体力（按 id 记，避免往存档结构里加字段） */
 const chaseStates = new WeakMap<GameState, Map<string, ChaseState>>();
@@ -57,14 +58,10 @@ function buildContext(state: GameState, person: Person): DecisionContext {
     && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
   );
   const phoneTargetRoom = nearestRoom(person.room, workingPhoneRooms, roomDistance);
-  const noiseRoom = state.noiseRoom;
-  const investigateRoom = noiseRoom
-    && noiseRoom !== person.room
-    && noiseRoom !== state.playerRoom
-    && roomDistance(person.room, noiseRoom) <= 2
-    && nextStepToward(state, person.room, noiseRoom, [state.playerRoom]) !== null
-      ? noiseRoom
-      : null;
+  // 调查目标来自这个幸存者自己的记忆，而不是读取全局 noiseRoom。
+  const investigateRoom = bestInvestigationRoom(person, state.turn, person.room, roomDistance);
+  const killerBelief = strongestKillerLocation(person, state.turn);
+  const dangerBelief = strongestDangerBelief(person, state.turn);
 
   return {
     alert: person.alert,
@@ -74,6 +71,10 @@ function buildContext(state: GameState, person: Person): DecisionContext {
     hideTargetRoom,
     phoneTargetRoom,
     investigateRoom,
+    knownKillerRoom: killerBelief?.room ?? null,
+    killerLocationConfidence: killerBelief?.confidence ?? 0,
+    knownDangerRoom: dangerBelief?.room ?? null,
+    dangerConfidence: dangerBelief?.confidence ?? 0,
     control: person.hp <= 0 ? 'downed' : person.blockedTurns > 0 ? 'stunned' : 'normal',
     sameRoomKiller: person.room === state.playerRoom,
     justAttacked: state.lastAttackedId === person.id && person.alert >= 100,
@@ -118,6 +119,8 @@ function dailyMove(state: GameState, person: Person): boolean {
     .filter(({ room }) =>
       activeRooms.has(room)
       && room !== state.playerRoom
+      && !(strongestDangerBelief(person, state.turn)?.confidence && strongestDangerBelief(person, state.turn)!.confidence >= 65 && room === strongestDangerBelief(person, state.turn)!.room)
+      && !(strongestKillerLocation(person, state.turn)?.confidence && strongestKillerLocation(person, state.turn)!.confidence >= 65 && room === strongestKillerLocation(person, state.turn)!.room)
       && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
     )
     .map(({ room, index }) => {
@@ -196,6 +199,21 @@ function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKi
       return moveTowardRoom(state, person, ctx.phoneTargetRoom, '正赶往电话旁报警');
     case 'investigate':
       return moveTowardRoom(state, person, ctx.investigateRoom, '循着刚才的动静前去查看');
+    case 'avoid_danger': {
+      const dangerRoom = (ctx.dangerConfidence ?? 0) >= (ctx.killerLocationConfidence ?? 0)
+        ? ctx.knownDangerRoom
+        : ctx.knownKillerRoom;
+      const exits = (ROOM_MAP[person.room]?.neighbors ?? [])
+        .filter((room) => room !== state.playerRoom)
+        .map((room) => ({ room, step: nextStepToward(state, person.room, room, [state.playerRoom]) }))
+        .filter((entry): entry is { room: RoomId; step: RoomId } => entry.step !== null)
+        .sort((a, b) => roomDistance(b.room, dangerRoom ?? person.room) - roomDistance(a.room, dangerRoom ?? person.room));
+      const exit = exits[0];
+      if (!exit) return false;
+      person.room = exit.step;
+      person.activity = '根据自己的记忆避开曾经出现危险的房间';
+      return true;
+    }
     case 'barricade':
       return host.barricadeRoom(state, person);
     case 'lock':
