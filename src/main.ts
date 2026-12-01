@@ -1,5 +1,6 @@
 import './style.css';
 import { facePlayerRealtime, getRealtimePlayerPose, movePlayerRealtime } from './game/realtime/movement';
+import { advanceRealtimeNpcMovement, getRealtimeNpcPosition } from './game/realtime/npcMovement';
 import './ui/immersive.css';
 import './ui/mobile-shell.css';
 import { applyMobileGameLayout } from './ui/mobile-layout';
@@ -1979,6 +1980,30 @@ window.addEventListener('keyup', (event) => {
   if (!['w', 'a', 's', 'd'].some((key) => heldMoveKeys.has(key))) clearHeldMovement();
 });
 window.addEventListener('blur', clearHeldMovement);
+
+// NPC 世界坐标独立于玩家输入持续推进；AI 只更新目的房间，不再让头像瞬间跳房。
+let npcMovementLast = 0;
+window.setInterval(() => {
+  if (!game || !inGame() || game.phase !== 'playing') {
+    npcMovementLast = 0;
+    return;
+  }
+  const now = performance.now();
+  const delta = npcMovementLast ? Math.min(0.05, (now - npcMovementLast) / 1000) : 0.04;
+  npcMovementLast = now;
+  advanceRealtimeNpcMovement(game, delta);
+  app.querySelectorAll<HTMLElement>('.realtime-npc[data-person-id]').forEach((marker) => {
+    const person = game!.people.find((candidate) => candidate.id === marker.dataset.personId);
+    if (!person || person.hp <= 0 || person.hidden) {
+      marker.hidden = true;
+      return;
+    }
+    const position = getRealtimeNpcPosition(person);
+    marker.style.left = position.x + '%';
+    marker.style.top = position.y + '%';
+    marker.hidden = !isRoomVisible(game!, position.room);
+  });
+}, 40);
 
 // NPC 不再等玩家结束回合：每隔数秒执行一次原有 AI 世界节拍。
 window.setInterval(() => {
