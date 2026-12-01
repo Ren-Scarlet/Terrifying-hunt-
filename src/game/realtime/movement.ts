@@ -43,19 +43,45 @@ function canOccupy(roomId: RoomId, x: number, y: number): boolean {
   const room = ROOM_MAP[roomId].rect;
   for (const prop of PROPS[roomId] ?? []) {
     if (!SOLID_PROPS.has(prop.k)) continue;
+    // 用旋转后的真实矩形检测圆形角色，不再用扩大过头的轴对齐包围盒。
     const angle = ((prop.rot ?? 0) * Math.PI) / 180;
-    const halfW = (Math.abs(Math.cos(angle)) * prop.w + Math.abs(Math.sin(angle)) * prop.h) * room.width / 2;
-    const halfH = (Math.abs(Math.sin(angle)) * prop.w + Math.abs(Math.cos(angle)) * prop.h) * room.height / 2;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
     const centerX = room.left + prop.x * room.width;
     const centerY = room.top + prop.y * room.height;
-    if (
-      x + PLAYER_RADIUS > centerX - halfW &&
-      x - PLAYER_RADIUS < centerX + halfW &&
-      y + PLAYER_RADIUS > centerY - halfH &&
-      y - PLAYER_RADIUS < centerY + halfH
-    ) return false;
+    const dx = x - centerX;
+    const dy = y - centerY;
+    const localX = dx * cos + dy * sin;
+    const localY = -dx * sin + dy * cos;
+    const halfW = prop.w * room.width / 2;
+    const halfH = prop.h * room.height / 2;
+    const closestX = clamp(localX, -halfW, halfW);
+    const closestY = clamp(localY, -halfH, halfH);
+    if (Math.hypot(localX - closestX, localY - closestY) < PLAYER_RADIUS) return false;
   }
   return true;
+}
+
+/** 门口被家具挤住时，在门内侧寻找最近的真实空位，避免整间房间都进不去。 */
+function nearestFreeEntry(roomId: RoomId, x: number, y: number): { x: number; y: number } | null {
+  const room = ROOM_MAP[roomId].rect;
+  const minX = room.left + 0.8;
+  const maxX = room.left + room.width - 0.8;
+  const minY = room.top + 0.8;
+  const maxY = room.top + room.height - 0.8;
+  for (let radius = 0; radius <= 3.2; radius += 0.25) {
+    const count = Math.max(1, Math.ceil(radius * 8));
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count;
+      const candidateX = clamp(x + Math.cos(angle) * radius, minX, maxX);
+      const candidateY = clamp(y + Math.sin(angle) * radius, minY, maxY);
+      if (canOccupy(roomId, candidateX, candidateY)) return { x: candidateX, y: candidateY };
+    }
+    if (radius === 0 && canOccupy(roomId, clamp(x, minX, maxX), clamp(y, minY, maxY))) {
+      return { x: clamp(x, minX, maxX), y: clamp(y, minY, maxY) };
+    }
+  }
+  return null;
 }
 
 function canEnter(state: GameState, room: RoomId): boolean {
@@ -143,9 +169,10 @@ export function movePlayerRealtime(state: GameState, dx: number, dy: number, del
       entryX = clamp(nextX, nr.left + 0.7, nr.left + nr.width - 0.7);
       entryY = ny > 0 ? nr.top + 0.55 : nr.top + nr.height - 0.55;
     }
-    if (canOccupy(state.playerRoom, nextX, nextY) && canOccupy(crossed, entryX, entryY)) {
-      current.x = entryX;
-      current.y = entryY;
+    const safeEntry = nearestFreeEntry(crossed, entryX, entryY);
+    if (canOccupy(state.playerRoom, nextX, nextY) && safeEntry) {
+      current.x = safeEntry.x;
+      current.y = safeEntry.y;
       if (!state.explored.includes(crossed)) state.explored.push(crossed);
     } else {
       state.playerRoom = previous;
