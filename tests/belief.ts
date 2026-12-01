@@ -39,7 +39,7 @@ check('听见动静只形成低置信线索', listener.belief?.confidence === 42
 const discoverer = person();
 recordDangerRoom(discoverer, 'basement', 1, 70);
 check('发现尸体只记危险区域，不泄露杀手位置',
-  discoverer.belief?.dangerRooms[0]?.room === 'basement' && discoverer.belief.killerRoom === null);
+  discoverer.belief?.dangerRooms[0]?.room === 'basement' && discoverer.belief?.killerRoom === null);
 
 const informed = person();
 recordReport(informed, 'study', 3, 'witness-1');
@@ -47,7 +47,7 @@ advanceNpcBelief(informed, 3);
 check('同伴报告不会在发出当回合立即送达', informed.belief?.killerRoom === null);
 advanceNpcBelief(informed, 4);
 check('同伴报告下一回合送达，但仍低于确认阈值',
-  informed.belief?.killerRoom === 'study' && informed.belief.confidence === 48 && believedThreatRoom(informed) === null);
+  informed.belief?.killerRoom === 'study' && informed.belief?.confidence === 48 && believedThreatRoom(informed) === null);
 
 console.log(`\nNPC 信念 ${pass} 通过 / ${fail} 失败`);
 if (fail > 0) process.exitCode = 1;
