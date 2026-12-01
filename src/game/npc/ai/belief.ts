@@ -4,6 +4,7 @@
  * 这里只处理情报，不读取 GameState，也不判断真实玩家位置。
  * 事件来源不同，置信度与衰减速度不同；尸体只证明房间危险，不证明杀手仍在那里。
  */
+import { roomDistance } from '../../navigation';
 import type { NpcBelief, NpcBeliefEvent, NpcBeliefSource, Person, RoomId } from '../../types';
 
 const clamp = (value: number) => Math.max(0, Math.min(100, Math.round(value)));
@@ -17,6 +18,7 @@ export function createNpcBelief(): NpcBelief {
     dangerRooms: [],
     events: [],
     pendingReports: [],
+    lastNoiseClock: -1,
   };
 }
 
@@ -51,9 +53,10 @@ export function recordSupernaturalSense(person: Person, room: RoomId, turn: numb
   remember(belief, { kind: 'sighting', room, turn, confidence: 100 });
 }
 
-export function recordNoise(person: Person, room: RoomId, turn: number, confidence = 42): void {
+export function recordNoise(person: Person, room: RoomId, turn: number, confidence = 42, clock?: number): void {
   const belief = ensureNpcBelief(person);
   setThreat(belief, room, turn, confidence, 'noise');
+  if (clock !== undefined) belief.lastNoiseClock = Math.max(belief.lastNoiseClock, clock);
   remember(belief, { kind: 'noise', room, turn, confidence });
 }
 
@@ -99,6 +102,12 @@ export function advanceNpcBelief(person: Person, turn: number): void {
     .map((entry) => ({ ...entry, confidence: clamp(entry.confidence - (entry.lastSeenTurn < turn ? 4 : 0)) }))
     .filter((entry) => entry.confidence >= 12);
   belief.events = belief.events.filter((event) => turn - event.turn <= 6);
+}
+
+/** NPC 只能按自己掌握的线索估算威胁距离；没有线索时视为未知，而非读取真实位置。 */
+export function beliefDistanceToThreat(person: Person): number {
+  const room = believedThreatRoom(person, 35);
+  return room ? roomDistance(person.room, room) : Number.POSITIVE_INFINITY;
 }
 
 /** 只有达到确认阈值的情报，才能让 NPC 把某个房间当作杀手当前所在位置。 */
