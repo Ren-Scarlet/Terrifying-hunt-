@@ -790,8 +790,8 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
           const routine = dailyRoutineFor(archetypeId, state.turn);
           const locationBelief = strongestKillerLocation(p, state.turn);
           const dangerBelief = strongestDangerBelief(p, state.turn);
-          const recentBeliefs = (p.beliefs?.events ?? []).slice().sort((a, b) => b.updatedTurn - a.updatedTurn).slice(0, 2);
-          const sourceLabel = (source: 'sight' | 'sound' | 'corpse' | 'rumor' | 'inference') => ({ sight: '亲眼目击', sound: '声音线索', corpse: '发现尸体', rumor: '他人传闻', inference: '个人推测' }[source]);
+          const recentBeliefs = (p.beliefs?.events ?? []).slice().sort((a, b) => b.updatedTurn - a.updatedTurn).slice(0, 4);
+          const sourceLabel = (source: 'sight' | 'sound' | 'corpse' | 'residue' | 'rumor' | 'inference') => ({ sight: '亲眼目击', sound: '声音线索', corpse: '发现尸体', residue: '现场残留', rumor: '他人传闻', inference: '个人推测' }[source]);
           const stateLabel = p.hp <= 0 ? '倒地' : p.hidden ? '躲藏中' : p.escapeProgress > 0 ? '正在逃生' : '行动中';
           const explanation = p.hp <= 0 ? '倒地状态：等待救援或流血结算。'
             : p.hidden ? '躲藏状态：暂时留在柜中，警戒会逐渐下降。'
@@ -803,11 +803,11 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
             <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${escape(p.name)} · ${archetype.name}</b><small style="color:#e4bf7d">${stateLabel}</small></div>
             <div style="font-size:11px;color:#c4b49f;margin:4px 0">${escape(archetype.description)}</div>
             <div style="font-size:12px;line-height:1.65">真实位置：${escape(roomName(p.room))}　生命：${p.hp}/4<br>警戒：${p.alert}/100　恐惧：${p.fear}/100　${p.armed ? '持有武器' : '未持武器'}<br>当前行为：<b>${escape(p.activity || '暂无')}</b></div>
-            <div style="font-size:11px;line-height:1.55;color:#e5cfa8;margin-top:5px"><b>行为解释：</b>${escape(explanation)}</div>
+            <div style="font-size:11px;line-height:1.55;color:#e5cfa8;margin-top:5px"><b>行为解释：</b>${escape(explanation)}<br><b>实际决策原因：</b>${escape(p.decisionReason ?? '尚未执行决策')}</div>
             <div style="font-size:11px;line-height:1.6;color:#c6d8d0;margin-top:6px;border-top:1px solid rgba(180,200,185,.2);padding-top:5px">
               <b>个人信念：</b>位置判断：${locationBelief ? `${escape(roomName(locationBelief.room))}（${locationBelief.confidence}% · ${sourceLabel(locationBelief.source)}）` : '未知'}<br>
               危险判断：${dangerBelief ? `${escape(roomName(dangerBelief.room))}（${dangerBelief.confidence}% · ${sourceLabel(dangerBelief.source)}）` : '暂无明确危险地点'}<br>
-              近期记忆：${recentBeliefs.length ? recentBeliefs.map(memory => `${escape(memory.label)}（${sourceLabel(memory.source)}）`).join('；') : '暂无'}
+              近期记忆：${recentBeliefs.length ? recentBeliefs.map(memory => `${escape(memory.label)}（${sourceLabel(memory.source)} · ${Math.max(0, state.turn - memory.updatedTurn)} 回合前 · ${memory.confidence}%）`).join('；') : '暂无'}<br>待接收传闻：${p.beliefs?.inbox.length ?? 0} 条
             </div>
             ${p.lastFleeRoom ? `<div style="font-size:11px;color:#b9aa96;margin-top:3px">上次逃离房间：${escape(roomName(p.lastFleeRoom))}</div>` : ''}
           </article>`;
