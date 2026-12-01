@@ -3,6 +3,7 @@ import { roomDistance } from '../navigation';
 import { ESCAPE_ROOMS } from '../constants';
 import { ENTRY_ROOM, EXIT_ROOM, OBSTACLE_ROOMS, ROOMS } from '../rooms';
 import { SPECIAL_SURVIVORS, SURVIVOR_MAP, SURVIVORS } from '../survivors';
+import { createSurvivorBeliefs } from './ai/beliefs';
 import {
   assignSurvivorArchetype,
   createSurvivorArchetypeRoster,
@@ -31,6 +32,7 @@ function makePerson(
     id: s.id,
     name: s.name,
     role,
+    beliefs: createSurvivorBeliefs(),
     room,
     hp,
     marked,
