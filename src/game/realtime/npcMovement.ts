@@ -15,6 +15,7 @@ type Motion = {
   targetRoom: RoomId;
   route: Array<{ x: number; y: number; room: RoomId }>;
   waypoint: number;
+  roamCount: number;
 };
 
 const motions = new Map<string, Motion>();
@@ -89,10 +90,35 @@ function stableOffset(id: string): { x: number; y: number } {
 function roomPoint(room: RoomId, id: string): { x: number; y: number } {
   const rect = ROOM_MAP[room].rect;
   const offset = stableOffset(id);
-  return {
+  const center = {
     x: rect.left + rect.width * 0.5 + offset.x,
     y: rect.top + rect.height * 0.5 + offset.y,
   };
+  if (canNpcOccupy(room, center.x, center.y)) return center;
+  for (let radius = 0.5; radius <= 4; radius += 0.5) {
+    for (let i = 0; i < 24; i++) {
+      const angle = (Math.PI * 2 * i) / 24;
+      const candidate = { x: center.x + Math.cos(angle) * radius, y: center.y + Math.sin(angle) * radius };
+      if (canNpcOccupy(room, candidate.x, candidate.y)) return candidate;
+    }
+  }
+  return { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.5 };
+}
+
+/** NPC 到达 AI 指定房间后不会原地站桩，而是在房间内继续巡走。 */
+function nextRoamPoint(room: RoomId, id: string, count: number, from: { x: number; y: number }): { x: number; y: number } {
+  const rect = ROOM_MAP[room].rect;
+  let seed = 0;
+  for (const ch of `${id}:${count}`) seed = (seed * 33 + ch.charCodeAt(0)) >>> 0;
+  for (let attempt = 0; attempt < 28; attempt++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const x = rect.left + (0.16 + (seed / 0xffffffff) * 0.68) * rect.width;
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const y = rect.top + (0.16 + (seed / 0xffffffff) * 0.68) * rect.height;
+    if (Math.hypot(x - from.x, y - from.y) < 1.8) continue;
+    if (canNpcOccupy(room, x, y)) return { x, y };
+  }
+  return roomPoint(room, id);
 }
 
 function doorPoint(from: RoomId, to: RoomId, id: string): { x: number; y: number } {
@@ -167,7 +193,7 @@ function ensureMotion(person: Person): Motion {
   let motion = motions.get(person.id);
   if (!motion) {
     const point = roomPoint(person.room, person.id);
-    motion = { ...point, room: person.room, targetRoom: person.room, route: [], waypoint: 0 };
+    motion = { ...point, room: person.room, targetRoom: person.room, route: [], waypoint: 0, roamCount: 0 };
     motions.set(person.id, motion);
   }
   if (motion.targetRoom !== person.room) {
@@ -225,6 +251,14 @@ export function advanceRealtimeNpcMovement(state: GameState, deltaSeconds: numbe
       motion.x = point.x;
       motion.y = point.y;
       motion.room = motion.targetRoom;
+    }
+    // 当前 AI 决策节拍只决定目的房间；在下一次决策前，NPC 仍持续在房间内巡走。
+    if (motion.waypoint >= motion.route.length && motion.room === motion.targetRoom) {
+      const target = nextRoamPoint(motion.room, person.id, motion.roamCount++, { x: motion.x, y: motion.y });
+      if (Math.hypot(target.x - motion.x, target.y - motion.y) > 0.8) {
+        motion.route = [{ ...target, room: motion.room }];
+        motion.waypoint = 0;
+      }
     }
   }
 }
