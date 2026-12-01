@@ -373,7 +373,8 @@ export function advanceRealtimeNpcMovement(state: GameState, deltaSeconds: numbe
     if (motion.waypoint >= motion.route.length && motion.room === motion.targetRoom) {
       const target = nextRoamPoint(motion.room, person.id, motion.roamCount++, { x: motion.x, y: motion.y });
       if (Math.hypot(target.x - motion.x, target.y - motion.y) > 0.8) {
-        motion.route = [{ ...target, room: motion.room }];
+        const path = findRoomWalkPath(motion.room, { x: motion.x, y: motion.y }, target);
+        motion.route = path.map((point) => ({ ...point, room: motion.room }));
         motion.waypoint = 0;
       }
     }
