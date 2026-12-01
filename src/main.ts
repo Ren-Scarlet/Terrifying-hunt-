@@ -1,5 +1,5 @@
 import './style.css';
-import { getRealtimePlayerPose, movePlayerRealtime } from './game/realtime/movement';
+import { facePlayerRealtime, getRealtimePlayerPose, movePlayerRealtime } from './game/realtime/movement';
 import './ui/immersive.css';
 import './ui/mobile-shell.css';
 import { applyMobileGameLayout } from './ui/mobile-layout';
@@ -331,7 +331,8 @@ function realtimeMovementFrame(now: number): void {
   const dx = (heldMoveKeys.has('d') ? 1 : 0) - (heldMoveKeys.has('a') ? 1 : 0);
   const dy = (heldMoveKeys.has('s') ? 1 : 0) - (heldMoveKeys.has('w') ? 1 : 0);
   const previousRoom = game.playerRoom;
-  const pose = movePlayerRealtime(game, dx, dy, elapsed);
+  const speedMultiplier = heldMoveKeys.has('shift') ? 1.45 : heldMoveKeys.has('control') ? 0.55 : 1;
+  const pose = movePlayerRealtime(game, dx, dy, elapsed, speedMultiplier);
   const marker = app.querySelector<HTMLElement>('.player-marker');
   if (marker) {
     marker.style.left = pose.x + '%';
@@ -1969,11 +1970,11 @@ window.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement | null;
   if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
   const key = event.key.toLowerCase();
-  if (!['w', 'a', 's', 'd'].includes(key)) return;
+  if (!['w', 'a', 's', 'd', 'shift', 'control'].includes(key)) return;
   if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting) return;
   event.preventDefault();
   heldMoveKeys.add(key);
-  startRealtimeMovement();
+  if (['w', 'a', 's', 'd'].includes(key)) startRealtimeMovement();
 });
 
 window.addEventListener('keyup', (event) => {
@@ -1981,6 +1982,20 @@ window.addEventListener('keyup', (event) => {
   if (heldMoveKeys.size === 0) clearHeldMovement();
 });
 window.addEventListener('blur', clearHeldMovement);
+
+app.addEventListener('pointermove', (event) => {
+  if (!game || !inGame() || game.phase !== 'playing') return;
+  const floorplan = (event.target as HTMLElement | null)?.closest<HTMLElement>('.floorplan');
+  if (!floorplan) return;
+  const bounds = floorplan.getBoundingClientRect();
+  if (bounds.width <= 0 || bounds.height <= 0) return;
+  const pose = getRealtimePlayerPose(game);
+  const playerX = bounds.left + (pose.x / 100) * bounds.width;
+  const playerY = bounds.top + (pose.y / 100) * bounds.height;
+  const angle = Math.atan2(event.clientY - playerY, event.clientX - playerX);
+  const faced = facePlayerRealtime(game, angle);
+  scene?.setPlayerPose(faced.x, faced.y, faced.facing);
+});
 // 窗口尺寸变化时底部动作条高度会变，杀手面板的位置跟着重新量一次。
 // 配件工坊：文本框、效果行、图标与 JSON 导入
 document.addEventListener('input', (event) => {
