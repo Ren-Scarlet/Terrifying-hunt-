@@ -15,7 +15,7 @@ import type { GameState, Person, RoomId } from '../../types';
 import { isLocked, isObstacle, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
 import type { NpcHost } from './host';
 import { applyAlertEvent } from './model';
-import { rememberKillerSighting, rememberSound, rememberWitnessedEvent, shareRecentBeliefs } from './beliefs';
+import { interpretSoundRoom, rememberKillerSighting, rememberSound, rememberWitnessedEvent, shareRecentBeliefs } from './beliefs';
 import { ambushActive, effectiveFearRadius, playerIsHidden, wantsToLeave } from './predicates';
 
 /** 幸存者亲眼目击的事件类型 */
@@ -92,8 +92,10 @@ export function npcReact(host: NpcHost, state: GameState): void {
     const soundRoom = state.noiseRoom;
     const soundDistance = soundRoom ? roomDistance(person.room, soundRoom) : Number.POSITIVE_INFINITY;
     if (soundRoom && soundDistance <= 1) {
-      const soundLabel = soundDistance === 0 ? '同一房间传来清晰动静' : '相邻房间传来模糊动静';
-      rememberSound(person, soundRoom, state.turn, soundLabel);
+      const perceivedRoom = interpretSoundRoom(person, person.room, soundRoom, state.turn, ROOM_MAP[person.room]?.neighbors ?? []);
+      const misheard = perceivedRoom !== soundRoom;
+      const soundLabel = misheard ? '听错了方向，误以为声音来自这里' : soundDistance === 0 ? '同一房间传来清晰动静' : '相邻房间传来模糊动静';
+      rememberSound(person, perceivedRoom, state.turn, soundLabel);
       if (person.alert < 12) {
         applyAlertEvent(person, 'noise_adjacent');
         person.activity = '听见附近有动静，停下来观察';
@@ -143,7 +145,10 @@ export function npcWitnessEvent(host: NpcHost,
       person.id !== subjectId &&
       person.hp > 0 &&
       !person.hidden &&
-      person.room === room,
+      person.room === room &&
+      isRoomLit(state, room) &&
+      (person.statusEffects?.blind ?? 0) <= 0 &&
+      (person.statusEffects?.oblivious ?? 0) <= 0,
   );
   const attackVictim = event === 'attack' ? state.people.find((person) => person.id === subjectId && person.role !== 'police') : undefined;
   const victimSawAttack = !!attackVictim && attackVictim.room === room && !attackVictim.hidden
