@@ -12,7 +12,7 @@ import { nextStepToward } from '../../world/pathfinding';
 import type { GameState, Person } from '../../types';
 import { isLocked, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
 import { applyAlertEvent, applyFearEvent, decayFear, isSafe } from './model';
-import { decayBeliefs, rememberCorpse } from './beliefs';
+import { decayBeliefs, deliverBeliefMessages, rememberCorpse } from './beliefs';
 import type { NpcHost } from './host';
 
 function clamp(value: number, min: number, max: number): number {
@@ -28,6 +28,7 @@ export function npcTurn(host: NpcHost, state: GameState): void {
   for (const person of [...npcs(state)]) {
     if (state.result) return;
     if (!state.people.some((p) => p.id === person.id)) continue;
+    deliverBeliefMessages(person, state.turn);
     decayBeliefs(person, state.turn);
     const totemIndex = state.totems.indexOf(person.room);
     if (totemIndex >= 0 && person.hp > 0 && person.alert >= 25 && (person.id.charCodeAt(0) + state.turn) % 2 === 0) {
