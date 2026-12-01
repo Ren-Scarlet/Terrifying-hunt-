@@ -72,6 +72,64 @@ function blocked(x,y,r){for(const o of obstacles){const cx=clamp(x,o.x,o.x+o.w),
 function moveBody(b,dx,dy){if(!blocked(b.x+dx,b.y,b.r))b.x+=dx;if(!blocked(b.x,b.y+dy,b.r))b.y+=dy}
 function segmentBlocked(a,b){const d=dist(a,b),steps=Math.ceil(d/12);for(let i=1;i<steps;i++){const t=i/steps,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;for(const o of [...walls,...furniture]){if(x>o.x&&x<o.x+o.w&&y>o.y&&y<o.y+o.h)return true}}return false}
 function angleDiff(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b))}
+/* A* 网格寻路：NPC 不再直线撞墙，所有行为共用这套导航。 */
+const NAV=36, NAV_COLS=Math.ceil(W/NAV), NAV_ROWS=Math.ceil(H/NAV);
+function navCell(x,y){return {x:clamp(Math.floor(x/NAV),0,NAV_COLS-1),y:clamp(Math.floor(y/NAV),0,NAV_ROWS-1)}}
+function navCenter(c){return {x:c.x*NAV+NAV/2,y:c.y*NAV+NAV/2}}
+function navKey(x,y){return y*NAV_COLS+x}
+function findPath(from,to,radius=12){
+ const start=navCell(from.x,from.y), rawGoal=navCell(to.x,to.y);
+ const free=(x,y)=>x>=0&&y>=0&&x<NAV_COLS&&y<NAV_ROWS&&!blocked(x*NAV+NAV/2,y*NAV+NAV/2,radius);
+ let goal=rawGoal;
+ if(!free(goal.x,goal.y)){
+  let found=null;
+  for(let ring=1;ring<=5&&!found;ring++)for(let oy=-ring;oy<=ring&&!found;oy++)for(let ox=-ring;ox<=ring;ox++){
+   if(Math.max(Math.abs(ox),Math.abs(oy))!==ring)continue;
+   if(free(rawGoal.x+ox,rawGoal.y+oy)){found={x:rawGoal.x+ox,y:rawGoal.y+oy};break}
+  }
+  if(!found)return [];
+  goal=found;
+ }
+ if(start.x===goal.x&&start.y===goal.y)return [];
+ const open=[{x:start.x,y:start.y,g:0,f:0}], came=new Map(), costs=new Map([[navKey(start.x,start.y),0]]), closed=new Set();
+ const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+ let found=false,loops=0;
+ while(open.length&&loops++<5000){
+  open.sort((a,b)=>a.f-b.f);const cur=open.shift(),key=navKey(cur.x,cur.y);
+  if(closed.has(key))continue;closed.add(key);
+  if(cur.x===goal.x&&cur.y===goal.y){found=true;break}
+  for(const [dx,dy] of dirs){
+   const x=cur.x+dx,y=cur.y+dy;if(!free(x,y))continue;
+   if(dx&&dy&&(!free(cur.x+dx,cur.y)||!free(cur.x,cur.y+dy)))continue;
+   const nk=navKey(x,y);if(closed.has(nk))continue;
+   const g=cur.g+(dx&&dy?1.414:1);
+   if(g>=(costs.get(nk)??Infinity))continue;
+   costs.set(nk,g);came.set(nk,key);
+   const h=Math.hypot(goal.x-x,goal.y-y);
+   open.push({x,y,g,f:g+h});
+  }
+ }
+ if(!found)return [];
+ const path=[];let k=navKey(goal.x,goal.y),startKey=navKey(start.x,start.y);
+ while(k!==startKey){const x=k%NAV_COLS,y=Math.floor(k/NAV_COLS);path.push(navCenter({x,y}));const prev=came.get(k);if(prev===undefined)return [];k=prev}
+ path.reverse();
+ // 视线畅通时跳过中间节点，减少 NPC 拐弯。
+ const smooth=[];let anchor=from;
+ for(let i=0;i<path.length;i++){let far=i;for(let j=path.length-1;j>=i;j--){if(!segmentBlocked(anchor,path[j])){far=j;break}}smooth.push(path[far]);anchor=path[far];i=far}
+ return smooth;
+}
+function moveNpcToward(n,target,dt,multiplier=1){
+ if(!n.path||!n.pathGoal||Math.hypot(n.pathGoal.x-target.x,n.pathGoal.y-target.y)>42||n.pathTimer<=0){
+  n.path=findPath(n,target,n.r||12);n.pathGoal={x:target.x,y:target.y};n.pathTimer=.55;
+ }
+ n.pathTimer-=dt;
+ while(n.path&&n.path.length&&dist(n,n.path[0])<13)n.path.shift();
+ const next=n.path&&n.path.length?n.path[0]:target;
+ const a=Math.atan2(next.y-n.y,next.x-n.x);n.angle=a;
+ const before={x:n.x,y:n.y};moveBody(n,Math.cos(a)*n.speed*multiplier*dt,Math.sin(a)*n.speed*multiplier*dt);
+ if(Math.hypot(n.x-before.x,n.y-before.y)<.05){n.path=[];n.pathTimer=0}
+}
+
 function canSee(n){if(!n.alive||player.hidden)return false;const dx=player.x-n.x,dy=player.y-n.y,d=Math.hypot(dx,dy);if(d> (player.crouch?145:285))return false;const a=Math.atan2(dy,dx);if(Math.abs(angleDiff(a,n.angle))>Math.PI*.39)return false;return !segmentBlocked(n,player)}
 function emitNoise(power){noise=Math.max(noise,power);noiseAt={x:player.x,y:player.y};}
 function attack(){if(gameOver||player.hidden)return;const n=npcs.filter(n=>n.alive&&dist(n,player)<48).sort((a,b)=>dist(a,player)-dist(b,player))[0];if(!n){say('没有可攻击的目标');return}const toPlayer=Math.atan2(player.y-n.y,player.x-n.x);if(Math.abs(angleDiff(toPlayer,n.angle))<1.45){say('对方正看着你，无法偷袭！');emitNoise(85);return}n.alive=false;if(n.target){missionDone=true;ui.objective.textContent='目标已处理。前往西侧出口撤离。';say('目标已处理，离开现场！')}else{say('巡逻者被放倒了');}emitNoise(95)}
@@ -86,15 +144,17 @@ function update(dt){
  noise=Math.max(0,noise-28*dt);
  for(const n of npcs){if(!n.alive)continue;
   const sees=canSee(n);
-  if(sees){n.state='alert';n.timer=4;detected=true;alert=100}
-  else if(n.state==='alert'){n.timer-=dt;if(n.timer<=0)n.state='investigate'}
+  if(sees){n.state='alert';n.timer=4;n.lastSeen={x:player.x,y:player.y};n.pathTimer=0;detected=true;alert=100}
+  else if(n.state==='alert'){n.timer-=dt;if(n.timer<=0){n.state='investigate';n.timer=5;n.investigateAt=n.lastSeen||{x:n.x,y:n.y};n.pathTimer=0}}
   if(n.state==='routine'||n.state==='investigate'){
-   let target=n.state==='investigate'&&noiseAt?noiseAt:n.way[n.wp];
-   const d=dist(n,target);if(d<12){if(n.state==='investigate'){n.state='routine';n.timer=0}else n.wp=(n.wp+1)%n.way.length}
-   else{const a=Math.atan2(target.y-n.y,target.x-n.x);n.angle=a;moveBody(n,Math.cos(a)*n.speed*dt,Math.sin(a)*n.speed*dt)}
-   if(noise>25&&noiseAt&&dist(n,noiseAt)<330&&!sees){n.state='investigate';n.timer=3}
+   if(noise>25&&noiseAt&&dist(n,noiseAt)<330&&!sees){if(n.state!=='investigate'||!n.investigateAt||dist(n.investigateAt,noiseAt)>55){n.state='investigate';n.timer=4;n.investigateAt={x:noiseAt.x,y:noiseAt.y};n.pathTimer=0}}
+   const target=n.state==='investigate'?(n.investigateAt||n.lastSeen||n.way[n.wp]):n.way[n.wp];
+   const d=dist(n,target);
+   if(d<18){if(n.state==='investigate'){n.timer-=dt;if(n.timer<=0){n.state='routine';n.investigateAt=null;n.pathTimer=0}}else{n.wp=(n.wp+1)%n.way.length;n.pathTimer=0}}
+   else moveNpcToward(n,target,dt);
   }else if(n.state==='alert'){
-   const a=Math.atan2(player.y-n.y,player.x-n.x);n.angle=a;moveBody(n,Math.cos(a)*n.speed*1.25*dt,Math.sin(a)*n.speed*1.25*dt);
+   const target=n.lastSeen||{x:player.x,y:player.y};
+   moveNpcToward(n,target,dt,1.3);
   }
  }
  const aliveAlert=npcs.some(n=>n.alive&&n.state==='alert');if(!aliveAlert){detected=false;alert=Math.max(0,alert-25*dt)}
