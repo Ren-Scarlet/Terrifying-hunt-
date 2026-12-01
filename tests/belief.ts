@@ -4,6 +4,7 @@
  */
 import {
   advanceNpcBelief,
+  beliefDistanceToThreat,
   believedThreatRoom,
   createNpcBelief,
   recordDangerRoom,
@@ -20,7 +21,7 @@ function check(name: string, ok: boolean): void {
   else { fail += 1; console.log(`  FAIL ${name}`); }
 }
 function person(): Person {
-  return { id: 'belief-test', belief: createNpcBelief() } as Person;
+  return { id: 'belief-test', room: 'kitchen', belief: createNpcBelief() } as Person;
 }
 
 const witness = person();
@@ -33,8 +34,10 @@ advanceNpcBelief(witness, 4);
 check('过时目击不再作为确定位置', believedThreatRoom(witness) === null);
 
 const listener = person();
-recordNoise(listener, 'garage', 1, 42);
+recordNoise(listener, 'garage', 1, 42, 9);
 check('听见动静只形成低置信线索', listener.belief?.confidence === 42 && believedThreatRoom(listener) === null);
+check('低置信声音可用于估算方向，但不算确认目击', beliefDistanceToThreat(listener) === 1);
+check('同一声响只记录一次', listener.belief?.lastNoiseClock === 9);
 
 const discoverer = person();
 recordDangerRoom(discoverer, 'basement', 1, 70);
