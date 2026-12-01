@@ -4,6 +4,7 @@ import {
   decayBeliefs,
   deliverBeliefMessages,
   interpretSoundRoom,
+  interpretRumorRoom,
   rememberDangerResidue,
   rememberCorpse,
   rememberKillerSighting,
@@ -62,6 +63,21 @@ check('新目击会降低旧位置判断可信度并留下矛盾记录', (() => 
   return strongestKillerLocation(observer, 2)?.room === 'basement'
     && !!old?.contradictedBy
     && old.confidence <= 28;
+})());
+check('两种独立证据会形成低可信度的危险推断', (() => {
+  const investigator = person('infer-1', 'hall');
+  rememberSound(investigator, 'basement', 1);
+  rememberDangerResidue(investigator, 'basement', 2, '血迹');
+  return investigator.beliefs?.danger.some(memory => memory.event === 'inferred_danger' && memory.source === 'inference');
+})());
+check('传闻可能发生地点误传，而非所有 NPC 自动得到正确位置', (() => {
+  let falseReports = 0;
+  for (let index = 0; index < 200; index += 1) {
+    const receiver = person(`rumor-${index}`, 'hall');
+    receiver.archetypeId = 'alarmist';
+    if (interpretRumorRoom(receiver, 'kitchen', 4, 'killer-location') !== 'kitchen') falseReports += 1;
+  }
+  return falseReports > 0;
 })());
 check('不同人格会产生不同的听觉误判概率', (() => {
   let alarmistErrors = 0;
