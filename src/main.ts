@@ -1967,10 +1967,11 @@ window.addEventListener('keydown', (event) => {
     event.stopImmediatePropagation();
     return;
   }
-  if (!game || !inGame() || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!game || !inGame() || event.altKey || event.metaKey) return;
   const target = event.target as HTMLElement | null;
   if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
   const key = event.key.toLowerCase();
+  if (event.ctrlKey && key !== 'control' && !['w', 'a', 's', 'd'].includes(key)) return;
   if (!['w', 'a', 's', 'd', 'shift', 'control'].includes(key)) return;
   if (game.lookingAround || game.nurseBlinkTargeting || game.huntressAiming || game.auraTargeting) return;
   event.preventDefault();
