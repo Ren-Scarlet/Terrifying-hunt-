@@ -214,6 +214,7 @@ export function shout(host: NpcHost, state: GameState, person: Person, base = 18
         p.lastHeardRoom = person.room;
         recordReport(p, person.room, state.turn, person.id, Math.max(24, Math.min(72, 48 + (person.alert >= 75 ? 8 : 0) + Math.min(8, Math.floor(state.alarm / 20)) - (p.fear >= 85 ? 12 : p.fear >= 60 ? 6 : 0))));
         p.lastHeardTurn = state.turn;
+        p.activity = `听见${person.name}呼喊，记住声音来自${roomName(person.room)}`;
         host.log(state, `${p.name} 听见喊声，警觉升到 ${p.alert}/100。`);
       }
     });
@@ -226,6 +227,7 @@ export function shout(host: NpcHost, state: GameState, person: Person, base = 18
         p.lastHeardRoom = person.room;
         p.lastHeardTurn = state.turn;
         recordReport(p, person.room, state.turn, person.id, Math.max(18, Math.min(60, 36 + (person.alert >= 75 ? 6 : 0) + Math.min(6, Math.floor(state.alarm / 25)) - (p.fear >= 85 ? 12 : p.fear >= 60 ? 6 : 0))));
+        p.activity = `听见隔壁传来${person.name}的呼喊，记住声音来自${roomName(person.room)}`;
       });
   });
   // 喊叫只传播个人警觉，不再直接增加全局警报。
