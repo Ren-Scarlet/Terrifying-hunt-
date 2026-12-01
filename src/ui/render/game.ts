@@ -798,7 +798,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
             curious_investigate_noise: '好奇型调查自己记住的异常', repair_breaker: '优先恢复电力',
             phone: '电话就在附近', totem: '发现图腾并决定拆除', tv: '发现电视并处理录像带',
             suspicious: '处于怀疑阶段，先观察', panicked: '恐慌阶段主动呼喊', daily: '按日常剧本行动',
-            out_of_stamina: '追逐体力不足', chased_no_escape: '追逐中没有可行退路',
+            out_of_stamina: '追逐体力不足',
           };
           const contradictedBeliefs = [...(p.beliefs?.location ?? []), ...(p.beliefs?.danger ?? []), ...(p.beliefs?.events ?? [])].filter(memory => !!memory.contradictedBy);
           const locationBelief = strongestKillerLocation(p, state.turn);
