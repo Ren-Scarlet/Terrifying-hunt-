@@ -121,7 +121,7 @@ jobs:
       pages: write
       id-token: write
     environment:
-      name: github-pages
+      name: realtime-preview
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
