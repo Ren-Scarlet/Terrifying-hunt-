@@ -18,6 +18,8 @@ type Motion = {
 };
 
 const motions = new Map<string, Motion>();
+let motionState: GameState | null = null;
+let motionMapId = '';
 
 const NPC_RADIUS = 0.42;
 const SOLID_PROPS = new Set<Prop['k']>([
@@ -172,6 +174,11 @@ function ensureMotion(person: Person): Motion {
 
 /** 每帧推进幸存者的世界坐标；NPC 决策只负责给出目的房间，移动由此处连续完成。 */
 export function advanceRealtimeNpcMovement(state: GameState, deltaSeconds: number): void {
+  if (motionState !== state || motionMapId !== state.mapId) {
+    motions.clear();
+    motionState = state;
+    motionMapId = state.mapId;
+  }
   const liveIds = new Set(state.people.map((person) => person.id));
   for (const id of motions.keys()) if (!liveIds.has(id)) motions.delete(id);
   const delta = Math.min(0.05, Math.max(0, deltaSeconds));
@@ -211,4 +218,6 @@ export function getRealtimeNpcPosition(person: Person): RealtimeNpcPosition {
 
 export function resetRealtimeNpcMovement(): void {
   motions.clear();
+  motionState = null;
+  motionMapId = '';
 }
