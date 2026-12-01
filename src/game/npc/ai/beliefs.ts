@@ -6,6 +6,7 @@
  * 每传播一跳都会衰减，并允许误判。警戒、恐惧、全局警报不在本模块修改。
  */
 import type { Person, RoomId, SurvivorBelief, SurvivorBeliefState } from '../../types';
+import { ROOM_MAP } from '../../rooms';
 
 export type BeliefObservationSource = 'sight' | 'sound' | 'corpse' | 'residue' | 'rumor' | 'inference';
 
@@ -187,6 +188,7 @@ export function rememberSound(person: Person, room: RoomId, turn: number, label 
     mayBeWrong: true,
     turn,
   });
+  inferDangerFromEvidence(person, room, turn);
 }
 
 export function rememberCorpse(person: Person, room: RoomId, turn: number, bodyId: string): void {
@@ -238,16 +240,54 @@ export function rememberWitnessedEvent(
   rememberKillerSighting(person, room, turn, 'sight');
 }
 
+/** 由两种独立线索触发的谨慎推测；它不会覆盖直接目击。 */
+function inferDangerFromEvidence(person: Person, room: RoomId, turn: number): void {
+  const state = ensure(person);
+  const clues = state.events.filter((memory) =>
+    memory.room === room &&
+    memory.source !== 'inference' &&
+    turn - memory.updatedTurn <= 2 &&
+    ['sound', 'residue_found', 'corpse_found', 'attack', 'murder', 'abduction'].includes(memory.event),
+  );
+  const distinctSources = new Set(clues.map((memory) => memory.source));
+  if (distinctSources.size < 2) return;
+  remember(person, {
+    category: 'danger',
+    room,
+    event: 'inferred_danger',
+    label: '多种独立线索指向这里可能有危险',
+    source: 'inference',
+    confidence: 38,
+    mayBeWrong: true,
+    turn,
+  });
+}
+
+/** 接收者可能误解传闻地点；偏见越强，错误报告的概率越高。 */
+export function interpretRumorRoom(person: Person, room: RoomId, turn: number, memoryId: string): RoomId {
+  const errorRate = person.archetypeId === 'alarmist' ? 0.20
+    : person.archetypeId === 'avoidant' ? 0.16
+      : person.archetypeId === 'curious' ? 0.04 : 0.09;
+  const seedText = `${person.id}:${memoryId}:${turn}`;
+  const seed = [...seedText].reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 17);
+  if ((seed % 100) / 100 >= errorRate) return room;
+  const alternatives = ROOM_MAP[room]?.neighbors ?? [];
+  if (!alternatives.length) return room;
+  return alternatives[seed % alternatives.length];
+}
+
 function receiveRumor(person: Person, memory: SurvivorBelief, turn: number): void {
   if (memory.hops >= 2) return;
+  const reportedRoom = interpretRumorRoom(person, memory.room, turn, memory.id);
+  const distorted = reportedRoom !== memory.room;
   const received = remember(person, {
     category: memory.category,
     subjectId: memory.subjectId,
-    room: memory.room,
+    room: reportedRoom,
     event: memory.event,
-    label: `听说：${memory.label}`,
+    label: distorted ? `听说（地点可能传错）：${memory.label}` : `听说：${memory.label}`,
     source: 'rumor',
-    confidence: Math.round(confidenceAt(memory, turn) * 0.62 * (person.archetypeId === 'alarmist' ? 1.12 : person.archetypeId === 'steady' ? 0.88 : person.archetypeId === 'curious' ? 1.06 : 0.94)),
+    confidence: Math.round(confidenceAt(memory, turn) * 0.62 * (person.archetypeId === 'alarmist' ? 1.12 : person.archetypeId === 'steady' ? 0.88 : person.archetypeId === 'curious' ? 1.06 : 0.94) * (distorted ? 0.72 : 1)),
     mayBeWrong: true,
     turn,
   });
@@ -284,6 +324,7 @@ export function rememberDangerResidue(
     mayBeWrong: true,
     turn,
   });
+  inferDangerFromEvidence(person, room, turn);
 }
 
 /**
