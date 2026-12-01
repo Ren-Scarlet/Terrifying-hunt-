@@ -241,7 +241,10 @@ export function shareRecentBeliefs(
   const state = ensure(speaker);
   const memories = [...state.location, ...state.danger, ...state.events]
     .filter((memory) => memory.sharedTurn !== turn && memory.hops < 2 && turn - memory.updatedTurn <= 2)
-    .sort((a, b) => confidenceAt(b, turn) - confidenceAt(a, turn))
+    .sort((a, b) => {
+      const urgent = (memory: SurvivorBelief) => memory.category === 'event' && ['attack', 'murder', 'abduction'].includes(memory.event) ? 1 : 0;
+      return urgent(b) - urgent(a) || confidenceAt(b, turn) - confidenceAt(a, turn);
+    })
     .slice(0, 3);
   if (!memories.length) return 0;
 
