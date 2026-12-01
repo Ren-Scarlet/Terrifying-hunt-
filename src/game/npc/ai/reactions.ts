@@ -15,6 +15,7 @@ import type { GameState, Person, RoomId } from '../../types';
 import { isLocked, isObstacle, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
 import type { NpcHost } from './host';
 import { applyAlertEvent } from './model';
+import { recordNoise, recordSighting } from './belief';
 import { ambushActive, effectiveFearRadius, playerIsHidden, wantsToLeave } from './predicates';
 
 /** 幸存者亲眼目击的事件类型 */
@@ -56,6 +57,7 @@ export function sameRoomKillerReact(host: NpcHost, state: GameState, armed: bool
     // 杀手自身是否不可侦测已在函数入口统一判断；这里仅处理幸存者自身的感知障碍。
     const survivorBlind = (effects.blind ?? 0) > 0 || (effects.oblivious ?? 0) > 0 || !isRoomLit(state, person.room);
     if (!survivorBlind) {
+      recordSighting(person, state.playerRoom, state.turn);
       person.alert = clamp(Math.max(person.alert, 70), 0, 100);
       person.activity = '看见杀手后立刻寻找脱身路线';
     } else {
@@ -88,6 +90,7 @@ export function npcReact(host: NpcHost, state: GameState): void {
     // 相邻房间只把玩家的动静当作“小幅声响”，不应凭空看见玩家或直接进入逃跑。
     const distanceToPlayer = roomDistance(person.room, state.playerRoom);
     if (distanceToPlayer === 1 && person.alert < 12) {
+      recordNoise(person, state.playerRoom, state.turn, 42);
       applyAlertEvent(person, 'noise_adjacent');
       person.activity = '听见附近有动静，停下来观察';
     }
@@ -157,6 +160,9 @@ export function npcWitnessEvent(host: NpcHost,
   host.shout(state, witnesses[0], event === 'murder' ? 28 : 22);
 
   for (const witness of witnesses) {
+    if ((witness.statusEffects?.blind ?? 0) <= 0 && (witness.statusEffects?.oblivious ?? 0) <= 0 && isRoomLit(state, room)) {
+      recordSighting(witness, room, state.turn);
+    }
     const alertFloor = event === 'murder' ? 88 : event === 'abduction' ? 78 : 70;
     const fearGain = event === 'murder' ? 42 : event === 'abduction' ? 30 : 24;
     witness.alert = clamp(Math.max(witness.alert + alertFloor, alertFloor), 0, 100);
@@ -228,6 +234,10 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
   }
 
   here.forEach((person) => {
+    const effects = person.statusEffects ?? {};
+    if (!hidden && isRoomLit(state, person.room) && (effects.blind ?? 0) <= 0 && (effects.oblivious ?? 0) <= 0) {
+      recordSighting(person, state.playerRoom, state.turn);
+    }
     const threat = SURVIVOR_MAP[person.id]?.threat;
 
     // 刚被追上来的人：他已经在你面前了，这一下跑不掉
