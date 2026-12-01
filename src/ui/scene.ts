@@ -33,6 +33,7 @@ interface View {
 export interface SceneHandle {
   update(state: GameState): void;
   faceToward(roomId: RoomId): void;
+  setPlayerPose(x: number, y: number, facing: number): void;
   destroy(): void;
 }
 
@@ -276,6 +277,7 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
   let raf = 0;
   const startTime = performance.now();
   let facing = Math.PI / 2;
+  let playerPose: { x: number; y: number } | null = null;
   let lastRoom = state.playerRoom;
   let worldKey = '';
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -929,8 +931,8 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
     // The DOM player marker is centered on this exact room center. Move the
     // flashlight emitter a short distance toward the facing edge so the beam
     // appears to leave the killer, rather than starting underneath the portrait.
-    const markerX = pr.x + pr.w / 2;
-    const markerY = pr.y + pr.h / 2;
+    const markerX = playerPose ? (playerPose.x / 100) * view.w : pr.x + pr.w / 2;
+    const markerY = playerPose ? (playerPose.y / 100) * view.h : pr.y + pr.h / 2;
     const torchOffset = Math.min(pr.w, pr.h) * 0.06;
     const px = markerX + Math.cos(facing) * torchOffset;
     const py = markerY + Math.sin(facing) * torchOffset;
@@ -1238,6 +1240,11 @@ export function mountFloorplanScene(initialHost: HTMLElement, initialState: Game
 
   const handle: SceneInstance = {
     update,
+    setPlayerPose(x: number, y: number, nextFacing: number): void {
+      playerPose = { x, y };
+      facing = nextFacing;
+      if (reduced) drawFrame(performance.now());
+    },
     faceToward(roomId: RoomId): void {
       const from = rectOf(state.playerRoom, view);
       const to = rectOf(roomId, view);
