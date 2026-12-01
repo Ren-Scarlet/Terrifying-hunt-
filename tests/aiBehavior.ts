@@ -152,6 +152,8 @@ check('好奇型：正式逃跑时不再转身调查噪音',
   decide(ctx({ archetypeId: 'curious', alert: 80, chased: true, investigateRoom: 'kitchen' as RoomId })).kind === 'flee');
 check('谨慎型保留通用日常行为',
   decide(ctx({ archetypeId: 'steady' })).kind === 'move');
+check('记得当前房间曾出现危险时会先离开',
+  decide(ctx({ archetypeId: 'steady', currentRoom: 'kitchen' as RoomId, knownDangerRoom: 'kitchen' as RoomId, dangerConfidence: 80 })).kind === 'avoid_danger');
 check('所有人格：玩家贴脸时优先逃命',
   decide(ctx({ archetypeId: 'avoidant', fear: 70, sameRoomKiller: true })).kind === 'flee');
 
