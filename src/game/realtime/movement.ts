@@ -128,7 +128,6 @@ export function movePlayerRealtime(state: GameState, dx: number, dy: number, del
     state.lastPlayerRoom = previous;
     state.playerRoom = crossed;
     current.room = crossed;
-    if (!state.explored.includes(crossed)) state.explored.push(crossed);
     // 把角色放在新房间入口内侧，避免一帧后又被边界弹回。
     let entryX: number;
     let entryY: number;
@@ -139,9 +138,10 @@ export function movePlayerRealtime(state: GameState, dx: number, dy: number, del
       entryX = clamp(nextX, nr.left + 0.7, nr.left + nr.width - 0.7);
       entryY = ny > 0 ? nr.top + 0.55 : nr.top + nr.height - 0.55;
     }
-    if (canOccupy(crossed, entryX, entryY)) {
+    if (canOccupy(state.playerRoom, nextX, nextY) && canOccupy(crossed, entryX, entryY)) {
       current.x = entryX;
       current.y = entryY;
+      if (!state.explored.includes(crossed)) state.explored.push(crossed);
     } else {
       state.playerRoom = previous;
       state.lastPlayerRoom = '';
