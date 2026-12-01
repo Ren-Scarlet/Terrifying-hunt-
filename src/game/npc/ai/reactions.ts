@@ -260,8 +260,6 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
       // 灵异感知者是你唯一骗不过的人：她能直接感觉到你在屋里
       host.log(state, `${person.name} 忽然抬头，看向你藏身的方向——她感觉到了。`);
       person.alert = 100;
-      recordSighting(person, state.playerRoom, state.turn);
-    } else if (!hidden && isRoomLit(state, person.room) && (effects.blind ?? 0) <= 0 && (effects.oblivious ?? 0) <= 0) {
       recordSupernaturalSense(person, state.playerRoom, state.turn);
     } else if (!hidden && isRoomLit(state, person.room) && (effects.blind ?? 0) <= 0 && (effects.oblivious ?? 0) <= 0) {
       recordSighting(person, state.playerRoom, state.turn);
