@@ -1,4 +1,4 @@
-import { ROOM_MAP } from '../rooms';
+import { ROOM_EDGE_GAP_TOLERANCE, ROOM_MAP } from '../rooms';
 import { isLocked, isObstacle } from '../world/roomState';
 import type { GameState, RoomId } from '../types';
 
@@ -72,10 +72,10 @@ export function movePlayerRealtime(state: GameState, dx: number, dy: number, del
     const doorBandY2 = overlapTop + (overlapBottom - overlapTop) * 0.66;
     const doorBandX = overlapLeft + (overlapRight - overlapLeft) * 0.34;
     const doorBandX2 = overlapLeft + (overlapRight - overlapLeft) * 0.66;
-    const gap = 1.15;
+    const gap = Math.min(4.0, ROOM_EDGE_GAP_TOLERANCE * 0.72);
 
-    const horizontal = overlapBottom > overlapTop && (Math.abs(r.left + r.width - nr.left) < 2 || Math.abs(nr.left + nr.width - r.left) < 2);
-    const vertical = overlapRight > overlapLeft && (Math.abs(r.top + r.height - nr.top) < 2 || Math.abs(nr.top + nr.height - r.top) < 2);
+    const horizontal = overlapBottom > overlapTop && (Math.abs(r.left + r.width - nr.left) < ROOM_EDGE_GAP_TOLERANCE || Math.abs(nr.left + nr.width - r.left) < ROOM_EDGE_GAP_TOLERANCE);
+    const vertical = overlapRight > overlapLeft && (Math.abs(r.top + r.height - nr.top) < ROOM_EDGE_GAP_TOLERANCE || Math.abs(nr.top + nr.height - r.top) < ROOM_EDGE_GAP_TOLERANCE);
     if (horizontal && nextY >= doorBandY && nextY <= doorBandY2) {
       const movingRight = nr.left > r.left;
       const edge = movingRight ? r.left + r.width : r.left;
