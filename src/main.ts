@@ -8,6 +8,8 @@ import { handleImmersiveAction, installImmersiveKeys, openIntelDrawer, syncImmer
 import { CARD_MAP, deckCardsForKiller, STARTING_DECK } from './game/cards';
 import {
   attack,
+  onRealtimePlayerEnter,
+  tickRealtimeNpcWorld,
   carryPerson,
   dropCarriedPerson,
   blinkPlayer,
@@ -1987,7 +1989,7 @@ window.addEventListener('blur', clearHeldMovement);
 
 // NPC 不再等玩家结束回合：每隔数秒执行一次原有 AI 世界节拍。
 window.setInterval(() => {
-  if (!game || !inGame() || game.phase !== 'playing' || ui().panel === 'pause') return;
+  if (!game || !inGame() || game.phase !== 'playing') return;
   tickRealtimeNpcWorld(game);
   render();
 }, 4500);
