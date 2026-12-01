@@ -19,7 +19,7 @@ import type { NpcHost } from './host';
 import { canPlaceBarricade } from './predicates';
 import { nearestRoom, survivorArchetypeOf } from './archetypes';
 import { dailyRoutineFor } from './routines';
-import { bestInvestigationRoom, strongestDangerBelief, strongestKillerLocation } from './beliefs';
+import { bestInvestigationRoom, shareRecentBeliefs, strongestDangerBelief, strongestKillerLocation } from './beliefs';
 
 /** 每个幸存者的追逐体力（按 id 记，避免往存档结构里加字段） */
 const chaseStates = new WeakMap<GameState, Map<string, ChaseState>>();
@@ -112,6 +112,8 @@ function moveTowardRoom(state: GameState, person: Person, target: RoomId | null 
  */
 function dailyMove(state: GameState, person: Person): boolean {
   const routine = dailyRoutineFor(survivorArchetypeOf(person), state.turn);
+  const dangerBelief = strongestDangerBelief(person, state.turn);
+  const locationBelief = strongestKillerLocation(person, state.turn);
   const activeRooms = new Set(ROOMS.map((room) => room.id));
   const seed = [...person.id].reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 7);
   const options = routine.preferredRooms
@@ -119,8 +121,8 @@ function dailyMove(state: GameState, person: Person): boolean {
     .filter(({ room }) =>
       activeRooms.has(room)
       && room !== state.playerRoom
-      && !(strongestDangerBelief(person, state.turn)?.confidence && strongestDangerBelief(person, state.turn)!.confidence >= 65 && room === strongestDangerBelief(person, state.turn)!.room)
-      && !(strongestKillerLocation(person, state.turn)?.confidence && strongestKillerLocation(person, state.turn)!.confidence >= 65 && room === strongestKillerLocation(person, state.turn)!.room)
+      && !(dangerBelief && dangerBelief.confidence >= 65 && room === dangerBelief.room)
+      && !(locationBelief && locationBelief.confidence >= 65 && room === locationBelief.room)
       && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
     )
     .map(({ room, index }) => {
@@ -259,6 +261,7 @@ function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKi
       return walkTowardExit(state, person);
     case 'shout':
       host.shout(state, person, 14);
+      shareRecentBeliefs(state.people, person, state.turn, roomDistance);
       person.activity = '一边跑一边喊人';
       return true;
     case 'observe':
