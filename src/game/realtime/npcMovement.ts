@@ -1,4 +1,5 @@
 import { ROOM_EDGE_GAP_TOLERANCE, ROOM_MAP } from '../rooms';
+import { PROPS, type Prop } from '../../ui/scene/config';
 import type { GameState, Person, RoomId } from '../types';
 
 export interface RealtimeNpcPosition {
@@ -17,6 +18,65 @@ type Motion = {
 };
 
 const motions = new Map<string, Motion>();
+
+const NPC_RADIUS = 0.42;
+const SOLID_PROPS = new Set<Prop['k']>([
+  'bed', 'wardrobe', 'desk', 'chair', 'shelf', 'counter', 'fridge', 'stove',
+  'table', 'fireplace', 'stairs', 'car', 'boiler', 'pipes', 'crate', 'tree',
+  'bush', 'fence', 'tires', 'bench', 'sheet',
+]);
+
+/** 与场景家具共用 PROPS 数据，NPC 不能穿过床、柜台、桌椅等实体。 */
+function canNpcOccupy(roomId: RoomId, x: number, y: number): boolean {
+  const room = ROOM_MAP[roomId].rect;
+  if (x < room.left + 0.25 || x > room.left + room.width - 0.25
+    || y < room.top + 0.25 || y > room.top + room.height - 0.25) return false;
+  for (const prop of PROPS[roomId] ?? []) {
+    if (!SOLID_PROPS.has(prop.k)) continue;
+    const angle = ((prop.rot ?? 0) * Math.PI) / 180;
+    const halfW = (Math.abs(Math.cos(angle)) * prop.w + Math.abs(Math.sin(angle)) * prop.h) * room.width / 2;
+    const halfH = (Math.abs(Math.sin(angle)) * prop.w + Math.abs(Math.cos(angle)) * prop.h) * room.height / 2;
+    const centerX = room.left + prop.x * room.width;
+    const centerY = room.top + prop.y * room.height;
+    if (x + NPC_RADIUS > centerX - halfW && x - NPC_RADIUS < centerX + halfW
+      && y + NPC_RADIUS > centerY - halfH && y - NPC_RADIUS < centerY + halfH) return false;
+  }
+  return true;
+}
+
+/** 被家具挡住时先贴边滑动，再寻找附近最近的可走点，避免 NPC 原地卡死。 */
+function moveNpcAroundProps(roomId: RoomId, x: number, y: number, targetX: number, targetY: number, amount: number): { x: number; y: number } {
+  const dx = targetX - x;
+  const dy = targetY - y;
+  const distance = Math.hypot(dx, dy);
+  if (distance <= 0.001) return { x, y };
+  const directX = x + dx / distance * amount;
+  const directY = y + dy / distance * amount;
+  if (canNpcOccupy(roomId, directX, directY)) return { x: directX, y: directY };
+
+  const xOnly = canNpcOccupy(roomId, directX, y) ? { x: directX, y } : null;
+  const yOnly = canNpcOccupy(roomId, x, directY) ? { x, y: directY } : null;
+  if (xOnly && yOnly) {
+    return Math.hypot(targetX - xOnly.x, targetY - xOnly.y) < Math.hypot(targetX - yOnly.x, targetY - yOnly.y) ? xOnly : yOnly;
+  }
+  if (xOnly) return xOnly;
+  if (yOnly) return yOnly;
+
+  let best: { x: number; y: number } | null = null;
+  let bestDistance = distance;
+  for (const radius of [0.7, 1.1, 1.6, 2.2, 3.0]) {
+    for (let i = 0; i < 16; i++) {
+      const angle = (Math.PI * 2 * i) / 16;
+      const candidate = { x: x + Math.cos(angle) * radius, y: y + Math.sin(angle) * radius };
+      if (!canNpcOccupy(roomId, candidate.x, candidate.y)) continue;
+      const remaining = Math.hypot(targetX - candidate.x, targetY - candidate.y);
+      if (remaining < bestDistance) { best = candidate; bestDistance = remaining; }
+    }
+    if (best) break;
+  }
+  return best ?? { x, y };
+}
+
 
 function stableOffset(id: string): { x: number; y: number } {
   let hash = 0;
@@ -129,8 +189,9 @@ export function advanceRealtimeNpcMovement(state: GameState, deltaSeconds: numbe
         remaining -= distance;
         motion.waypoint++;
       } else {
-        motion.x += ((point.x - motion.x) / distance) * remaining;
-        motion.y += ((point.y - motion.y) / distance) * remaining;
+        const moved = moveNpcAroundProps(motion.room, motion.x, motion.y, point.x, point.y, remaining);
+        motion.x = moved.x;
+        motion.y = moved.y;
         remaining = 0;
       }
     }
