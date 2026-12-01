@@ -20,7 +20,7 @@ import type { NpcHost } from './host';
 import { canPlaceBarricade } from './predicates';
 import { nearestRoom, survivorArchetypeOf } from './archetypes';
 import { dailyRoutineFor } from './routines';
-import { ensureNpcBelief, believedThreatRoom } from './belief';
+import { ensureNpcBelief, believedThreatRoom, beliefDistanceToThreat } from './belief';
 
 /** 每个幸存者的追逐体力（按 id 记，避免往存档结构里加字段） */
 const chaseStates = new WeakMap<GameState, Map<string, ChaseState>>();
@@ -50,14 +50,16 @@ function buildContext(state: GameState, person: Person): DecisionContext {
         return da - db || a.id.localeCompare(b.id);
       })[0]
     : undefined;
+  const knownThreatRoom = believedThreatRoom(person, 35);
+  const knownThreatBlockers = knownThreatRoom ? [knownThreatRoom] : [];
   const availableCabinets = cabinetRoomsFor(state).filter((room) =>
     !state.corpseMarkers.some((body) => body.room === room && body.hidden)
-    && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
+    && (room === person.room || nextStepToward(state, person.room, room, knownThreatBlockers) !== null),
   );
   const hideTargetRoom = nearestRoom(person.room, availableCabinets, roomDistance);
   const workingPhoneRooms = state.phones.filter((room) =>
     phoneWorks(state, room)
-    && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
+    && (room === person.room || nextStepToward(state, person.room, room, knownThreatBlockers) !== null),
   );
   const phoneTargetRoom = nearestRoom(person.room, workingPhoneRooms, roomDistance);
   const latestLead = [...belief.events]
@@ -105,7 +107,8 @@ function buildContext(state: GameState, person: Person): DecisionContext {
 /** 沿可达路径向一个明确目标移动一间房。 */
 function moveTowardRoom(state: GameState, person: Person, target: RoomId | null | undefined, activity: string): boolean {
   if (!target || target === person.room) return false;
-  const step = nextStepToward(state, person.room, target, [state.playerRoom]);
+  const threatRoom = believedThreatRoom(person, 35);
+  const step = nextStepToward(state, person.room, target, threatRoom ? [threatRoom] : []);
   if (!step) return false;
   person.room = step;
   person.activity = activity;
@@ -124,8 +127,8 @@ function dailyMove(state: GameState, person: Person): boolean {
     .map((room, index) => ({ room, index }))
     .filter(({ room }) =>
       activeRooms.has(room)
-      && room !== state.playerRoom
-      && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
+      && room !== believedThreatRoom(person, 60)
+      && (room === person.room || nextStepToward(state, person.room, room, knownThreatBlockers) !== null),
     )
     .map(({ room, index }) => {
       const occupants = peopleInRoom(state, room).filter((other) => other.id !== person.id && other.hp > 0 && !other.hidden).length;
@@ -140,7 +143,7 @@ function dailyMove(state: GameState, person: Person): boolean {
     return true;
   }
 
-  const step = nextStepToward(state, person.room, target, [state.playerRoom]);
+  const step = nextStepToward(state, person.room, target, knownThreatBlockers);
   if (!step) {
     person.activity = routine.activity;
     return true;
@@ -167,9 +170,10 @@ function walkTowardExit(state: GameState, person: Person): boolean {
     person.activity = '正在翻越逃生点';
     return true;
   }
+  const threatRoom = believedThreatRoom(person, 35);
   const routes = state.escapeRooms
-    .filter((room) => room !== state.playerRoom)
-    .map((room) => ({ room, step: nextStepToward(state, person.room, room, [state.playerRoom]) }))
+    .filter((room) => room !== threatRoom)
+    .map((room) => ({ room, step: nextStepToward(state, person.room, room, threatRoom ? [threatRoom] : []) }))
     .filter((route): route is { room: RoomId; step: RoomId } => route.step !== null)
     .sort((a, b) => roomDistance(person.room, a.room) - roomDistance(person.room, b.room));
   const route = routes[0];
@@ -319,7 +323,7 @@ export function distanceToPlayer(state: GameState, person: Person): number {
 
 /** 是否处于安全状态（新模型的安全判定） */
 export function isPersonSafe(state: GameState, person: Person): boolean {
-  return roomDistance(person.room, state.playerRoom) >= 2
+  return beliefDistanceToThreat(person) >= 2
     && state.chaseTargetId !== person.id
     && isRoomLit(state, person.room);
 }
