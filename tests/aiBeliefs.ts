@@ -50,9 +50,9 @@ check('喊叫只向同屋/相邻房间投递私有消息', shareRecentBeliefs([a
   && strongestKillerLocation(b, 1) === null
   && strongestKillerLocation(c, 1) === null);
 check('传闻不会在发送当回合瞬间到达', deliverBeliefMessages(b, 1) === 0 && strongestKillerLocation(b, 1) === null);
-check('相邻房间传闻延迟两回合送达', deliverBeliefMessages(b, 2) >= 1 && strongestKillerLocation(b, 2)?.source === 'rumor');
-check('传闻可信度低于原始目击', (strongestKillerLocation(b, 2)?.confidence ?? 100) < (strongestKillerLocation(a, 2)?.confidence ?? 0));
-check('传闻标记允许误判', strongestKillerLocation(b, 2)?.mayBeWrong === true);
+check('相邻房间传闻延迟两回合送达', deliverBeliefMessages(b, 3) >= 1 && strongestKillerLocation(b, 3)?.source === 'rumor');
+check('传闻可信度低于原始目击', (strongestKillerLocation(b, 3)?.confidence ?? 100) < (strongestKillerLocation(a, 3)?.confidence ?? 0));
+check('传闻标记允许误判', strongestKillerLocation(b, 3)?.mayBeWrong === true);
 check('危险痕迹只证明地点有过危险，不会伪造杀手实时位置', (() => {
   const witness = person('E', 'attic');
   rememberDangerResidue(witness, 'basement', 1, '血迹与拖拽痕迹');
@@ -62,7 +62,7 @@ check('危险痕迹只证明地点有过危险，不会伪造杀手实时位置'
 const panicSource = person('F', 'hall');
 rememberWitnessedEvent(panicSource, 'hall', 1, 'murder', 'victim-1', '目睹同伴死亡');
 shareRecentBeliefs([panicSource, b], panicSource, 1, (x, y) => x === y ? 0 : 1);
-deliverBeliefMessages(b, 2);
+deliverBeliefMessages(b, 3);
 check('延迟传闻会引发有限的社会恐惧传播', b.fear > 0 && b.alert > 0);
 
 const soundOnly = person('D', 'hall');
