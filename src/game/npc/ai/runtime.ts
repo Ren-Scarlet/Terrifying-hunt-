@@ -202,7 +202,7 @@ function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKi
     case 'investigate':
       return moveTowardRoom(state, person, ctx.investigateRoom, '循着刚才的动静前去查看');
     case 'avoid_danger': {
-      const dangerRoom = (ctx.dangerConfidence ?? 0) >= (ctx.killerLocationConfidence ?? 0)
+      const dangerRoom = ctx.knownDangerRoom === person.room
         ? ctx.knownDangerRoom
         : ctx.knownKillerRoom;
       const exits = (ROOM_MAP[person.room]?.neighbors ?? [])
