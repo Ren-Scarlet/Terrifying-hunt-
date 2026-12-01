@@ -284,7 +284,7 @@ export function bestInvestigationRoom(
   distance: (from: RoomId, to: RoomId) => number,
 ): RoomId | null {
   const candidates = (person.beliefs?.events ?? [])
-    .filter((memory) => ['sound', 'heard_suspicious_noise', 'corpse_found'].includes(memory.event))
+    .filter((memory) => ['sound', 'heard_suspicious_noise', 'corpse_found', 'attack', 'murder', 'abduction', 'saw_killer'].includes(memory.event))
     .map((memory) => ({ room: memory.room, confidence: confidenceAt(memory, turn), updatedTurn: memory.updatedTurn }))
     .filter((memory) => memory.room !== currentRoom && memory.confidence >= 20 && turn - memory.updatedTurn <= 3)
     .sort((a, b) =>
