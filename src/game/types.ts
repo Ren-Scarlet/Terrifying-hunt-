@@ -247,7 +247,7 @@ export type SurvivorStatus = 'blind' | 'undetectable' | 'danger' | 'deepWound' |
 export type SurvivorArchetypeId = 'avoidant' | 'alarmist' | 'curious' | 'steady';
 
 export type SurvivorBeliefCategory = 'location' | 'danger' | 'event';
-export type SurvivorBeliefSource = 'sight' | 'sound' | 'corpse' | 'rumor' | 'inference';
+export type SurvivorBeliefSource = 'sight' | 'sound' | 'corpse' | 'residue' | 'rumor' | 'inference';
 
 /** 一条个人记忆/判断；它不代表客观事实。 */
 export interface SurvivorBelief {
@@ -266,11 +266,21 @@ export interface SurvivorBelief {
   mayBeWrong?: boolean;
 }
 
-/** 每名幸存者独有的三类信念，不与全局 NPC 情报共享。 */
+/** 延迟送达的私有传闻；发送者和接收者都不会直接修改客观世界状态。 */
+export interface SurvivorBeliefMessage {
+  id: string;
+  fromId: string;
+  belief: SurvivorBelief;
+  deliverTurn: number;
+  expiresTurn: number;
+}
+
+/** 每名幸存者独有的三类信念与收件箱，不与全局 NPC 情报共享。 */
 export interface SurvivorBeliefState {
   location: SurvivorBelief[];
   danger: SurvivorBelief[];
   events: SurvivorBelief[];
+  inbox: SurvivorBeliefMessage[];
 }
 
 export interface Person {
