@@ -297,7 +297,7 @@ export function executeDecision(host: NpcHost, state: GameState, person: Person,
   // 回合末：没被追、也不在玩家眼前时，警戒才会回落（慌乱衰减减半）
   if (person.startleTurns) person.startleTurns = Math.max(0, person.startleTurns - 1);
   if (endOfTurn && !ctx.chased && !ctx.sameRoomKiller) {
-    const safe = distanceToPlayer(state, person) >= 2 && isRoomLit(state, person.room);
+    const safe = beliefDistanceToThreat(person) >= 2 && isRoomLit(state, person.room);
     decayAlert(person, safe);
   }
 }
