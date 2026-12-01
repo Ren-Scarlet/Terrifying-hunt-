@@ -20,6 +20,7 @@ import type { NpcHost } from './host';
 import { canPlaceBarricade } from './predicates';
 import { nearestRoom, survivorArchetypeOf } from './archetypes';
 import { dailyRoutineFor } from './routines';
+import { ensureNpcBelief, believedThreatRoom, beliefDistanceToThreat } from './belief';
 
 /** 每个幸存者的追逐体力（按 id 记，避免往存档结构里加字段） */
 const chaseStates = new WeakMap<GameState, Map<string, ChaseState>>();
@@ -37,34 +38,41 @@ function chaseOf(state: GameState, person: Person): ChaseState {
 
 function buildContext(state: GameState, person: Person): DecisionContext {
   const here = peopleInRoom(state, person.room);
+  const belief = ensureNpcBelief(person);
   const chase = chaseOf(state, person);
   const brokenCircuits = state.powerCircuits.filter((circuit) => circuit.broken);
   const repairer = brokenCircuits.length
     ? npcs(state)
-      .filter((candidate) => candidate.hp > 0 && !candidate.hidden && candidate.alert < 75 && candidate.fear < 60 && candidate.blockedTurns <= 0 && candidate.room !== state.playerRoom && state.chaseTargetId !== candidate.id)
+      .filter((candidate) => candidate.hp > 0 && !candidate.hidden && candidate.alert < 75 && candidate.fear < 60 && candidate.blockedTurns <= 0 && believedThreatRoom(candidate, 60) !== candidate.room && state.chaseTargetId !== candidate.id)
       .sort((a, b) => {
         const da = Math.min(...brokenCircuits.map((circuit) => roomDistance(a.room, circuit.breakerRoom)));
         const db = Math.min(...brokenCircuits.map((circuit) => roomDistance(b.room, circuit.breakerRoom)));
         return da - db || a.id.localeCompare(b.id);
       })[0]
     : undefined;
+  const knownThreatRoom = believedThreatRoom(person, 35);
+  const knownThreatBlockers = knownThreatRoom ? [knownThreatRoom] : [];
   const availableCabinets = cabinetRoomsFor(state).filter((room) =>
     !state.corpseMarkers.some((body) => body.room === room && body.hidden)
-    && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
+    && (room === person.room || nextStepToward(state, person.room, room, knownThreatBlockers) !== null),
   );
   const hideTargetRoom = nearestRoom(person.room, availableCabinets, roomDistance);
   const workingPhoneRooms = state.phones.filter((room) =>
     phoneWorks(state, room)
-    && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
+    && (room === person.room || nextStepToward(state, person.room, room, knownThreatBlockers) !== null),
   );
   const phoneTargetRoom = nearestRoom(person.room, workingPhoneRooms, roomDistance);
-  const noiseRoom = state.noiseRoom;
-  const investigateRoom = noiseRoom
-    && noiseRoom !== person.room
-    && noiseRoom !== state.playerRoom
-    && roomDistance(person.room, noiseRoom) <= 2
-    && nextStepToward(state, person.room, noiseRoom, [state.playerRoom]) !== null
-      ? noiseRoom
+  const latestLead = [...belief.events]
+    .filter((event) =>
+      (event.kind === 'noise' || (event.kind === 'report' && event.turn < state.turn))
+      && event.confidence >= 20,
+    )
+    .sort((a, b) => b.turn - a.turn)[0];
+  const investigateRoom = latestLead
+    && latestLead.room !== person.room
+    && roomDistance(person.room, latestLead.room) <= 2
+    && nextStepToward(state, person.room, latestLead.room, []) !== null
+      ? latestLead.room
       : null;
 
   return {
@@ -76,7 +84,7 @@ function buildContext(state: GameState, person: Person): DecisionContext {
     phoneTargetRoom,
     investigateRoom,
     control: person.hp <= 0 ? 'downed' : person.blockedTurns > 0 ? 'stunned' : 'normal',
-    sameRoomKiller: person.room === state.playerRoom,
+    sameRoomKiller: believedThreatRoom(person, 60) === person.room,
     justAttacked: state.lastAttackedId === person.id && person.alert >= 100,
     startled: (person.startleTurns ?? 0) > 0,
     // 候选目标也仍处于逃跑阶段；只有 chaseTargetId 控制追逐音乐与正式追踪奖励。
@@ -99,7 +107,8 @@ function buildContext(state: GameState, person: Person): DecisionContext {
 /** 沿可达路径向一个明确目标移动一间房。 */
 function moveTowardRoom(state: GameState, person: Person, target: RoomId | null | undefined, activity: string): boolean {
   if (!target || target === person.room) return false;
-  const step = nextStepToward(state, person.room, target, [state.playerRoom]);
+  const threatRoom = believedThreatRoom(person, 35);
+  const step = nextStepToward(state, person.room, target, threatRoom ? [threatRoom] : []);
   if (!step) return false;
   person.room = step;
   person.activity = activity;
@@ -112,14 +121,16 @@ function moveTowardRoom(state: GameState, person: Person, target: RoomId | null 
  */
 function dailyMove(state: GameState, person: Person): boolean {
   const routine = dailyRoutineFor(survivorArchetypeOf(person), state.turn);
+  const knownThreatRoom = believedThreatRoom(person, 35);
+  const knownThreatBlockers = knownThreatRoom ? [knownThreatRoom] : [];
   const activeRooms = new Set(ROOMS.map((room) => room.id));
   const seed = [...person.id].reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 7);
   const options = routine.preferredRooms
     .map((room, index) => ({ room, index }))
     .filter(({ room }) =>
       activeRooms.has(room)
-      && room !== state.playerRoom
-      && (room === person.room || nextStepToward(state, person.room, room, [state.playerRoom]) !== null),
+      && room !== believedThreatRoom(person, 60)
+      && (room === person.room || nextStepToward(state, person.room, room, knownThreatBlockers) !== null),
     )
     .map(({ room, index }) => {
       const occupants = peopleInRoom(state, room).filter((other) => other.id !== person.id && other.hp > 0 && !other.hidden).length;
@@ -134,7 +145,7 @@ function dailyMove(state: GameState, person: Person): boolean {
     return true;
   }
 
-  const step = nextStepToward(state, person.room, target, [state.playerRoom]);
+  const step = nextStepToward(state, person.room, target, knownThreatBlockers);
   if (!step) {
     person.activity = routine.activity;
     return true;
@@ -161,9 +172,10 @@ function walkTowardExit(state: GameState, person: Person): boolean {
     person.activity = '正在翻越逃生点';
     return true;
   }
+  const threatRoom = believedThreatRoom(person, 35);
   const routes = state.escapeRooms
-    .filter((room) => room !== state.playerRoom)
-    .map((room) => ({ room, step: nextStepToward(state, person.room, room, [state.playerRoom]) }))
+    .filter((room) => room !== threatRoom)
+    .map((room) => ({ room, step: nextStepToward(state, person.room, room, threatRoom ? [threatRoom] : []) }))
     .filter((route): route is { room: RoomId; step: RoomId } => route.step !== null)
     .sort((a, b) => roomDistance(person.room, a.room) - roomDistance(person.room, b.room));
   const route = routes[0];
@@ -287,7 +299,7 @@ export function executeDecision(host: NpcHost, state: GameState, person: Person,
   // 回合末：没被追、也不在玩家眼前时，警戒才会回落（慌乱衰减减半）
   if (person.startleTurns) person.startleTurns = Math.max(0, person.startleTurns - 1);
   if (endOfTurn && !ctx.chased && !ctx.sameRoomKiller) {
-    const safe = distanceToPlayer(state, person) >= 2 && isRoomLit(state, person.room);
+    const safe = beliefDistanceToThreat(person) >= 2 && isRoomLit(state, person.room);
     decayAlert(person, safe);
   }
 }
@@ -313,7 +325,7 @@ export function distanceToPlayer(state: GameState, person: Person): number {
 
 /** 是否处于安全状态（新模型的安全判定） */
 export function isPersonSafe(state: GameState, person: Person): boolean {
-  return roomDistance(person.room, state.playerRoom) >= 2
+  return beliefDistanceToThreat(person) >= 2
     && state.chaseTargetId !== person.id
     && isRoomLit(state, person.room);
 }

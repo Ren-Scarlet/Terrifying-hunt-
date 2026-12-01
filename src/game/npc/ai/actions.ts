@@ -14,6 +14,7 @@ import type { GameState, Person, RoomId } from '../../types';
 import { canStand, isLocked, isRoomLit, peopleInRoom } from '../../world/roomState';
 import type { NpcHost } from './host';
 import { effectiveFearRadius, isQuietMove, playerIsHidden } from './predicates';
+import { recordReport, believedThreatRoom } from './belief';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -32,36 +33,38 @@ export function chaseRouteHint(state: GameState, person: Person): { destination:
   if (state.chaseTargetId !== person.id || person.hp <= 0 || person.hidden) return null;
   const destination = fleeTargets.get(state)?.get(person.id) ?? person.escapeTargetRoom ?? null;
   if (!destination || destination === person.room) return null;
-  const avoid = [state.playerRoom, ...(person.lastFleeRoom ? [person.lastFleeRoom] : [])];
+  const knownThreatRoom = believedThreatRoom(person, 60);
+  const avoid = [...(knownThreatRoom ? [knownThreatRoom] : []), ...(person.lastFleeRoom ? [person.lastFleeRoom] : [])];
   const nextRoom = nextStepToward(state, person.room, destination, avoid)
-    ?? nextStepToward(state, person.room, destination, [state.playerRoom]);
+    ?? nextStepToward(state, person.room, destination, knownThreatRoom ? [knownThreatRoom] : []);
   return nextRoom ? { destination, nextRoom } : null;
 }
 
-function fleeTargetFor(state: GameState, person: Person): RoomId | null {
+function fleeTargetFor(state: GameState, person: Person, threatRoom: RoomId | null): RoomId | null {
   let targets = fleeTargets.get(state);
   if (!targets) {
     targets = new Map<string, RoomId>();
     fleeTargets.set(state, targets);
   }
   const existing = targets.get(person.id);
-  if (existing && existing !== person.room && existing !== state.playerRoom
+  if (existing && existing !== person.room && existing !== threatRoom
     && !isLocked(state, existing) && canStand(state, existing)
     && !state.barricades.includes(existing)
-    && nextStepToward(state, person.room, existing, [state.playerRoom]) !== null) {
+    && nextStepToward(state, person.room, existing, threatRoom ? [threatRoom] : []) !== null) {
     return existing;
   }
 
   const candidates = (Object.keys(ROOM_MAP) as RoomId[])
-    .filter((room) => room !== person.room && room !== state.playerRoom
+    .filter((room) => room !== person.room && room !== threatRoom
       && !isLocked(state, room) && canStand(state, room)
       && !state.barricades.includes(room)
-      && nextStepToward(state, person.room, room, [state.playerRoom]) !== null)
-    .sort((a, b) =>
-      roomDistance(b, state.playerRoom) - roomDistance(a, state.playerRoom)
-      || roomDistance(person.room, a) - roomDistance(person.room, b)
-      || a.localeCompare(b),
-    );
+      && nextStepToward(state, person.room, room, threatRoom ? [threatRoom] : []) !== null)
+    .sort((a, b) => {
+      const threatDistance = threatRoom
+        ? roomDistance(b, threatRoom) - roomDistance(a, threatRoom)
+        : roomDistance(person.room, a) - roomDistance(person.room, b);
+      return threatDistance || roomDistance(person.room, a) - roomDistance(person.room, b) || a.localeCompare(b);
+    });
 
   const selected = candidates[0] ?? null;
   if (selected) targets.set(person.id, selected);
@@ -83,7 +86,8 @@ export function fleeAway(
   ignoreFear = false,
 ): boolean {
   if (state.pinnedPeople.includes(person.id) || person.blockedTurns > 0 || person.hp <= 0 || (person.fear >= 100 && !ignoreFear)) return false;
-  if (person.room !== state.playerRoom && person.hp <= SURVIVOR_INJURED_HP && person.movesThisTurn % 2 === 1) {
+  const threatRoom = believedThreatRoom(person, 35);
+  if (threatRoom !== person.room && person.hp <= SURVIVOR_INJURED_HP && person.movesThisTurn % 2 === 1) {
     person.activity = '重伤拖慢了脚步，踉跄着停了一下';
     return false;
   }
@@ -96,7 +100,7 @@ export function fleeAway(
   const shouldRouteToExit = mayExit || Boolean(person.escapeTargetRoom && state.escapeRooms.includes(person.escapeTargetRoom));
   const options = ROOM_MAP[person.room].neighbors.filter(
     (r) =>
-      r !== state.playerRoom &&
+      r !== threatRoom &&
       !isLocked(state, r) &&
       canStand(state, r) &&
       !state.barricades.includes(r) &&
@@ -109,7 +113,7 @@ export function fleeAway(
   let strategicTarget: RoomId | null = null;
   // 双方在同一明亮房间互相发现，且幸存者确实开始逃跑：建立候选目标。
   // 这里只记录候选，不播放追逐音乐；玩家必须沿此人的脚印追踪才正式开始。
-  const mutualDiscovery = person.room === state.playerRoom && !person.hidden
+  const mutualDiscovery = believedThreatRoom(person, 60) === person.room && !person.hidden
     && !playerIsHidden(state) && effectiveFearRadius(state) > 0
     && isRoomLit(state, person.room)
     && (person.statusEffects?.blind ?? 0) <= 0
@@ -128,8 +132,8 @@ export function fleeAway(
       ? person.escapeTargetRoom
       : [...targets].sort((a, b) => roomDistance(person.room, a) - roomDistance(person.room, b) || a.localeCompare(b))[0];
     if (target) {
-      const route = nextStepToward(state, person.room, target, [state.playerRoom, ...(person.lastFleeRoom ? [person.lastFleeRoom] : [])]);
-      const fallbackRoute = route ?? nextStepToward(state, person.room, target, [state.playerRoom]);
+      const route = nextStepToward(state, person.room, target, [...(threatRoom ? [threatRoom] : []), ...(person.lastFleeRoom ? [person.lastFleeRoom] : [])]);
+      const fallbackRoute = route ?? nextStepToward(state, person.room, target, threatRoom ? [threatRoom] : []);
       if (fallbackRoute && options.includes(fallbackRoute)) {
         destination = fallbackRoute;
         strategicTarget = target;
@@ -143,10 +147,10 @@ export function fleeAway(
   // 追逐中先锁定一个远端目的地，沿可达路径持续前进。
   // 杀手进入路线节点后，寻路会绕开杀手；若整条路线失效，则重选目的地。
   if (!destination && (state.chaseTargetId === person.id || state.chaseCandidateId === person.id || person.alert >= 75)) {
-    const target = fleeTargetFor(state, person);
+    const target = fleeTargetFor(state, person, threatRoom);
     if (target) {
-      const route = nextStepToward(state, person.room, target, [state.playerRoom, ...(person.lastFleeRoom ? [person.lastFleeRoom] : [])]);
-      const fallbackRoute = route ?? nextStepToward(state, person.room, target, [state.playerRoom]);
+      const route = nextStepToward(state, person.room, target, [...(threatRoom ? [threatRoom] : []), ...(person.lastFleeRoom ? [person.lastFleeRoom] : [])]);
+      const fallbackRoute = route ?? nextStepToward(state, person.room, target, threatRoom ? [threatRoom] : []);
       if (fallbackRoute && options.includes(fallbackRoute)) {
         destination = fallbackRoute;
         strategicTarget = target;
@@ -158,16 +162,18 @@ export function fleeAway(
   if (!destination) {
     const forwardOptions = options.filter((room) => room !== person.lastFleeRoom);
     const candidates = forwardOptions.length ? forwardOptions : options;
-    destination = [...candidates].sort((a, b) =>
-      roomDistance(b, state.playerRoom) - roomDistance(a, state.playerRoom) ||
-      a.localeCompare(b),
-    )[0];
+    destination = [...candidates].sort((a, b) => {
+      const threatDistance = threatRoom
+        ? roomDistance(b, threatRoom) - roomDistance(a, threatRoom)
+        : roomDistance(person.room, a) - roomDistance(person.room, b);
+      return threatDistance || a.localeCompare(b);
+    })[0];
   }
   if (!destination) return false;
   person.lastFleeRoom = fromId;
   person.room = destination;
   person.alert = Math.max(0, person.alert - 12);
-  const routeWasBlocked = state.chaseTargetId === person.id && previousPredictedNext === state.playerRoom;
+  const routeWasBlocked = state.chaseTargetId === person.id && threatRoom !== null && previousPredictedNext === threatRoom;
   person.activity = routeWasBlocked
     ? `发现前路被堵，改道逃往${roomName(strategicTarget ?? destination)}`
     : strategicTarget
@@ -179,8 +185,8 @@ export function fleeAway(
   let nextSteps = fleeNextSteps.get(state);
   if (!nextSteps) { nextSteps = new Map<string, RoomId>(); fleeNextSteps.set(state, nextSteps); }
   const nextAfterMove = strategicTarget
-    ? nextStepToward(state, person.room, strategicTarget, [state.playerRoom, fromId])
-      ?? nextStepToward(state, person.room, strategicTarget, [state.playerRoom])
+    ? nextStepToward(state, person.room, strategicTarget, [...(threatRoom ? [threatRoom] : []), fromId])
+      ?? nextStepToward(state, person.room, strategicTarget, threatRoom ? [threatRoom] : [])
     : null;
   if (nextAfterMove) nextSteps.set(person.id, nextAfterMove);
   else nextSteps.delete(person.id);
@@ -206,7 +212,9 @@ export function shout(host: NpcHost, state: GameState, person: Person, base = 18
         p.alert = clamp(p.alert + base, 0, 100);
         p.lastHeardFrom = person.name;
         p.lastHeardRoom = person.room;
+        recordReport(p, person.room, state.turn, person.id, Math.max(24, Math.min(72, 48 + (person.alert >= 75 ? 8 : 0) + Math.min(8, Math.floor(state.alarm / 20)) - (p.fear >= 85 ? 12 : p.fear >= 60 ? 6 : 0))));
         p.lastHeardTurn = state.turn;
+        p.activity = `听见${person.name}呼喊，记住声音来自${roomName(person.room)}`;
         host.log(state, `${p.name} 听见喊声，警觉升到 ${p.alert}/100。`);
       }
     });
@@ -218,6 +226,8 @@ export function shout(host: NpcHost, state: GameState, person: Person, base = 18
         p.lastHeardFrom = person.name;
         p.lastHeardRoom = person.room;
         p.lastHeardTurn = state.turn;
+        recordReport(p, person.room, state.turn, person.id, Math.max(18, Math.min(60, 36 + (person.alert >= 75 ? 6 : 0) + Math.min(6, Math.floor(state.alarm / 25)) - (p.fear >= 85 ? 12 : p.fear >= 60 ? 6 : 0))));
+        p.activity = `听见隔壁传来${person.name}的呼喊，记住声音来自${roomName(person.room)}`;
       });
   });
   // 喊叫只传播个人警觉，不再直接增加全局警报。

@@ -19,6 +19,17 @@ import type { KillerPower } from '../effect';
 
 export type KillerSchool = 'supernatural' | 'grounded';
 
+export type HuntApproach = 'prepare' | 'ambush' | 'pursue' | 'stalk' | 'haunt' | 'overwhelm' | 'control';
+export type HuntTempo = 'patient' | 'burst' | 'steady' | 'escalating';
+
+/** 屠夫的主导狩猎循环：描述玩家如何捕食，不限制其使用其他战术。 */
+export interface KillerHuntStyle {
+  approach: HuntApproach;
+  tempo: HuntTempo;
+  loop: string;
+  mastery: string;
+}
+
 export interface KillerProfile {
   owner: string;
   title: string;
@@ -27,6 +38,8 @@ export interface KillerProfile {
   /** 立绘；没有就用 icon 兜底 */
   portrait?: string;
   school: KillerSchool;
+  /** 主导狩猎循环；NPC 认知、事件和后续专属机制按此扩展。 */
+  huntStyle: KillerHuntStyle;
   sourceNote: string;
   /** 恐惧范围：0潜行、1基础范围、2远距离感知；默认 1 */
   fearRadius?: 0 | 1 | 2;
@@ -39,6 +52,7 @@ const NOTE = '力量名称与图标取自图鉴站；能力机制为本作原创
 
 export const KILLERS: KillerProfile[] = [
   {
+    huntStyle: { approach: 'prepare', tempo: 'patient', loop: '布置陷阱网络，诱导幸存者走入危险路线，再利用受困窗口完成猎杀。', mastery: '读懂地图通道、预测逃跑路线、把陷阱布置成连锁封锁。' },
     owner: '设陷者',
     portrait: 'assets/characters/killers/设陷者立绘.webp',
     title: '捕兽夹',
@@ -56,6 +70,7 @@ export const KILLERS: KillerProfile[] = [
     ],
   },
   {
+    huntStyle: { approach: 'ambush', tempo: 'burst', loop: '隐身接近、突然现身、快速突袭，得手后重新消失。', mastery: '把握现身时机和移动路线，利用幸存者尚未确认危险的短窗口。' },
     owner: '幽灵',
     title: '骷髅丧钟',
     icon: 'assets/dbd/powers/幽灵.png',
@@ -92,6 +107,7 @@ export const KILLERS: KillerProfile[] = [
     ],
   },
   {
+    huntStyle: { approach: 'pursue', tempo: 'burst', loop: '通过闪现跨越空间，直接切断逃跑路线并在落点发动攻击。', mastery: '预判目标下一步位置，避免闪现后错过攻击窗口。' },
     owner: '护士',
     portrait: 'assets/characters/killers/护士立绘.webp',
     title: '斯宾塞的濒死之息',
@@ -109,6 +125,7 @@ export const KILLERS: KillerProfile[] = [
     ],
   },
   {
+    huntStyle: { approach: 'pursue', tempo: 'steady', loop: '用飞斧远程施压，逼迫目标改变路线，再接近完成击倒。', mastery: '判断直线视野、投掷时机和补斧节奏。' },
     owner: '女猎手',
     portrait: 'assets/characters/killers/女猎手立绘.webp',
     title: '狩猎飞斧',
@@ -126,6 +143,7 @@ export const KILLERS: KillerProfile[] = [
     ],
   },
   {
+    huntStyle: { approach: 'stalk', tempo: 'patient', loop: '在不暴露自己的情况下持续观察目标，积累标记后突然发动袭击。', mastery: '挑选落单目标、控制暴露时机、决定何时结束观察。' },
     owner: '鬼面',
     title: '夜幕',
     icon: 'assets/dbd/powers/鬼面.png',
@@ -143,6 +161,7 @@ export const KILLERS: KillerProfile[] = [
     ],
   },
   {
+    huntStyle: { approach: 'stalk', tempo: 'escalating', loop: '尾随并积累恶意，等待力量成熟后进入短暂的强势猎杀期。', mastery: '在安全距离积累尾随值，规划恶魔附身的爆发回合。' },
     owner: '迈克尔·迈尔斯',
     title: '恶魔附身',
     icon: 'assets/dbd/powers/迈克尔·迈尔斯.png',
@@ -165,6 +184,7 @@ export const KILLERS: KillerProfile[] = [
     ],
   },
   {
+    huntStyle: { approach: 'haunt', tempo: 'escalating', loop: '利用电视和诅咒扩散威胁，让幸存者在处理异常与躲避现身之间不断消耗。', mastery: '选择传送节点、控制现身窗口、迫使幸存者携带或转移诅咒。' },
     owner: '贞子',
     title: '怨灵',
     icon: 'assets/dbd/powers/贞子.png',
@@ -182,6 +202,7 @@ export const KILLERS: KillerProfile[] = [
     ],
   },
   {
+    huntStyle: { approach: 'haunt', tempo: 'escalating', loop: '先削弱目标的行动能力，再用全场梦魇制造集体失控。', mastery: '选择最关键的目标和释放群体控制的时机。' },
     owner: '梦魇',
     title: '梦魇之爪',
     icon: 'assets/dbd/powers/梦魇.png',
@@ -215,6 +236,7 @@ export const KILLERS: KillerProfile[] = [
     ],
   },
   {
+    huntStyle: { approach: 'overwhelm', tempo: 'burst', loop: '以电锯冲刺强行贴近，用连续高伤害制造恐慌和伤亡，不依赖长时间观察布局。', mastery: '管理冲刺和狂锯的行动点，判断何时冲入人群、何时追击落单者。' },
     owner: '食人魔',
     title: '电锯',
     icon: 'assets/dbd/powers/食人魔.png',
@@ -249,6 +271,7 @@ export const KILLERS: KillerProfile[] = [
     ],
   },
   {
+    huntStyle: { approach: 'control', tempo: 'steady', loop: '用锁链限制区域内的行动，再逐个击倒并完成处刑。', mastery: '选择封锁地点，把控制技能与击倒、处决连成一套。' },
     owner: '处刑者',
     title: '送葬者',
     icon: 'assets/dbd/powers/处刑者.png',
@@ -282,6 +305,7 @@ export const KILLERS: KillerProfile[] = [
     ],
   },
   {
+    huntStyle: { approach: 'ambush', tempo: 'burst', loop: '利用裂隙快速穿梭并突然切入目标所在区域，打出群体撕裂。', mastery: '规划裂隙路线和突袭落点，避免把传送浪费在无目标区域。' },
     owner: '魔王',
     title: '撕裂边界',
     icon: 'assets/dbd/powers/魔王.png',
@@ -314,6 +338,7 @@ export const KILLERS: KillerProfile[] = [
     ],
   },
   {
+    huntStyle: { approach: 'control', tempo: 'steady', loop: '通过电击压制附近幸存者，再用疯狂切断求救与协调。', mastery: '利用控制窗口打断救援、报警和团队配合。' },
     owner: '医生',
     title: '电击治疗',
     icon: 'assets/dbd/powers/医生.png',
@@ -347,6 +372,7 @@ export const KILLERS: KillerProfile[] = [
     ],
   },
   {
+    huntStyle: { approach: 'prepare', tempo: 'escalating', loop: '把幸存者拖入危险游戏，用伏击和全场限制逐步收紧生存空间。', mastery: '判断何时伏击、何时启动全场陷阱，让压力集中在关键目标上。' },
     owner: '门徒',
     title: '竖锯的洗礼',
     icon: 'assets/dbd/powers/门徒.png',
