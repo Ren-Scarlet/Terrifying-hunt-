@@ -28,6 +28,7 @@ recordSighting(witness, 'kitchen', 1);
 check('亲眼目击：置信度 100 并确认房间', witness.belief?.confidence === 100 && believedThreatRoom(witness) === 'kitchen');
 advanceNpcBelief(witness, 2);
 check('目击记忆逐回合衰减，但短期仍可确认', witness.belief?.confidence === 82 && believedThreatRoom(witness) === 'kitchen');
+advanceNpcBelief(witness, 3);
 advanceNpcBelief(witness, 4);
 check('过时目击不再作为确定位置', believedThreatRoom(witness) === null);
 
