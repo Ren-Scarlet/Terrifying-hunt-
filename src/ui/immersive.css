@@ -4616,3 +4616,32 @@ body > .sadako-attack-screen {
 @media (prefers-reduced-motion: reduce) {
   body > .sadako-attack-screen { animation-duration: .01ms; }
 }
+
+
+/* 手电筒致盲：柔和的中心泛白与冷色边缘，不使用纯白高亮闪屏。 */
+body > .flashlight-blind-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+  user-select: none;
+  background:
+    radial-gradient(ellipse at center,
+      rgba(248, 250, 255, .58) 0%,
+      rgba(238, 245, 255, .48) 34%,
+      rgba(210, 226, 246, .28) 68%,
+      rgba(20, 28, 42, .18) 100%);
+  opacity: 0;
+  animation: flashlightBlindSoft .82s ease-out both;
+}
+@keyframes flashlightBlindSoft {
+  0% { opacity: 0; }
+  12% { opacity: .9; }
+  36% { opacity: .72; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body > .flashlight-blind-overlay {
+    animation-duration: .45s;
+  }
+}
