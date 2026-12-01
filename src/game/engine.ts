@@ -1053,11 +1053,17 @@ function npcTurn(state: GameState): void {
   tickAllChase(state);
 }
 
-/** 实时模式的 NPC 世界节拍：沿用原 AI、救援、陷阱、报警与追逐结算，但不消耗玩家行动点。 */
+/** 实时模式的 NPC 决策节拍：沿用原人格决策、逃跑、救援、报警与日常行为，不推进旧回合计时。 */
 export function tickRealtimeNpcWorld(state: GameState): void {
   if (state.phase !== 'playing' || state.result) return;
-  state.people.forEach((person) => { person.movesThisTurn = 0; });
-  npcTurn(state);
+  for (const person of state.people) person.movesThisTurn = 0;
+  for (const person of [...npcs(state)]) {
+    if (state.result) break;
+    if (person.hp <= 0 || !state.people.some((candidate) => candidate.id === person.id)) continue;
+    executeDecision(aiHost, state, person, false);
+  }
+  tickAllChase(state);
+  aiUpdateNpcDialogue(state);
 }
 
 /** 根据 NPC 真正掌握的信息与当前行为生成头顶短对白。 */
