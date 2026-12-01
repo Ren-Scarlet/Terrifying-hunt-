@@ -147,15 +147,6 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
   if (ctx.allyDownedHere && canDo('rescue')) return { kind: 'rescue', reason: 'ally_downed' };
   if (ctx.allyInjuredHere && canDo('heal')) return { kind: 'heal', reason: 'ally_injured' };
 
-  // 只根据自己的高可信度记忆避开危险地点；过期/传闻不会被当成事实。
-  if (
-    ctx.currentRoom &&
-    (ctx.knownDangerRoom === ctx.currentRoom && (ctx.dangerConfidence ?? 0) >= 60
-      || ctx.knownKillerRoom === ctx.currentRoom && (ctx.killerLocationConfidence ?? 0) >= 60)
-  ) {
-    return { kind: 'avoid_danger', reason: 'remembered_danger' };
-  }
-
   // 逃避型：恐惧达到 60 后，躲藏会成为本能反应。
   // 即使已经崩溃，逃避型仍可能本能地钻进柜子；其他人格仍遵守崩溃时无法躲藏的规则。
   if (archetype === 'avoidant' && ctx.fear >= 60) {
@@ -179,6 +170,15 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
     if (ctx.canHideHere && canDo('hide')) return { kind: 'hide', reason: 'chased' };
     if (canDo('flee') && canFlee(ctx.chase)) return { kind: 'flee', reason: 'chased' };
     return { kind: 'idle', reason: 'chased_no_escape' };
+  }
+
+  // 只根据自己的高可信度记忆避开危险地点；过期/传闻不会被当成事实。
+  if (
+    ctx.currentRoom &&
+    (ctx.knownDangerRoom === ctx.currentRoom && (ctx.dangerConfidence ?? 0) >= 60
+      || ctx.knownKillerRoom === ctx.currentRoom && (ctx.killerLocationConfidence ?? 0) >= 60)
+  ) {
+    return { kind: 'avoid_danger', reason: 'remembered_danger' };
   }
 
   // 报警型：怀疑阶段就会尝试报警；其他人格仍要达到警觉档才可报警。
