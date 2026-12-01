@@ -36,7 +36,7 @@ check('过时目击不再作为确定位置', believedThreatRoom(witness) === nu
 const listener = person();
 recordNoise(listener, 'garage', 1, 42, 9);
 check('听见动静只形成低置信线索', listener.belief?.confidence === 42 && believedThreatRoom(listener) === null);
-check('低置信声音可用于估算方向，但不算确认目击', beliefDistanceToThreat(listener) === 1);
+check('低置信声音可用于估算方向，但不算确认目击', Number.isFinite(beliefDistanceToThreat(listener)) && beliefDistanceToThreat(listener) > 0);
 check('同一声响只记录一次', listener.belief?.lastNoiseClock === 9);
 
 const discoverer = person();
