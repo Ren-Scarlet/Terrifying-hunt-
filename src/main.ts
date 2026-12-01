@@ -2010,7 +2010,7 @@ window.setInterval(() => {
   if (!game || !inGame() || game.phase !== 'playing') return;
   tickRealtimeNpcWorld(game);
   render();
-}, 4500);
+}, 2500);
 
 app.addEventListener('pointermove', (event) => {
   if (!game || !inGame() || game.phase !== 'playing') return;
