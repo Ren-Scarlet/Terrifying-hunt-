@@ -11,11 +11,12 @@ export interface RealtimePlayerPose {
 
 let pose: RealtimePlayerPose | null = null;
 let poseMapId = '';
+let poseState: GameState | null = null;
 
 const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
 
 export function getRealtimePlayerPose(state: GameState): RealtimePlayerPose {
-  if (!pose || poseMapId !== state.mapId || pose.room !== state.playerRoom) {
+  if (!pose || poseState !== state || poseMapId !== state.mapId || pose.room !== state.playerRoom) {
     const rect = ROOM_MAP[state.playerRoom].rect;
     pose = {
       x: rect.left + rect.width / 2,
@@ -24,6 +25,7 @@ export function getRealtimePlayerPose(state: GameState): RealtimePlayerPose {
       room: state.playerRoom,
     };
     poseMapId = state.mapId;
+    poseState = state;
   }
   return pose;
 }
@@ -117,4 +119,5 @@ export function movePlayerRealtime(state: GameState, dx: number, dy: number, del
 export function resetRealtimePlayerPose(): void {
   pose = null;
   poseMapId = '';
+  poseState = null;
 }
