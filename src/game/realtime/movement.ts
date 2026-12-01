@@ -38,7 +38,7 @@ export function getRealtimePlayerPose(state: GameState): RealtimePlayerPose {
 const PLAYER_RADIUS = 0.58;
 const SOLID_PROPS = new Set<Prop['k']>([
   'bed', 'wardrobe', 'desk', 'chair', 'shelf', 'counter', 'fridge', 'stove',
-  'table', 'fireplace', 'stairs', 'car', 'boiler', 'pipes', 'crate', 'tree',
+  'table', 'fireplace', 'stairs', 'car', 'boiler', 'crate', 'tree',
   'bush', 'fence', 'tires', 'bench', 'sheet',
 ]);
 
@@ -73,7 +73,7 @@ function nearestFreeEntry(roomId: RoomId, x: number, y: number): { x: number; y:
   const maxX = room.left + room.width - 0.8;
   const minY = room.top + 0.8;
   const maxY = room.top + room.height - 0.8;
-  for (let radius = 0; radius <= 3.2; radius += 0.25) {
+  for (let radius = 0; radius <= 5.0; radius += 0.25) {
     const count = Math.max(1, Math.ceil(radius * 8));
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count;
