@@ -121,6 +121,8 @@ function moveTowardRoom(state: GameState, person: Person, target: RoomId | null 
  */
 function dailyMove(state: GameState, person: Person): boolean {
   const routine = dailyRoutineFor(survivorArchetypeOf(person), state.turn);
+  const knownThreatRoom = believedThreatRoom(person, 35);
+  const knownThreatBlockers = knownThreatRoom ? [knownThreatRoom] : [];
   const activeRooms = new Set(ROOMS.map((room) => room.id));
   const seed = [...person.id].reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 7);
   const options = routine.preferredRooms
