@@ -1,5 +1,5 @@
 import './style.css';
-import { getRealtimePlayerPose, movePlayerRealtime, resetRealtimePlayerPose } from './game/realtime/movement';
+import { getRealtimePlayerPose, movePlayerRealtime } from './game/realtime/movement';
 import './ui/immersive.css';
 import './ui/mobile-shell.css';
 import { applyMobileGameLayout } from './ui/mobile-layout';
