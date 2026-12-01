@@ -1,5 +1,6 @@
 import { CARD_MAP } from '../../game/cards';
 import { getRealtimePlayerPose } from '../../game/realtime/movement';
+import { getRealtimeNpcPosition } from '../../game/realtime/npcMovement';
 import { ALERT_LABEL, FEAR_LABEL, alertBand, fearBand } from '../../game/npc/ai/model';
 import { SURVIVOR_ARCHETYPES, survivorArchetypeOf } from '../../game/npc/ai/archetypes';
 import { dailyRoutineFor, routinePhaseForTurn } from '../../game/npc/ai/routines';
@@ -700,28 +701,28 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
             : `<div class="room-unknown">${explored ? '视线之外' : '未探索'}</div>${fogBreaker}`}
         ${roomActionsHtml(state, room.id)}
         <div class="room-people ${adjacent && people.length ? 'adjacent-survivors' : ''}">
-          ${lockedHidden ? '' : people.map((p) => p.hp <= 0 && p.room === state.playerRoom && !state.carryPersonId
-            ? `<div class="map-person-wrap" style="${personSlotStyle(room.id, p.id, people.indexOf(p))}">${personChip(p, false, false, undefined, !isRoomLit(state, p.room))}
+          ${lockedHidden ? '' : people.filter((p) => p.hp <= 0 && p.room === state.playerRoom && !state.carryPersonId).map((p) =>
+            `<div class="map-person-wrap" style="${personSlotStyle(room.id, p.id, people.indexOf(p))}">${personChip(p, false, false, undefined, !isRoomLit(state, p.room))}
                 <div class="person-world-actions">
                   ${state.frenzy >= FRENZY_QTE_THRESHOLD ? `<button class="btn qte-execution-btn" data-action="execute-qte" data-person-id="${p.id}" ${qteExecutionBlockReason(state, p.id) ? 'disabled' : ''} title="QTE 处决：嗜血达到第二阶段后解锁，消耗 1 AP 并进入快速反应挑战；完美输入额外获得 300 血点">QTE 处决</button>` : ''}
                   <button class="btn" data-action="carry" data-person-id="${p.id}" ${state.energy < 1 ? 'disabled' : ''} title="抱起倒地幸存者：消耗 1 AP；抱起后可搬运到指定地点执行地点处决">抱起</button>
-                  <button class="btn execute" data-action="execute-target" data-person-id="${p.id}" ${executeBlockReason(state, p.id) ? 'disabled' : ''} title="普通处决：消耗 1 AP，立即击杀倒地目标">普通处决</button>
+                  <button class="btn execute" data-action="execute-target" data-person-id="${p.id}" ${executeBlockReason(state, p.id) ? 'disabled' : ''} title="普通处决：消耗 1 AP，立即击杀目标">普通处决</button>
                 </div>
-              </div>`
-            : personChip(
-                p,
-                false,
-                false,
-                state.huntressAiming ? 'hatchet' : undefined,
-                !isRoomLit(state, p.room),
-                personSlotStyle(room.id, p.id, people.indexOf(p)),
-              )).join('')}
+              </div>`).join('')}
           ${lockedHidden ? '' : ghosts.map(() => '<span class="ghost-chip" title="最后确认位置：人可能已经走了">?</span>').join('')}
         </div>
         ${sensed ? `<div class="room-shadows" title="你感觉到这里有人，但看不清是谁">${shadowFigures(sensed)}</div>` : ''}
       </div>
     `;
   }).join('');
+
+  const realtimeNpcLayer = `<div class="realtime-npc-layer">${state.people.filter((person) => person.hp > 0 && !person.hidden).map((person) => {
+    const position = getRealtimeNpcPosition(person);
+    const visible = isRoomVisible(state, position.room) && !(isLocked(state, position.room) && state.playerRoom !== position.room);
+    if (!visible) return '';
+    const style = `left:${position.x}%;top:${position.y}%;width:38px;height:38px;transform:translate(-50%,-50%)`;
+    return personChip(person, false, false, state.huntressAiming ? 'hatchet' : undefined, !isRoomLit(state, person.room), style).replace('class="person-chip ', 'class="person-chip realtime-npc ');
+  }).join('')}</div>`;
 
   const playerPose = getRealtimePlayerPose(state);
   const markerStyle = `left:${playerPose.x}%;top:${playerPose.y}%`;
@@ -1095,6 +1096,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
           <div class="map-viewport">
             <div class="floorplan" style="--ar:${layoutAspectNum().toFixed(4)};aspect-ratio:${layoutAspect()}">
               ${rooms}
+              ${realtimeNpcLayer}
               ${doorMarkersHtml(state)}
               ${trailOverlay(state)}
               ${playerMarker}
