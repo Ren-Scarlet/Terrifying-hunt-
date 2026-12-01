@@ -791,7 +791,7 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
           const locationBelief = strongestKillerLocation(p, state.turn);
           const dangerBelief = strongestDangerBelief(p, state.turn);
           const recentBeliefs = (p.beliefs?.events ?? []).slice().sort((a, b) => b.updatedTurn - a.updatedTurn).slice(0, 2);
-          const sourceLabel = (source: string) => ({ sight: '亲眼目击', sound: '声音线索', corpse: '发现尸体', rumor: '他人传闻', inference: '个人推测' }[source] ?? source);
+          const sourceLabel = (source: 'sight' | 'sound' | 'corpse' | 'rumor' | 'inference') => ({ sight: '亲眼目击', sound: '声音线索', corpse: '发现尸体', rumor: '他人传闻', inference: '个人推测' }[source]);
           const stateLabel = p.hp <= 0 ? '倒地' : p.hidden ? '躲藏中' : p.escapeProgress > 0 ? '正在逃生' : '行动中';
           const explanation = p.hp <= 0 ? '倒地状态：等待救援或流血结算。'
             : p.hidden ? '躲藏状态：暂时留在柜中，警戒会逐渐下降。'
