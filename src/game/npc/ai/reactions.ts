@@ -15,7 +15,7 @@ import type { GameState, Person, RoomId } from '../../types';
 import { isLocked, isObstacle, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
 import type { NpcHost } from './host';
 import { applyAlertEvent } from './model';
-import { recordNoise, recordSighting } from './belief';
+import { recordNoise, recordSighting, recordSupernaturalSense } from './belief';
 import { ambushActive, effectiveFearRadius, playerIsHidden, wantsToLeave } from './predicates';
 
 /** 幸存者亲眼目击的事件类型 */
@@ -150,6 +150,9 @@ export function npcWitnessEvent(host: NpcHost,
   );
   if (!witnesses.length && !(event === 'attack' && victimSawAttack && isRoomLit(state, room))) return 0;
   if (event === 'attack' && isRoomLit(state, room) && (victimSawAttack || bystanderSawAttack)) host.addAlarm(state, 5);
+  if (event === 'attack' && victimSawAttack && isRoomLit(state, room) && attackVictim) {
+    recordSighting(attackVictim, room, state.turn);
+  }
   if (!witnesses.length) return 0;
 
   const supernatural = KILLER_MAP[state.killer]?.school === 'supernatural';
@@ -258,6 +261,8 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
       host.log(state, `${person.name} 忽然抬头，看向你藏身的方向——她感觉到了。`);
       person.alert = 100;
       recordSighting(person, state.playerRoom, state.turn);
+    } else if (!hidden && isRoomLit(state, person.room) && (effects.blind ?? 0) <= 0 && (effects.oblivious ?? 0) <= 0) {
+      recordSupernaturalSense(person, state.playerRoom, state.turn);
     } else if (!hidden && isRoomLit(state, person.room) && (effects.blind ?? 0) <= 0 && (effects.oblivious ?? 0) <= 0) {
       recordSighting(person, state.playerRoom, state.turn);
     }
