@@ -37,14 +37,125 @@ function canNpcOccupy(roomId: RoomId, x: number, y: number): boolean {
   for (const prop of PROPS[roomId] ?? []) {
     if (!SOLID_PROPS.has(prop.k)) continue;
     const angle = ((prop.rot ?? 0) * Math.PI) / 180;
-    const halfW = (Math.abs(Math.cos(angle)) * prop.w + Math.abs(Math.sin(angle)) * prop.h) * room.width / 2;
-    const halfH = (Math.abs(Math.sin(angle)) * prop.w + Math.abs(Math.cos(angle)) * prop.h) * room.height / 2;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
     const centerX = room.left + prop.x * room.width;
     const centerY = room.top + prop.y * room.height;
-    if (x + NPC_RADIUS > centerX - halfW && x - NPC_RADIUS < centerX + halfW
-      && y + NPC_RADIUS > centerY - halfH && y - NPC_RADIUS < centerY + halfH) return false;
+    const dx = x - centerX;
+    const dy = y - centerY;
+    const localX = dx * cos + dy * sin;
+    const localY = -dx * sin + dy * cos;
+    const halfW = prop.w * room.width / 2;
+    const halfH = prop.h * room.height / 2;
+    const nearestX = Math.max(-halfW, Math.min(halfW, localX));
+    const nearestY = Math.max(-halfH, Math.min(halfH, localY));
+    if (Math.hypot(localX - nearestX, localY - nearestY) < NPC_RADIUS) return false;
   }
   return true;
+}
+
+/** 与测试版相同思路：房间内小网格 A*，八方向搜索并在安全直线上做路径平滑。 */
+function findRoomWalkPath(roomId: RoomId, from: { x: number; y: number }, to: { x: number; y: number }): Array<{ x: number; y: number }> {
+  const rect = ROOM_MAP[roomId].rect;
+  const cell = 0.7;
+  const cols = Math.max(2, Math.ceil(rect.width / cell));
+  const rows = Math.max(2, Math.ceil(rect.height / cell));
+  const key = (x: number, y: number): number => y * cols + x;
+  const center = (x: number, y: number) => ({
+    x: rect.left + Math.min(rect.width - 0.2, x * cell + cell / 2),
+    y: rect.top + Math.min(rect.height - 0.2, y * cell + cell / 2),
+  });
+  const cellOf = (p: { x: number; y: number }) => ({
+    x: Math.max(0, Math.min(cols - 1, Math.floor((p.x - rect.left) / cell)),
+    y: Math.max(0, Math.min(rows - 1, Math.floor((p.y - rect.top) / cell)),
+  });
+  const free = (x: number, y: number): boolean => {
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return false;
+    const p = center(x, y);
+    return canNpcOccupy(roomId, p.x, p.y);
+  };
+  const lineClear = (a: { x: number; y: number }, b: { x: number; y: number }): boolean => {
+    const distance = Math.hypot(b.x - a.x, b.y - a.y);
+    const steps = Math.max(1, Math.ceil(distance / 0.25));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      if (!canNpcOccupy(roomId, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)) return false;
+    }
+    return true;
+  };
+  const nearestFree = (origin: { x: number; y: number }, anchor?: { x: number; y: number }) => {
+    const candidates: Array<{ x: number; y: number; score: number }> = [];
+    for (let ring = 0; ring <= 8; ring++) {
+      for (let oy = -ring; oy <= ring; oy++) for (let ox = -ring; ox <= ring; ox++) {
+        if (Math.max(Math.abs(ox), Math.abs(oy)) !== ring) continue;
+        const x = origin.x + ox;
+        const y = origin.y + oy;
+        if (!free(x, y)) continue;
+        const p = center(x, y);
+        if (anchor && !lineClear(anchor, p)) continue;
+        candidates.push({ x, y, score: Math.hypot(ox, oy) });
+      }
+    }
+    candidates.sort((a, b) => a.score - b.score);
+    return candidates[0] ? { x: candidates[0].x, y: candidates[0].y } : null;
+  };
+  const start = nearestFree(cellOf(from), from);
+  const goal = nearestFree(cellOf(to));
+  if (!start || !goal) return lineClear(from, to) ? [to] : [];
+  const startKey = key(start.x, start.y);
+  const goalKey = key(goal.x, goal.y);
+  if (startKey === goalKey) return lineClear(from, to) ? [to] : [];
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  const open: Array<{ x: number; y: number; g: number; f: number }> = [{ ...start, g: 0, f: 0 }];
+  const came = new Map<number, number>();
+  const costs = new Map<number, number>([[startKey, 0]]);
+  const closed = new Set<number>();
+  let found = false;
+  let loops = 0;
+  while (open.length && loops++ < 5000) {
+    open.sort((a, b) => a.f - b.f);
+    const current = open.shift()!;
+    const currentKey = key(current.x, current.y);
+    if (closed.has(currentKey)) continue;
+    closed.add(currentKey);
+    if (currentKey === goalKey) { found = true; break; }
+    for (const [dx, dy] of dirs) {
+      const x = current.x + dx;
+      const y = current.y + dy;
+      if (!free(x, y)) continue;
+      if (dx && dy && (!free(current.x + dx, current.y) || !free(current.x, current.y + dy))) continue;
+      const nextKey = key(x, y);
+      if (closed.has(nextKey)) continue;
+      const g = current.g + (dx && dy ? 1.414 : 1);
+      if (g >= (costs.get(nextKey) ?? Infinity)) continue;
+      costs.set(nextKey, g);
+      came.set(nextKey, currentKey);
+      open.push({ x, y, g, f: g + Math.hypot(goal.x - x, goal.y - y) });
+    }
+  }
+  if (!found) return lineClear(from, to) ? [to] : [];
+  const raw: Array<{ x: number; y: number }> = [];
+  let cursor = goalKey;
+  while (cursor !== startKey) {
+    raw.push(center(cursor % cols, Math.floor(cursor / cols)));
+    const previous = came.get(cursor);
+    if (previous === undefined) return [];
+    cursor = previous;
+  }
+  raw.reverse();
+  const smooth: Array<{ x: number; y: number }> = [];
+  let anchor = from;
+  for (let i = 0; i < raw.length; i++) {
+    let far = i;
+    for (let j = raw.length - 1; j >= i; j--) {
+      if (lineClear(anchor, raw[j])) { far = j; break; }
+    }
+    smooth.push(raw[far]);
+    anchor = raw[far];
+    i = far;
+  }
+  if (lineClear(anchor, to)) smooth.push(to);
+  return smooth;
 }
 
 /** 被家具挡住时先贴边滑动，再寻找附近最近的可走点，避免 NPC 原地卡死。 */
@@ -165,27 +276,33 @@ function findRoomPath(from: RoomId, to: RoomId): RoomId[] {
   return [from, to];
 }
 
-function makeRoute(from: RoomId, to: RoomId, id: string): Array<{ x: number; y: number; room: RoomId }> {
-  const path = findRoomPath(from, to);
-  if (path.length <= 1) return [];
+function makeRoute(from: RoomId, to: RoomId, id: string, start: { x: number; y: number }): Array<{ x: number; y: number; room: RoomId }> {
+  const rooms = findRoomPath(from, to);
+  if (rooms.length <= 1) return [];
   const route: Array<{ x: number; y: number; room: RoomId }> = [];
-  for (let i = 0; i < path.length - 1; i++) {
-    const fromRoom = path[i];
-    const toRoom = path[i + 1];
+  let cursor = start;
+  for (let i = 0; i < rooms.length - 1; i++) {
+    const fromRoom = rooms[i];
+    const toRoom = rooms[i + 1];
     const door = doorPoint(fromRoom, toRoom, id);
-    const fromCenter = roomPoint(fromRoom, id);
-    const toCenter = roomPoint(toRoom, id);
-    const dx = toCenter.x - fromCenter.x;
-    const dy = toCenter.y - fromCenter.y;
+    const nextCenter = roomPoint(toRoom, id);
+    const dx = nextCenter.x - door.x;
+    const dy = nextCenter.y - door.y;
     const length = Math.max(0.001, Math.hypot(dx, dy));
     const nx = dx / length;
     const ny = dy / length;
-    // 先在本房间内走到门前，再穿过门洞，最后进入新房间，避免边界碰撞把 NPC 卡在门口。
-    route.push({ x: door.x - nx * 0.65, y: door.y - ny * 0.65, room: fromRoom });
+    const approach = { x: door.x - nx * 0.72, y: door.y - ny * 0.72 };
+    const entry = { x: door.x + nx * 0.72, y: door.y + ny * 0.72 };
+    // 室内路段用 A* 绕家具，门洞段单独跨越房间边界。
+    const indoorPath = findRoomWalkPath(fromRoom, cursor, approach);
+    for (const point of indoorPath) route.push({ ...point, room: fromRoom });
     route.push({ ...door, room: toRoom });
-    route.push({ x: door.x + nx * 0.65, y: door.y + ny * 0.65, room: toRoom });
+    route.push({ ...entry, room: toRoom });
+    cursor = entry;
   }
-  route.push({ ...roomPoint(to, id), room: to });
+  const destination = roomPoint(to, id);
+  const finalPath = findRoomWalkPath(to, cursor, destination);
+  for (const point of finalPath) route.push({ ...point, room: to });
   return route;
 }
 
@@ -198,7 +315,7 @@ function ensureMotion(person: Person): Motion {
   }
   if (motion.targetRoom !== person.room) {
     motion.targetRoom = person.room;
-    motion.route = makeRoute(motion.room, person.room, person.id);
+    motion.route = makeRoute(motion.room, person.room, person.id, { x: motion.x, y: motion.y });
     motion.waypoint = 0;
     if (!motion.route.length) {
       const point = roomPoint(person.room, person.id);
