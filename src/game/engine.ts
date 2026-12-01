@@ -662,6 +662,12 @@ function npcReact(state: GameState): void { aiNpcReact(aiHost, state); }
 function npcWitnessEvent(state: GameState, room: RoomId, event: NpcWitnessedEvent, subjectId: string): number { return aiNpcWitnessEvent(aiHost, state, room, event, subjectId); }
 function npcOnPlayerEnter(state: GameState, barricadedEntry = false): void { aiNpcOnPlayerEnter(aiHost, state, barricadedEntry); }
 
+/** 实时移动进入房间时复用旧版的幸存者即时察觉逻辑，不推进回合或消耗行动点。 */
+export function onRealtimePlayerEnter(state: GameState): void {
+  npcOnPlayerEnter(state, false);
+  aiUpdateNpcDialogue(state);
+}
+
 
 /** 不做计时结算，只把「现在看得见谁」记成最后确认位置 */
 function rememberVisible(state: GameState): void {
