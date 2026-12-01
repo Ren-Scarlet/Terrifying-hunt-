@@ -44,6 +44,13 @@ export function recordSighting(person: Person, room: RoomId, turn: number): void
   remember(belief, { kind: 'sighting', room, turn, confidence: 100 });
 }
 
+/** 灵异感知不依赖视线，且比普通目击记忆衰减更慢。 */
+export function recordSupernaturalSense(person: Person, room: RoomId, turn: number): void {
+  const belief = ensureNpcBelief(person);
+  setThreat(belief, room, turn, 100, 'supernatural');
+  remember(belief, { kind: 'sighting', room, turn, confidence: 100 });
+}
+
 export function recordNoise(person: Person, room: RoomId, turn: number, confidence = 42): void {
   const belief = ensureNpcBelief(person);
   setThreat(belief, room, turn, confidence, 'noise');
