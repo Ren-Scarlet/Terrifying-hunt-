@@ -1,0 +1,120 @@
+import { ROOM_MAP } from '../rooms';
+import { isLocked, isObstacle } from '../world/roomState';
+import type { GameState, RoomId } from '../types';
+
+export interface RealtimePlayerPose {
+  x: number;
+  y: number;
+  facing: number;
+  room: RoomId;
+}
+
+let pose: RealtimePlayerPose | null = null;
+let poseMapId = '';
+
+const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
+
+export function getRealtimePlayerPose(state: GameState): RealtimePlayerPose {
+  if (!pose || poseMapId !== state.mapId || pose.room !== state.playerRoom) {
+    const rect = ROOM_MAP[state.playerRoom].rect;
+    pose = {
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+      facing: Math.atan2(state.playerFacing.y, state.playerFacing.x),
+      room: state.playerRoom,
+    };
+    poseMapId = state.mapId;
+  }
+  return pose;
+}
+
+function canEnter(state: GameState, room: RoomId): boolean {
+  if (isLocked(state, room)) return false;
+  if (state.barricades.includes(room)) return false;
+  if (isObstacle(room) && !state.clearedObstacles.includes(room) && !state.possessed) return false;
+  return true;
+}
+
+/** 连续坐标移动；跨过相邻房间的门洞时更新正式 GameState.playerRoom。 */
+export function movePlayerRealtime(state: GameState, dx: number, dy: number, deltaSeconds: number): RealtimePlayerPose {
+  const current = getRealtimePlayerPose(state);
+  if (state.phase !== 'playing' || state.lookingAround || state.nurseBlinkTargeting || state.huntressAiming || state.auraTargeting) return current;
+  const length = Math.hypot(dx, dy);
+  if (!length) return current;
+
+  const nx = dx / length;
+  const ny = dy / length;
+  current.facing = Math.atan2(ny, nx);
+  state.playerFacing = { x: nx, y: ny };
+
+  // 先在连续世界坐标中移动。房间边界之外只有相邻房间的门洞可通过。
+  const speed = 15.5; // 地图百分比 / 秒
+  const step = Math.min(0.05, Math.max(0, deltaSeconds)) * speed;
+  const room = ROOM_MAP[state.playerRoom];
+  const r = room.rect;
+  let nextX = current.x + nx * step;
+  let nextY = current.y + ny * step;
+
+  const inset = 0.35;
+  const left = r.left + inset;
+  const right = r.left + r.width - inset;
+  const top = r.top + inset;
+  const bottom = r.top + r.height - inset;
+
+  let crossed: RoomId | null = null;
+  for (const neighborId of room.neighbors) {
+    const nr = ROOM_MAP[neighborId].rect;
+    const overlapTop = Math.max(r.top, nr.top);
+    const overlapBottom = Math.min(r.top + r.height, nr.top + nr.height);
+    const overlapLeft = Math.max(r.left, nr.left);
+    const overlapRight = Math.min(r.left + r.width, nr.left + nr.width);
+    const doorBandY = overlapTop + (overlapBottom - overlapTop) * 0.34;
+    const doorBandY2 = overlapTop + (overlapBottom - overlapTop) * 0.66;
+    const doorBandX = overlapLeft + (overlapRight - overlapLeft) * 0.34;
+    const doorBandX2 = overlapLeft + (overlapRight - overlapLeft) * 0.66;
+    const gap = 1.15;
+
+    const horizontal = overlapBottom > overlapTop && (Math.abs(r.left + r.width - nr.left) < 2 || Math.abs(nr.left + nr.width - r.left) < 2);
+    const vertical = overlapRight > overlapLeft && (Math.abs(r.top + r.height - nr.top) < 2 || Math.abs(nr.top + nr.height - r.top) < 2);
+    if (horizontal && nextY >= doorBandY && nextY <= doorBandY2) {
+      const movingRight = nr.left > r.left;
+      const edge = movingRight ? r.left + r.width : r.left;
+      if ((movingRight && nx > 0 && nextX >= edge + gap) || (!movingRight && nx < 0 && nextX <= edge - gap)) {
+        if (canEnter(state, neighborId)) crossed = neighborId;
+      }
+    }
+    if (vertical && nextX >= doorBandX && nextX <= doorBandX2) {
+      const movingDown = nr.top > r.top;
+      const edge = movingDown ? r.top + r.height : r.top;
+      if ((movingDown && ny > 0 && nextY >= edge + gap) || (!movingDown && ny < 0 && nextY <= edge - gap)) {
+        if (canEnter(state, neighborId)) crossed = neighborId;
+      }
+    }
+  }
+
+  if (crossed) {
+    const previous = state.playerRoom;
+    const nr = ROOM_MAP[crossed].rect;
+    state.lastPlayerRoom = previous;
+    state.playerRoom = crossed;
+    current.room = crossed;
+    if (!state.explored.includes(crossed)) state.explored.push(crossed);
+    // 把角色放在新房间入口内侧，避免一帧后又被边界弹回。
+    if (Math.abs(nx) > Math.abs(ny)) {
+      current.x = nx > 0 ? nr.left + 0.55 : nr.left + nr.width - 0.55;
+      current.y = clamp(nextY, nr.top + 0.7, nr.top + nr.height - 0.7);
+    } else {
+      current.x = clamp(nextX, nr.left + 0.7, nr.left + nr.width - 0.7);
+      current.y = ny > 0 ? nr.top + 0.55 : nr.top + nr.height - 0.55;
+    }
+  } else {
+    current.x = clamp(nextX, left, right);
+    current.y = clamp(nextY, top, bottom);
+  }
+  return current;
+}
+
+export function resetRealtimePlayerPose(): void {
+  pose = null;
+  poseMapId = '';
+}
