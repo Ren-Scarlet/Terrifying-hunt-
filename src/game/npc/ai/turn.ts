@@ -13,6 +13,7 @@ import type { GameState, Person } from '../../types';
 import { isLocked, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
 import { applyAlertEvent, applyFearEvent, decayFear, isSafe } from './model';
 import type { NpcHost } from './host';
+import { advanceNpcBelief, recordDangerRoom } from './belief';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -27,6 +28,7 @@ export function npcTurn(host: NpcHost, state: GameState): void {
   for (const person of [...npcs(state)]) {
     if (state.result) return;
     if (!state.people.some((p) => p.id === person.id)) continue;
+    advanceNpcBelief(person, state.turn);
     const totemIndex = state.totems.indexOf(person.room);
     if (totemIndex >= 0 && person.hp > 0 && person.alert >= 25 && (person.id.charCodeAt(0) + state.turn) % 2 === 0) {
       state.totems.splice(totemIndex, 1);
@@ -43,6 +45,7 @@ export function npcTurn(host: NpcHost, state: GameState): void {
         host.addAlarm(state, 10);
       }
       person.seenCorpseRooms = [...(person.seenCorpseRooms ?? []), person.room];
+      recordDangerRoom(person, person.room, state.turn, 70);
       applyAlertEvent(person, 'see_corpse');
       applyFearEvent(person, 'corpse_in_room');
       host.log(state, `${person.name} 在${roomName(person.room)}看见了尸体，呼吸一下子乱了。`);
