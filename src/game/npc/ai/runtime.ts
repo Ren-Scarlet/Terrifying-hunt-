@@ -283,6 +283,7 @@ function perform(host: NpcHost, state: GameState, person: Person, kind: ActionKi
 export function executeDecision(host: NpcHost, state: GameState, person: Person, endOfTurn = false): void {
   const ctx = buildContext(state, person);
   const decision = decide(ctx);
+  person.decisionReason = decision.reason;
   if (!perform(host, state, person, decision.kind, ctx)) {
     // 崩溃的人跑不动时会缩在角落，而不是若无其事地开始日常
     if (person.fear >= 85 && decision.kind === 'flee') {
