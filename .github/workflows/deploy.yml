@@ -41,6 +41,12 @@ jobs:
           ref: feature/mobile-ui-standalone
           path: mobile-source
 
+      - name: Checkout real-time horror test source
+        uses: actions/checkout@v4
+        with:
+          ref: feature/realtime-horror-hitman
+          path: realtime-source
+
       - name: Checkout shared special-execution audio from main
         uses: actions/checkout@v4
         with:
@@ -60,6 +66,7 @@ jobs:
             production/package-lock.json
             preview-source/package-lock.json
             mobile-source/package-lock.json
+            realtime-source/package-lock.json
 
       - name: Install and validate production source
         run: |
@@ -73,6 +80,12 @@ jobs:
           npm run check --prefix preview-source
           npm run build --prefix preview-source
 
+      - name: Install and validate real-time horror preview
+        run: |
+          npm ci --prefix realtime-source
+          npm run check --prefix realtime-source
+          npm run build --prefix realtime-source
+
       # 手机预览允许失败，不影响正式站和整合测试版。
       - name: Install and validate mobile preview source
         continue-on-error: true
@@ -83,9 +96,10 @@ jobs:
 
       - name: Assemble isolated site paths
         run: |
-          mkdir -p dist/preview dist/mobile-preview
+          mkdir -p dist/preview dist/mobile-preview dist/realtime-preview
           cp -a production/dist/. dist/
           cp -a preview-source/dist/. dist/preview/
+          cp -a realtime-source/dist/. dist/realtime-preview/
           if [ -d mobile-source/dist ]; then
             cp -a mobile-source/dist/. dist/mobile-preview/
           else
