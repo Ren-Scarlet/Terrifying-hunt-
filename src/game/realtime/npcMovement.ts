@@ -1,4 +1,4 @@
-import { ROOM_MAP } from '../rooms';
+import { ROOM_EDGE_GAP_TOLERANCE, ROOM_MAP } from '../rooms';
 import type { GameState, Person, RoomId } from '../types';
 
 export interface RealtimeNpcPosition {
@@ -41,7 +41,8 @@ function doorPoint(from: RoomId, to: RoomId, id: string): { x: number; y: number
   const top = Math.max(a.top, b.top);
   const bottom = Math.min(a.top + a.height, b.top + b.height);
   const offset = stableOffset(id);
-  const horizontal = right - left >= bottom - top;
+  const horizontal = Math.abs(a.left + a.width - b.left) < ROOM_EDGE_GAP_TOLERANCE
+    || Math.abs(b.left + b.width - a.left) < ROOM_EDGE_GAP_TOLERANCE;
   if (horizontal) {
     const edgeA = b.left >= a.left ? a.left + a.width : a.left;
     const edgeB = b.left >= a.left ? b.left : b.left + b.width;
