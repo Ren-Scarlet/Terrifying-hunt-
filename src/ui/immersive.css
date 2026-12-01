@@ -4588,19 +4588,18 @@ body.hit-feedback-active #app .map-viewport { animation: hit-screen-shake 220ms 
 /* 贞子攻击闪屏：覆盖整个浏览器可视区域，不再依附地图角色标记。 */
 body > .sadako-attack-screen {
   position: fixed;
-  inset: 0;
   z-index: 10000;
   display: block;
-  width: 88vw;
-  width: 88dvw;
-  height: 88vh;
-  height: 88dvh;
-  max-width: 88vw;
-  max-width: 88dvw;
-  max-height: 88vh;
-  max-height: 88dvh;
-  margin: auto;
+  /* Use the viewport's shorter edge so the entire circular attack art stays visible. */
+  width: min(58vmin, 620px);
+  height: min(58vmin, 620px);
+  max-width: 58vmin;
+  max-height: 58vmin;
+  left: 50%;
+  top: 50%;
+  margin: 0;
   padding: 0;
+  transform: translate(-50%, -50%);
   object-fit: contain;
   object-position: center;
   pointer-events: none;
