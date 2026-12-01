@@ -14,6 +14,7 @@ import type { GameState, Person, RoomId } from '../../types';
 import { canStand, isLocked, isRoomLit, peopleInRoom } from '../../world/roomState';
 import type { NpcHost } from './host';
 import { effectiveFearRadius, isQuietMove, playerIsHidden } from './predicates';
+import { recordReport } from './belief';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -206,6 +207,7 @@ export function shout(host: NpcHost, state: GameState, person: Person, base = 18
         p.alert = clamp(p.alert + base, 0, 100);
         p.lastHeardFrom = person.name;
         p.lastHeardRoom = person.room;
+        recordReport(p, person.room, state.turn, person.id);
         p.lastHeardTurn = state.turn;
         host.log(state, `${p.name} 听见喊声，警觉升到 ${p.alert}/100。`);
       }
@@ -218,6 +220,7 @@ export function shout(host: NpcHost, state: GameState, person: Person, base = 18
         p.lastHeardFrom = person.name;
         p.lastHeardRoom = person.room;
         p.lastHeardTurn = state.turn;
+        recordReport(p, person.room, state.turn, person.id);
       });
   });
   // 喊叫只传播个人警觉，不再直接增加全局警报。
