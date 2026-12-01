@@ -291,6 +291,8 @@ export interface Person {
   archetypeId?: SurvivorArchetypeId;
   /** 独立的地点、危险、事件记忆；旧存档缺失时按需惰性初始化。 */
   beliefs?: SurvivorBeliefState;
+  /** 最近一次纯 AI 决策的真实原因代码，供实验室解释行为。 */
+  decisionReason?: string;
   room: RoomId;
   /** 4 = 健康；累计受到 2 点伤害进入受伤，累计 4 点伤害倒地 */
   hp: number;
