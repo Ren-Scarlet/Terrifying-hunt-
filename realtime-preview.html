@@ -72,62 +72,89 @@ function blocked(x,y,r){for(const o of obstacles){const cx=clamp(x,o.x,o.x+o.w),
 function moveBody(b,dx,dy){if(!blocked(b.x+dx,b.y,b.r))b.x+=dx;if(!blocked(b.x,b.y+dy,b.r))b.y+=dy}
 function segmentBlocked(a,b){const d=dist(a,b),steps=Math.ceil(d/12);for(let i=1;i<steps;i++){const t=i/steps,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;for(const o of [...walls,...furniture]){if(x>o.x&&x<o.x+o.w&&y>o.y&&y<o.y+o.h)return true}}return false}
 function angleDiff(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b))}
-/* A* 网格寻路：NPC 不再直线撞墙，所有行为共用这套导航。 */
-const NAV=36, NAV_COLS=Math.ceil(W/NAV), NAV_ROWS=Math.ceil(H/NAV);
+/* A* 网格寻路：小网格 + 按 NPC 半径扩张障碍，确保路线真的能走。 */
+const NAV=18, NAV_COLS=Math.ceil(W/NAV), NAV_ROWS=Math.ceil(H/NAV);
 function navCell(x,y){return {x:clamp(Math.floor(x/NAV),0,NAV_COLS-1),y:clamp(Math.floor(y/NAV),0,NAV_ROWS-1)}}
 function navCenter(c){return {x:c.x*NAV+NAV/2,y:c.y*NAV+NAV/2}}
 function navKey(x,y){return y*NAV_COLS+x}
+function navFree(x,y,radius){
+ if(x<0||y<0||x>=NAV_COLS||y>=NAV_ROWS)return false;
+ const p=navCenter({x,y});
+ return !blocked(p.x,p.y,radius+3);
+}
+function navLineClear(a,b,radius){
+ const d=dist(a,b),steps=Math.max(1,Math.ceil(d/6));
+ for(let i=0;i<=steps;i++){const t=i/steps;if(blocked(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,radius+2))return false}
+ return true;
+}
 function findPath(from,to,radius=12){
- const start=navCell(from.x,from.y), rawGoal=navCell(to.x,to.y);
- const free=(x,y)=>x>=0&&y>=0&&x<NAV_COLS&&y<NAV_ROWS&&!blocked(x*NAV+NAV/2,y*NAV+NAV/2,radius);
- let goal=rawGoal;
- if(!free(goal.x,goal.y)){
-  let found=null;
-  for(let ring=1;ring<=5&&!found;ring++)for(let oy=-ring;oy<=ring&&!found;oy++)for(let ox=-ring;ox<=ring;ox++){
+ const start=navCell(from.x,from.y),rawGoal=navCell(to.x,to.y);
+ const free=(x,y)=>navFree(x,y,radius);
+ // 起点/终点所在格若被家具边缘占据，寻找最近可通行格。
+ function nearestFree(origin){
+  if(free(origin.x,origin.y))return origin;
+  for(let ring=1;ring<=8;ring++)for(let oy=-ring;oy<=ring;oy++)for(let ox=-ring;ox<=ring;ox++){
    if(Math.max(Math.abs(ox),Math.abs(oy))!==ring)continue;
-   if(free(rawGoal.x+ox,rawGoal.y+oy)){found={x:rawGoal.x+ox,y:rawGoal.y+oy};break}
+   if(free(origin.x+ox,origin.y+oy))return {x:origin.x+ox,y:origin.y+oy};
   }
-  if(!found)return [];
-  goal=found;
+  return null;
  }
- if(start.x===goal.x&&start.y===goal.y)return [];
- const open=[{x:start.x,y:start.y,g:0,f:0}], came=new Map(), costs=new Map([[navKey(start.x,start.y),0]]), closed=new Set();
+ const safeStart=nearestFree(start),goal=nearestFree(rawGoal);
+ if(!safeStart||!goal)return [];
+ if(safeStart.x===goal.x&&safeStart.y===goal.y)return navLineClear(from,to,radius)?[to]:[];
  const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+ const open=[{x:safeStart.x,y:safeStart.y,g:0,f:0}],came=new Map(),costs=new Map([[navKey(safeStart.x,safeStart.y),0]]),closed=new Set();
  let found=false,loops=0;
- while(open.length&&loops++<5000){
-  open.sort((a,b)=>a.f-b.f);const cur=open.shift(),key=navKey(cur.x,cur.y);
+ while(open.length&&loops++<12000){
+  open.sort((a,b)=>a.f-b.f);
+  const cur=open.shift(),key=navKey(cur.x,cur.y);
   if(closed.has(key))continue;closed.add(key);
   if(cur.x===goal.x&&cur.y===goal.y){found=true;break}
   for(const [dx,dy] of dirs){
-   const x=cur.x+dx,y=cur.y+dy;if(!free(x,y))continue;
+   const x=cur.x+dx,y=cur.y+dy;
+   if(!free(x,y))continue;
    if(dx&&dy&&(!free(cur.x+dx,cur.y)||!free(cur.x,cur.y+dy)))continue;
    const nk=navKey(x,y);if(closed.has(nk))continue;
    const g=cur.g+(dx&&dy?1.414:1);
    if(g>=(costs.get(nk)??Infinity))continue;
    costs.set(nk,g);came.set(nk,key);
-   const h=Math.hypot(goal.x-x,goal.y-y);
-   open.push({x,y,g,f:g+h});
+   open.push({x,y,g,f:g+Math.hypot(goal.x-x,goal.y-y)});
   }
  }
  if(!found)return [];
- const path=[];let k=navKey(goal.x,goal.y),startKey=navKey(start.x,start.y);
- while(k!==startKey){const x=k%NAV_COLS,y=Math.floor(k/NAV_COLS);path.push(navCenter({x,y}));const prev=came.get(k);if(prev===undefined)return [];k=prev}
+ const path=[];let k=navKey(goal.x,goal.y),startKey=navKey(safeStart.x,safeStart.y);
+ while(k!==startKey){
+  path.push(navCenter({x:k%NAV_COLS,y:Math.floor(k/NAV_COLS)}));
+  const prev=came.get(k);if(prev===undefined)return [];k=prev;
+ }
  path.reverse();
- // 视线畅通时跳过中间节点，减少 NPC 拐弯。
+ // 半径检测的路径平滑；不会把路线直接拉穿家具边缘。
  const smooth=[];let anchor=from;
- for(let i=0;i<path.length;i++){let far=i;for(let j=path.length-1;j>=i;j--){if(!segmentBlocked(anchor,path[j])){far=j;break}}smooth.push(path[far]);anchor=path[far];i=far}
+ for(let i=0;i<path.length;i++){
+  let far=i;
+  for(let j=path.length-1;j>=i;j--)if(navLineClear(anchor,path[j],radius)){far=j;break}
+  smooth.push(path[far]);anchor=path[far];i=far;
+ }
+ if(navLineClear(anchor,to,radius))smooth.push(to);
  return smooth;
 }
 function moveNpcToward(n,target,dt,multiplier=1){
- if(!n.path||!n.pathGoal||Math.hypot(n.pathGoal.x-target.x,n.pathGoal.y-target.y)>42||n.pathTimer<=0){
-  n.path=findPath(n,target,n.r||12);n.pathGoal={x:target.x,y:target.y};n.pathTimer=.55;
+ const radius=n.r||12;
+ if(!n.path||!n.pathGoal||Math.hypot(n.pathGoal.x-target.x,n.pathGoal.y-target.y)>24||n.pathTimer<=0){
+  n.path=findPath(n,target,radius);
+  n.pathGoal={x:target.x,y:target.y};n.pathTimer=.3;n.stuckTime=0;
  }
  n.pathTimer-=dt;
- while(n.path&&n.path.length&&dist(n,n.path[0])<13)n.path.shift();
- const next=n.path&&n.path.length?n.path[0]:target;
- const a=Math.atan2(next.y-n.y,next.x-n.x);n.angle=a;
- const before={x:n.x,y:n.y};moveBody(n,Math.cos(a)*n.speed*multiplier*dt,Math.sin(a)*n.speed*multiplier*dt);
- if(Math.hypot(n.x-before.x,n.y-before.y)<.05){n.path=[];n.pathTimer=0}
+ while(n.path&&n.path.length&&dist(n,n.path[0])<8)n.path.shift();
+ if(!n.path||!n.path.length){n.stuckTime=(n.stuckTime||0)+dt;if(n.stuckTime>.3)n.pathTimer=0;return}
+ const next=n.path[0],a=Math.atan2(next.y-n.y,next.x-n.x);
+ n.angle=a;
+ const beforeX=n.x,beforeY=n.y;
+ moveBody(n,Math.cos(a)*n.speed*multiplier*dt,Math.sin(a)*n.speed*multiplier*dt);
+ if(Math.hypot(n.x-beforeX,n.y-beforeY)<.1){
+  n.stuckTime=(n.stuckTime||0)+dt;
+  if(n.stuckTime>.18){n.path=[];n.pathTimer=0}
+ }else n.stuckTime=0;
 }
 
 function canSee(n){if(!n.alive||player.hidden)return false;const dx=player.x-n.x,dy=player.y-n.y,d=Math.hypot(dx,dy);if(d> (player.crouch?145:285))return false;const a=Math.atan2(dy,dx);if(Math.abs(angleDiff(a,n.angle))>Math.PI*.39)return false;return !segmentBlocked(n,player)}
