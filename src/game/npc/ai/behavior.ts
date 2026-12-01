@@ -18,6 +18,7 @@ export type ActionKind =
   | 'seek_hide'
   | 'seek_phone'
   | 'investigate'
+  | 'avoid_danger'
   | 'lock'
   | 'barricade'
   | 'call'
@@ -37,6 +38,10 @@ export interface DecisionContext {
   hideTargetRoom?: RoomId | null;
   phoneTargetRoom?: RoomId | null;
   investigateRoom?: RoomId | null;
+  knownKillerRoom?: RoomId | null;
+  killerLocationConfidence?: number;
+  knownDangerRoom?: RoomId | null;
+  dangerConfidence?: number;
   /** 控制状态：不是 normal 就什么都不做 */
   control: 'normal' | 'stunned' | 'downed' | 'carried' | 'pinned';
   /** 玩家就在同一间屋 */
@@ -141,6 +146,15 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
   // 救援/治疗仍是全体幸存者的共同底线，不会被人格偏好覆盖。
   if (ctx.allyDownedHere && canDo('rescue')) return { kind: 'rescue', reason: 'ally_downed' };
   if (ctx.allyInjuredHere && canDo('heal')) return { kind: 'heal', reason: 'ally_injured' };
+
+  // 只根据自己的高可信度记忆避开危险地点；过期/传闻不会被当成事实。
+  if (
+    ctx.currentRoom &&
+    (ctx.knownDangerRoom === ctx.currentRoom && (ctx.dangerConfidence ?? 0) >= 60
+      || ctx.knownKillerRoom === ctx.currentRoom && (ctx.killerLocationConfidence ?? 0) >= 60)
+  ) {
+    return { kind: 'avoid_danger', reason: 'remembered_danger' };
+  }
 
   // 逃避型：恐惧达到 60 后，躲藏会成为本能反应。
   // 即使已经崩溃，逃避型仍可能本能地钻进柜子；其他人格仍遵守崩溃时无法躲藏的规则。
