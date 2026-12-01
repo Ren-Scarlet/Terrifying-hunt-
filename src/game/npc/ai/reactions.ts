@@ -89,10 +89,12 @@ export function npcReact(host: NpcHost, state: GameState): void {
 
     // 相邻房间只把玩家的动静当作“小幅声响”，不应凭空看见玩家或直接进入逃跑。
     const distanceToPlayer = roomDistance(person.room, state.playerRoom);
-    if (distanceToPlayer === 1 && person.alert < 12) {
+    if (distanceToPlayer === 1) {
       recordNoise(person, state.playerRoom, state.turn, 42);
-      applyAlertEvent(person, 'noise_adjacent');
-      person.activity = '听见附近有动静，停下来观察';
+      if (person.alert < 12) {
+        applyAlertEvent(person, 'noise_adjacent');
+        person.activity = '听见附近有动静，停下来观察';
+      }
     }
 
     // 同房间的目击者也要有动作：刚被砍的那个人本回合已经反应过，不重复。
@@ -235,9 +237,6 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
 
   here.forEach((person) => {
     const effects = person.statusEffects ?? {};
-    if (!hidden && isRoomLit(state, person.room) && (effects.blind ?? 0) <= 0 && (effects.oblivious ?? 0) <= 0) {
-      recordSighting(person, state.playerRoom, state.turn);
-    }
     const threat = SURVIVOR_MAP[person.id]?.threat;
 
     // 刚被追上来的人：他已经在你面前了，这一下跑不掉
@@ -258,6 +257,9 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
       // 灵异感知者是你唯一骗不过的人：她能直接感觉到你在屋里
       host.log(state, `${person.name} 忽然抬头，看向你藏身的方向——她感觉到了。`);
       person.alert = 100;
+      recordSighting(person, state.playerRoom, state.turn);
+    } else if (!hidden && isRoomLit(state, person.room) && (effects.blind ?? 0) <= 0 && (effects.oblivious ?? 0) <= 0) {
+      recordSighting(person, state.playerRoom, state.turn);
     }
 
     // 推门会制造动静，但不代表每个人都会立刻认出杀手。
