@@ -1053,6 +1053,13 @@ function npcTurn(state: GameState): void {
   tickAllChase(state);
 }
 
+/** 实时模式的 NPC 世界节拍：沿用原 AI、救援、陷阱、报警与追逐结算，但不消耗玩家行动点。 */
+export function tickRealtimeNpcWorld(state: GameState): void {
+  if (state.phase !== 'playing' || state.result) return;
+  state.people.forEach((person) => { person.movesThisTurn = 0; });
+  npcTurn(state);
+}
+
 /** 根据 NPC 真正掌握的信息与当前行为生成头顶短对白。 */
 /** 对白已搬到 npc/ai/dialogue.ts；这里保留引擎侧入口。 */
 export function updateNpcDialogue(state: GameState): void {
