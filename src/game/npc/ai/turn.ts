@@ -12,7 +12,7 @@ import { nextStepToward } from '../../world/pathfinding';
 import type { GameState, Person } from '../../types';
 import { isLocked, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
 import { applyAlertEvent, applyFearEvent, decayFear, isSafe } from './model';
-import { decayBeliefs, deliverBeliefMessages, rememberCorpse } from './beliefs';
+import { decayBeliefs, deliverBeliefMessages, rememberCorpse, rememberDangerResidue } from './beliefs';
 import type { NpcHost } from './host';
 
 function clamp(value: number, min: number, max: number): number {
@@ -35,6 +35,20 @@ export function npcTurn(host: NpcHost, state: GameState): void {
       state.totems.splice(totemIndex, 1);
       host.log(state, `${person.name} 在${roomName(person.room)}发现并破坏了图腾。`);
       host.log(state, `【图腾被拆】${roomName(person.room)}的图腾已被幸存者拆毁，地图上不再显示。剩余 ${state.totems.length} 座。`);
+    }
+
+    // 发现新鲜血迹：它只指向曾有人受伤经过，不等于杀手仍在该房间。
+    if (person.hp > 0 && !person.hidden) {
+      const freshBloodTrails = state.trails.filter((trail) =>
+        trail.room === person.room && trail.blood && state.trailClock - trail.clock <= 6,
+      );
+      person.seenResidueIds ??= [];
+      for (const trail of freshBloodTrails) {
+        const residueId = `blood:${trail.personId ?? 'unknown'}:${trail.clock}:${trail.room}:${trail.to}`;
+        if (person.seenResidueIds.includes(residueId)) continue;
+        person.seenResidueIds.push(residueId);
+        rememberDangerResidue(person, person.room, state.turn, `发现新鲜血迹，痕迹延伸向${roomName(trail.to)}`, residueId);
+      }
     }
 
     // 看见尸体：一次性受惊，之后不再重复触发。
