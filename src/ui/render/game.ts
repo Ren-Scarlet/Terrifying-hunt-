@@ -788,6 +788,19 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
           const archetypeId = survivorArchetypeOf(p);
           const archetype = SURVIVOR_ARCHETYPES[archetypeId];
           const routine = dailyRoutineFor(archetypeId, state.turn);
+          const decisionReasonLabels: Record<string, string> = {
+            control: '受控制状态阻止行动', startled: '刚被惊动，先停下观察', gate_open: '逃生大门已开启',
+            attacked: '刚刚遭到攻击', killer_same_room: '杀手就在同一房间', cornered: '退路受阻',
+            ally_downed: '附近有倒地同伴', ally_injured: '附近有受伤同伴', avoidant_fear_hide: '逃避型本能躲藏',
+            avoidant_seek_cabinet: '逃避型寻找藏身处', broken_freeze: '恐惧崩溃导致僵住', broken: '恐惧崩溃，强行逃跑',
+            chased: '正在被追逐', chased_no_escape: '追逐中没有可行退路', remembered_danger: '依据个人危险记忆避开此处',
+            alarmist_call: '报警型在怀疑阶段主动报警', alarmist_seek_phone: '报警型寻找电话',
+            curious_investigate_noise: '好奇型调查自己记住的异常', repair_breaker: '优先恢复电力',
+            phone: '电话就在附近', totem: '发现图腾并决定拆除', tv: '发现电视并处理录像带',
+            suspicious: '处于怀疑阶段，先观察', panicked: '恐慌阶段主动呼喊', daily: '按日常剧本行动',
+            out_of_stamina: '追逐体力不足', chased_no_escape: '追逐中没有可行退路',
+          };
+          const contradictedBeliefs = [...(p.beliefs?.location ?? []), ...(p.beliefs?.danger ?? []), ...(p.beliefs?.events ?? [])].filter(memory => !!memory.contradictedBy);
           const locationBelief = strongestKillerLocation(p, state.turn);
           const dangerBelief = strongestDangerBelief(p, state.turn);
           const recentBeliefs = (p.beliefs?.events ?? []).slice().sort((a, b) => b.updatedTurn - a.updatedTurn).slice(0, 4);
@@ -803,11 +816,11 @@ function personSlotStyle(roomId: RoomId, personId: string, index: number): strin
             <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${escape(p.name)} · ${archetype.name}</b><small style="color:#e4bf7d">${stateLabel}</small></div>
             <div style="font-size:11px;color:#c4b49f;margin:4px 0">${escape(archetype.description)}</div>
             <div style="font-size:12px;line-height:1.65">真实位置：${escape(roomName(p.room))}　生命：${p.hp}/4<br>警戒：${p.alert}/100　恐惧：${p.fear}/100　${p.armed ? '持有武器' : '未持武器'}<br>当前行为：<b>${escape(p.activity || '暂无')}</b></div>
-            <div style="font-size:11px;line-height:1.55;color:#e5cfa8;margin-top:5px"><b>行为解释：</b>${escape(explanation)}<br><b>实际决策原因：</b>${escape(p.decisionReason ?? '尚未执行决策')}</div>
+            <div style="font-size:11px;line-height:1.55;color:#e5cfa8;margin-top:5px"><b>行为解释：</b>${escape(explanation)}<br><b>实际决策原因：</b>${escape(p.decisionReason ? (decisionReasonLabels[p.decisionReason] ?? p.decisionReason) : '尚未执行决策')}</div>
             <div style="font-size:11px;line-height:1.6;color:#c6d8d0;margin-top:6px;border-top:1px solid rgba(180,200,185,.2);padding-top:5px">
               <b>个人信念：</b>位置判断：${locationBelief ? `${escape(roomName(locationBelief.room))}（${locationBelief.confidence}% · ${sourceLabel(locationBelief.source)}）` : '未知'}<br>
               危险判断：${dangerBelief ? `${escape(roomName(dangerBelief.room))}（${dangerBelief.confidence}% · ${sourceLabel(dangerBelief.source)}）` : '暂无明确危险地点'}<br>
-              近期记忆：${recentBeliefs.length ? recentBeliefs.map(memory => `${escape(memory.label)}（${sourceLabel(memory.source)} · ${Math.max(0, state.turn - memory.updatedTurn)} 回合前 · ${memory.confidence}%）`).join('；') : '暂无'}<br>待接收传闻：${p.beliefs?.inbox.length ?? 0} 条
+              近期记忆：${recentBeliefs.length ? recentBeliefs.map(memory => `${escape(memory.label)}（${sourceLabel(memory.source)} · ${Math.max(0, state.turn - memory.updatedTurn)} 回合前 · ${memory.confidence}%）`).join('；') : '暂无'}<br>待接收传闻：${p.beliefs?.inbox.length ?? 0} 条<br>被新证据推翻的旧判断：${contradictedBeliefs.length} 条
             </div>
             ${p.lastFleeRoom ? `<div style="font-size:11px;color:#b9aa96;margin-top:3px">上次逃离房间：${escape(roomName(p.lastFleeRoom))}</div>` : ''}
           </article>`;
