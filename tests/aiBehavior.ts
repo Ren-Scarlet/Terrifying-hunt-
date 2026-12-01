@@ -126,16 +126,24 @@ check('逃避型：恐惧 60 后前往最近柜子',
   decide(ctx({ archetypeId: 'avoidant', alert: 40, fear: 60, hideTargetRoom: 'bedroom' as RoomId })).kind === 'seek_hide');
 check('逃避型：已经在柜子房间就躲藏',
   decide(ctx({ archetypeId: 'avoidant', alert: 40, fear: 60, canHideHere: true })).kind === 'hide');
-check('逃避型：崩溃时不能绕过恐惧档的躲藏限制',
-  decide(ctx({ archetypeId: 'avoidant', alert: 100, fear: 100, hideTargetRoom: 'bedroom' as RoomId })).kind !== 'seek_hide');
+check('逃避型：崩溃时仍会本能寻找柜子',
+  decide(ctx({ archetypeId: 'avoidant', alert: 100, fear: 100, hideTargetRoom: 'bedroom' as RoomId })).kind === 'seek_hide');
+check('逃避型：崩溃时已经在柜子房间仍会躲藏',
+  decide(ctx({ archetypeId: 'avoidant', alert: 100, fear: 100, canHideHere: true })).kind === 'hide');
+check('其他人格：崩溃时仍不能躲藏',
+  decide(ctx({ archetypeId: 'steady', alert: 100, fear: 100, canHideHere: true })).kind !== 'hide');
 check('逃避型：警戒不足时不能绕过能力表强行躲藏',
   decide(ctx({ archetypeId: 'avoidant', fear: 60, hideTargetRoom: 'bedroom' as RoomId })).kind !== 'seek_hide');
 check('报警型：怀疑阶段会主动寻找电话',
   decide(ctx({ archetypeId: 'alarmist', alert: 12, phoneTargetRoom: 'kitchen' as RoomId })).kind === 'seek_phone');
 check('报警型：电话就在身边时直接报警',
   decide(ctx({ archetypeId: 'alarmist', alert: 40, phoneHere: true })).kind === 'call');
-check('报警型：怀疑阶段不能绕过能力表直接报警',
-  decide(ctx({ archetypeId: 'alarmist', alert: 12, phoneHere: true })).kind !== 'call');
+check('报警型：怀疑阶段在电话旁也会主动报警',
+  decide(ctx({ archetypeId: 'alarmist', alert: 12, phoneHere: true })).kind === 'call');
+check('报警型：恐惧崩溃时无法完成报警',
+  decide(ctx({ archetypeId: 'alarmist', alert: 12, fear: 90, phoneHere: true })).kind !== 'call');
+check('普通人格：怀疑阶段在电话旁仍不会直接报警',
+  decide(ctx({ archetypeId: 'steady', alert: 12, phoneHere: true })).kind !== 'call');
 check('好奇型：怀疑阶段会调查可疑动静',
   decide(ctx({ archetypeId: 'curious', alert: 12, investigateRoom: 'kitchen' as RoomId })).kind === 'investigate');
 check('报警型：正式逃跑时不再优先寻找电话',
