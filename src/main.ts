@@ -1984,6 +1984,13 @@ window.addEventListener('keyup', (event) => {
 });
 window.addEventListener('blur', clearHeldMovement);
 
+// NPC 不再等玩家结束回合：每隔数秒执行一次原有 AI 世界节拍。
+window.setInterval(() => {
+  if (!game || !inGame() || game.phase !== 'playing' || ui().panel === 'pause') return;
+  tickRealtimeNpcWorld(game);
+  render();
+}, 4500);
+
 app.addEventListener('pointermove', (event) => {
   if (!game || !inGame() || game.phase !== 'playing') return;
   const floorplan = (event.target as HTMLElement | null)?.closest<HTMLElement>('.floorplan');
