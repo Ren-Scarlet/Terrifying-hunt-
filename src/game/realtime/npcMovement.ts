@@ -25,7 +25,7 @@ let motionMapId = '';
 const NPC_RADIUS = 0.42;
 const SOLID_PROPS = new Set<Prop['k']>([
   'bed', 'wardrobe', 'desk', 'chair', 'shelf', 'counter', 'fridge', 'stove',
-  'table', 'fireplace', 'stairs', 'car', 'boiler', 'pipes', 'crate', 'tree',
+  'table', 'fireplace', 'stairs', 'car', 'boiler', 'crate', 'tree',
   'bush', 'fence', 'tires', 'bench', 'sheet',
 ]);
 
