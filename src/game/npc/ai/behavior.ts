@@ -142,11 +142,13 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
   if (ctx.allyDownedHere && canDo('rescue')) return { kind: 'rescue', reason: 'ally_downed' };
   if (ctx.allyInjuredHere && canDo('heal')) return { kind: 'heal', reason: 'ally_injured' };
 
-  // 逃避型：恐惧达到 60 后，躲藏会成为本能反应，即使已经接近崩溃也优先寻找柜子。
-  // 若所有柜子都不可用，才交回通用的崩溃/逃跑规则。
+  // 逃避型：恐惧达到 60 后，躲藏会成为本能反应。
+  // 即使已经崩溃，逃避型仍可能本能地钻进柜子；其他人格仍遵守崩溃时无法躲藏的规则。
   if (archetype === 'avoidant' && ctx.fear >= 60) {
-    if (ctx.canHideHere && canDo('hide')) return { kind: 'hide', reason: 'avoidant_fear_hide' };
-    if (ctx.hideTargetRoom && canDo('seek_hide')) return { kind: 'seek_hide', reason: 'avoidant_seek_cabinet' };
+    const avoidantCanHide = (kind: 'hide' | 'seek_hide') =>
+      CAPABILITIES[band].includes(kind) && (actionAllowed(kind, fear) || fear === 'broken');
+    if (ctx.canHideHere && avoidantCanHide('hide')) return { kind: 'hide', reason: 'avoidant_fear_hide' };
+    if (ctx.hideTargetRoom && avoidantCanHide('seek_hide')) return { kind: 'seek_hide', reason: 'avoidant_seek_cabinet' };
   }
 
   // 崩溃：不一定还认得路，但会本能地想跑；也可能当场腿软。
@@ -165,9 +167,10 @@ export function decide(ctx: DecisionContext, roll: () => number = () => 0.5): De
     return { kind: 'idle', reason: 'chased_no_escape' };
   }
 
-  // 报警型：警戒进入"怀疑"后，就会主动找电话，不必等到完全确认杀手。
+  // 报警型：怀疑阶段就会尝试报警；其他人格仍要达到警觉档才可报警。
+  // 恐惧崩溃时依旧无法完成报警，避免人格特质覆盖精神状态限制。
   if (archetype === 'alarmist' && band !== 'unaware') {
-    if (ctx.phoneHere && canDo('call')) return { kind: 'call', reason: 'alarmist_call' };
+    if (ctx.phoneHere && actionAllowed('call', fear)) return { kind: 'call', reason: 'alarmist_call' };
     if (ctx.phoneTargetRoom && canDo('seek_phone')) return { kind: 'seek_phone', reason: 'alarmist_seek_phone' };
   }
 
