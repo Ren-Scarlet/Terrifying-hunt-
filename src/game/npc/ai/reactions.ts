@@ -15,6 +15,7 @@ import type { GameState, Person, RoomId } from '../../types';
 import { isLocked, isObstacle, isRoomLit, npcPeople as npcs, peopleInRoom } from '../../world/roomState';
 import type { NpcHost } from './host';
 import { applyAlertEvent } from './model';
+import { rememberKillerSighting, rememberSound, rememberWitnessedEvent, shareRecentBeliefs } from './beliefs';
 import { ambushActive, effectiveFearRadius, playerIsHidden, wantsToLeave } from './predicates';
 
 /** 幸存者亲眼目击的事件类型 */
@@ -58,8 +59,10 @@ export function sameRoomKillerReact(host: NpcHost, state: GameState, armed: bool
     if (!survivorBlind) {
       person.alert = clamp(Math.max(person.alert, 70), 0, 100);
       person.activity = '看见杀手后立刻寻找脱身路线';
+      rememberKillerSighting(person, state.playerRoom, state.turn, 'sight');
     } else {
       person.alert = clamp(person.alert + 6, 0, 100);
+      rememberKillerSighting(person, state.playerRoom, state.turn, 'sound');
     }
   }
 }
@@ -87,9 +90,12 @@ export function npcReact(host: NpcHost, state: GameState): void {
 
     // 相邻房间只把玩家的动静当作“小幅声响”，不应凭空看见玩家或直接进入逃跑。
     const distanceToPlayer = roomDistance(person.room, state.playerRoom);
-    if (distanceToPlayer === 1 && person.alert < 12) {
-      applyAlertEvent(person, 'noise_adjacent');
-      person.activity = '听见附近有动静，停下来观察';
+    if (distanceToPlayer === 1) {
+      rememberSound(person, state.noiseRoom ?? state.playerRoom, state.turn);
+      if (person.alert < 12) {
+        applyAlertEvent(person, 'noise_adjacent');
+        person.activity = '听见附近有动静，停下来观察';
+      }
     }
 
     // 同房间的目击者也要有动作：刚被砍的那个人本回合已经反应过，不重复。
@@ -155,6 +161,7 @@ export function npcWitnessEvent(host: NpcHost,
 
   // 先由现场目击者发出声音，再让他们各自采取行动；邻近房间只能获得转述信息。
   host.shout(state, witnesses[0], event === 'murder' ? 28 : 22);
+  shareRecentBeliefs(state.people, witnesses[0], state.turn, roomDistance);
 
   for (const witness of witnesses) {
     const alertFloor = event === 'murder' ? 88 : event === 'abduction' ? 78 : 70;
@@ -170,6 +177,7 @@ export function npcWitnessEvent(host: NpcHost,
           ? randomOf(['他把人拖走了！快来帮忙！', '那个人还活着！不能让他带走！', '有人被强行带走了！'])
           : randomOf(['他袭击了那个人！', '救命！有人受伤了！', '快离开这里！']);
 
+    rememberWitnessedEvent(witness, room, state.turn, event, subjectId, eventLabel);
     const previousRoom = witness.room;
     if (supernatural || event === 'attack') {
       // 目睹同伴当场受袭时，不再把逃跑交给人格抽签或 startle 观察分支：所有目击者先撤离现场。
@@ -255,6 +263,11 @@ export function npcOnPlayerEnter(host: NpcHost, state: GameState, barricadedEntr
     const wasAlert = person.alert;
     if (wasAlert < 40) person.startleTurns = 1;
     const darkRoom = !isRoomLit(state, state.playerRoom);
+    const sensesKiller = (!hidden || threat === 'spiritual')
+      && (!darkRoom || threat === 'spiritual')
+      && (effects.blind ?? 0) <= 0 && (effects.oblivious ?? 0) <= 0;
+    if (sensesKiller) rememberKillerSighting(person, state.playerRoom, state.turn, 'sight');
+    else if (!ambush) rememberKillerSighting(person, state.playerRoom, state.turn, 'sound');
     // 进门前已经恐慌的人会在这次照面中确认危险；低于恐慌者不因进门噪声直接升级认知。 
 
 
@@ -343,6 +356,8 @@ export function witnessInRoom(host: NpcHost, state: GameState, person: Person): 
   host.addDisturbance(state, person.room);
   person.lastWitnessedEventClock = state.trailClock;
   host.shout(state, person, 18);
+  rememberKillerSighting(person, state.playerRoom, state.turn, 'sight');
+  shareRecentBeliefs(state.people, person, state.turn, roomDistance);
   const previousRoom = person.room;
   host.actOnInstinct(state, person);
   if (person.room !== previousRoom) {
