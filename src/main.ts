@@ -1387,19 +1387,10 @@ function createGameActions(): ActionTable {
     move: ({ target }) => {
       const game = currentGame();
       const room = target.dataset.room as RoomId | undefined;
-      if (!room) return;
-      // 走不过去时说清楚原因，而不是静默失败；只有真的走成了才播放脚步声，
-      // 否则「有脚步声但画面没动」会被当成渲染 bug。
-      const reason = moveBlockReason(game, room);
-      if (reason) {
-        noteToPlayer(game, reason);
-      } else {
-        const previousRoom = game.playerRoom;
-        movePlayer(game, room);
-        noteRoomEntry(previousRoom);
-        playStep();
-      }
-      afterAction();
+      if (!room || room === game.playerRoom) return;
+      // 实时模式下房间点击只用于选中/查看，不再调用旧回合制 movePlayer 瞬移。
+      noteToPlayer(game, '请使用 WASD 亲自走到门口进入房间。');
+      render();
     },
 
     attack: () => {
