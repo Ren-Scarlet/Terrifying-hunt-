@@ -19,9 +19,13 @@ const clamp = (value: number, min: number, max: number): number => Math.max(min,
 export function getRealtimePlayerPose(state: GameState): RealtimePlayerPose {
   if (!pose || poseState !== state || poseMapId !== state.mapId || pose.room !== state.playerRoom) {
     const rect = ROOM_MAP[state.playerRoom].rect;
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    // 部分房间中心正好落在床、桌子或柜台上；出生点必须先投到最近的可走位置。
+    const safeSpawn = nearestFreeEntry(state.playerRoom, centerX, centerY);
     pose = {
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
+      x: safeSpawn?.x ?? centerX,
+      y: safeSpawn?.y ?? centerY,
       facing: Math.atan2(state.playerFacing.y, state.playerFacing.x),
       room: state.playerRoom,
     };
